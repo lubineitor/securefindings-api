@@ -398,6 +398,15 @@ Ejemplo de respuesta:
 }
 ```
 
+Además del rate limiting, los cuerpos JSON tienen un tamaño máximo configurable.
+El valor predeterminado es `262144` bytes (256 KiB); el límite se puede ajustar
+mediante `SECUREFINDINGS_REQUEST_BODY_LIMIT_MAX_BYTES`, hasta un máximo de
+`1048576` bytes (1 MiB). Si se supera, la API devuelve `413` con el código
+`REQUEST_BODY_TOO_LARGE`.
+
+La importación CSV usa `multipart/form-data` y mantiene sus límites propios:
+5 MiB por fichero y 6 MiB para la petición completa.
+
 #### Métricas Prometheus
 
 Las métricas están disponibles en `GET /actuator/prometheus`. El endpoint
@@ -1139,6 +1148,7 @@ Errores principales:
 | `403` | `FORBIDDEN` | Usuario sin permisos suficientes |
 | `404` | `FINDING_NOT_FOUND` | Hallazgo no disponible para la organización |
 | `409` | `INVALID_STATUS_TRANSITION` | Transición de estado no permitida |
+| `413` | `REQUEST_BODY_TOO_LARGE` | El cuerpo JSON supera el tamaño máximo permitido |
 | `429` | `RATE_LIMIT_EXCEEDED` | Límite de peticiones superado |
 | `500` | Error interno | Error no controlado |
 

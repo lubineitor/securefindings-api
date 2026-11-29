@@ -66,6 +66,8 @@ en este documento y en `SECURITY.md`.
   mediante `GET /api/v1/organizations/{id}/status-audit`, incluso si la
   organización está suspendida.
 - Actualización masiva y atómica del estado de hasta 100 hallazgos, con validación de transiciones y auditoría individual.
+- Límite configurable de 256 KiB para cuerpos JSON, con un máximo de 1 MiB;
+  la importación multipart conserva sus límites específicos.
 
 ## Criterios de aceptación del MVP
 

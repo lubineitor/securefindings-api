@@ -92,7 +92,7 @@ Los principales riesgos considerados son:
 | Parámetros de búsqueda | Inyección o consultas no controladas | Parámetros enlazados mediante JPA |
 | Ordenación | Manipulación de propiedades internas | Lista blanca de campos permitidos |
 | Filtros de auditoría | Acceso a eventos de otra organización o filtros arbitrarios | Organización derivada del token, enums y parámetros enlazados |
-| Datos recibidos | Valores inválidos o excesivos | Bean Validation |
+| Datos recibidos | Valores inválidos o cuerpos JSON excesivos | Bean Validation y límite configurable de 256 KiB para JSON; multipart limitado a 5 MiB por fichero y 6 MiB por petición |
 | Historial | Falta de trazabilidad | Eventos de auditoría |
 | Peticiones | Dificultad para relacionar errores y logs | Cabecera `X-Request-ID` y MDC |
 | Comentarios | Contenido no validado | Validación de longitud y obligatoriedad |
@@ -1162,7 +1162,6 @@ Antes de utilizar la aplicación en producción deberían revisarse, como mínim
 - Revisión de configuración de Keycloak.
 - Política de bloqueo ante abuso.
 - Protección DDoS.
-- Límites de tamaño de petición.
 - Gestión de logs y datos personales.
 - Almacenamiento centralizado de logs.
 - Correlación entre logs de diferentes instancias.
