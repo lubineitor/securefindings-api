@@ -22,13 +22,14 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
+import com.securefindings.finding.api.FindingController;
 import com.securefindings.finding.api.FindingCsvExporter;
 import com.securefindings.finding.api.FindingSortDirection;
 import com.securefindings.finding.api.FindingSortField;
 import com.securefindings.finding.application.FindingService;
 import com.securefindings.security.SecurityConfig;
 
-@WebMvcTest(controllers = com.securefindings.finding.api.FindingController.class)
+@WebMvcTest(controllers = FindingController.class, properties = "securefindings.request-body-limit.max-bytes=1024")
 @Import({
                 SecurityConfig.class,
                 GlobalExceptionHandler.class
@@ -69,6 +70,28 @@ class GlobalExceptionHandlerMvcTest {
                                                 .value("La petición contiene datos no válidos"))
                                 .andExpect(jsonPath("$.errors.body")
                                                 .value("El cuerpo de la petición no tiene un formato válido"));
+
+                verifyNoInteractions(findingService);
+        }
+
+        @Test
+        void deberiaRechazarUnJsonQueSuperaElLimiteConfigurado()
+                        throws Exception {
+
+                String oversizedJson = "{\"title\":\""
+                                + "x".repeat(1_024)
+                                + "\"}";
+
+                mockMvc.perform(post("/api/v1/findings")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(oversizedJson))
+                                .andExpect(status().is(413))
+                                .andExpect(content().contentTypeCompatibleWith(
+                                                MediaType.APPLICATION_JSON))
+                                .andExpect(jsonPath("$.code")
+                                                .value("REQUEST_BODY_TOO_LARGE"))
+                                .andExpect(jsonPath("$.errors.maxBytes")
+                                                .value("1024"));
 
                 verifyNoInteractions(findingService);
         }
