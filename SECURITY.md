@@ -102,6 +102,7 @@ Los principales riesgos considerados son:
 | Activos | Cambios sin trazabilidad | Auditoría persistida por organización con actor, acción, fecha y `requestId`; se conserva tras eliminar el activo |
 | Métricas de Actuator | Exposición de información operacional | `/actuator/prometheus` exige `ADMIN` o el service account limitado a `METRICS_READER`; Prometheus solo se publica en localhost en el entorno local |
 | Actualización masiva | Acceso entre organizaciones o cambios parciales | Consulta limitada a la organización del token, máximo de 100 IDs, validación previa de todo el lote y transacción atómica |
+| Cambios masivos de activos | Modificación parcial o entre organizaciones | Máximo de 100 IDs, validación previa del lote, consulta limitada a la organización y transacción con auditoría individual |
 
 ## Autenticación
 

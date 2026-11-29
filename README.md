@@ -584,7 +584,25 @@ con recuento `0`.
 | `GET` | `/api/v1/assets/summary` | Resume activos por estado, tipo, entorno y criticidad | `ANALYST`, `ADMIN` |
 | `POST` | `/api/v1/assets` | Crea un activo | `ADMIN` |
 | `PATCH` | `/api/v1/assets/{id}` | Actualiza, archiva o reactiva un activo | `ADMIN` |
+| `PATCH` | `/api/v1/assets/status/bulk` | Cambia el estado de hasta 100 activos de forma atómica | `ADMIN` |
 | `DELETE` | `/api/v1/assets/{id}` | Elimina un activo sin hallazgos asociados | `ADMIN` |
+
+#### Actualización masiva del estado
+
+`PATCH /api/v1/assets/status/bulk` archiva o reactiva entre 1 y 100 activos
+de la organización actual. La operación valida todos los identificadores antes
+de guardar cambios. Si alguno no existe en esa organización, se devuelve `404`
+y no se modifica ningún activo.
+
+```json
+{
+  "assetIds": [
+    "11111111-1111-1111-1111-111111111111",
+    "22222222-2222-2222-2222-222222222222"
+  ],
+  "status": "ARCHIVED"
+}
+```
 
 #### Resumen del inventario
 

@@ -68,6 +68,8 @@ en este documento y en `SECURITY.md`.
 - Actualización masiva y atómica del estado de hasta 100 hallazgos, con validación de transiciones y auditoría individual.
 - Límite configurable de 256 KiB para cuerpos JSON, con un máximo de 1 MiB;
   la importación multipart conserva sus límites específicos.
+- Cambio masivo y atómico del estado de hasta 100 activos, limitado a la
+  organización actual y con auditoría individual de cada cambio.
 
 ## Criterios de aceptación del MVP
 
