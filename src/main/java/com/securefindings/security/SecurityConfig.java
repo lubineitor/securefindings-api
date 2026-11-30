@@ -160,6 +160,11 @@ public class SecurityConfig {
 
                                                 .requestMatchers(
                                                                 HttpMethod.POST,
+                                                                "/api/v1/assets/import")
+                                                .hasRole("ADMIN")
+
+                                                .requestMatchers(
+                                                                HttpMethod.POST,
                                                                 "/api/v1/assets")
                                                 .hasRole("ADMIN")
 
