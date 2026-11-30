@@ -580,9 +580,11 @@ con recuento `0`.
 | `GET` | `/api/v1/assets` | Lista activos con paginación y filtros | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/assets/{id}` | Consulta un activo | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/assets/export` | Exporta activos filtrados a CSV | `ANALYST`, `ADMIN` |
+| `GET` | `/api/v1/assets/import/template` | Descarga la plantilla CSV de importación | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/assets/{id}/audit` | Consulta el historial paginado del activo | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/assets/summary` | Resume activos por estado, tipo, entorno y criticidad | `ANALYST`, `ADMIN` |
 | `POST` | `/api/v1/assets` | Crea un activo | `ADMIN` |
+| `POST` | `/api/v1/assets/import` | Importa activos desde un CSV validado por fila | `ADMIN` |
 | `PATCH` | `/api/v1/assets/{id}` | Actualiza, archiva o reactiva un activo | `ADMIN` |
 | `PATCH` | `/api/v1/assets/status/bulk` | Cambia el estado de hasta 100 activos de forma atómica | `ADMIN` |
 | `DELETE` | `/api/v1/assets/{id}` | Elimina un activo sin hallazgos asociados | `ADMIN` |
@@ -653,6 +655,72 @@ GET /api/v1/assets/22222222-2222-2222-2222-222222222222/audit?page=0&size=20&act
   "type": "API",
   "environment": "PRODUCTION",
   "criticality": "HIGH"
+}
+```
+
+#### Importación CSV de activos
+
+`GET /api/v1/assets/import/template` descarga la plantilla UTF-8
+`assets-import-template.csv`, con esta cabecera:
+
+```text
+name,identifier,type,environment,criticality
+```
+
+La importación utiliza `multipart/form-data` y el campo `file`. Solo los
+usuarios con rol `ADMIN` pueden importar activos. La plantilla está disponible
+para `ANALYST` y `ADMIN`.
+
+```powershell
+curl.exe --request POST "http://localhost:8080/api/v1/assets/import" `
+  --header "Authorization: Bearer $env:TOKEN" `
+  --form "file=@activos.csv;type=text/csv"
+```
+
+Ejemplo de CSV:
+
+```csv
+name,identifier,type,environment,criticality
+"API de pagos","https://payments.example.test",API,PRODUCTION,HIGH
+```
+
+Las cinco columnas son obligatorias y deben aparecer en ese orden. `type`
+acepta `APPLICATION`, `API`, `SERVER`, `DATABASE`, `REPOSITORY` u
+`OTHER`. `environment` acepta `PRODUCTION`, `STAGING`, `TEST`,
+`DEVELOPMENT` u `OTHER`. `criticality` acepta `LOW`, `MEDIUM`,
+`HIGH` o `CRITICAL`. Los valores de enumeración no distinguen mayúsculas.
+
+El fichero debe estar codificado en UTF-8; se acepta la marca BOM. Se permiten
+campos entrecomillados, comas, comillas escapadas y saltos de línea dentro de
+campos. El límite es de 5 MiB y 1.000 filas de datos.
+
+Los identificadores deben ser únicos dentro de la organización y también dentro
+del fichero, sin distinguir mayúsculas. La operación valida todas las filas
+antes de crear activos. Si hay errores, no crea ninguno y devuelve `422` con
+la fila, el campo y el motivo. Si la validación termina correctamente, devuelve
+`201` con los IDs creados. Cada activo creado registra el evento de auditoría
+`CREATED`.
+
+Puedes validar el archivo sin guardar activos usando `dryRun=true`:
+
+```powershell
+curl.exe --request POST "http://localhost:8080/api/v1/assets/import?dryRun=true" `
+  --header "Authorization: Bearer $env:TOKEN" `
+  --form "file=@activos.csv;type=text/csv"
+```
+
+El modo de validación responde `200`, incluye el número de filas validadas y
+devuelve `assetIds` vacío.
+
+Ejemplo de respuesta `200`:
+
+```json
+{
+  "importedCount": 0,
+  "validatedCount": 1,
+  "dryRun": true,
+  "assetIds": [],
+  "errors": []
 }
 ```
 
@@ -1487,6 +1555,7 @@ Las pruebas cubren:
 - Integración del filtro en Spring Security.
 - Persistencia y recuperación del `requestId` en auditoría.
 - Exportación CSV de activos, límite de filas y neutralización de fórmulas.
+- Importación CSV de activos con validación por filas, detección de identificadores duplicados y modo `dryRun`.
 
 ## Integración continua
 
