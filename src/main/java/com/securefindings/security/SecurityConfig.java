@@ -134,7 +134,8 @@ public class SecurityConfig {
 
                                                 .requestMatchers(
                                                                 HttpMethod.GET,
-                                                                "/api/v1/organizations/current")
+                                                                "/api/v1/organizations/current",
+                                                                "/api/v1/organizations/current/dashboard")
                                                 .hasAnyRole("ANALYST", "ADMIN")
 
                                                 .requestMatchers(
