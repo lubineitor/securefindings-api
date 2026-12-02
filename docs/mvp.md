@@ -73,6 +73,9 @@ en este documento y en `SECURITY.md`.
 - Importación transaccional de activos desde CSV UTF-8, validada por fila,
   limitada a 1.000 filas, con `dryRun`, detección de identificadores duplicados
   y auditoría individual de cada activo creado.
+- Panel agregado de la organización actual con resumen de activos, hallazgos y
+  hallazgos vencidos, aislado por organización y disponible para `ANALYST` y
+  `ADMIN`.
 
 ## Criterios de aceptación del MVP
 

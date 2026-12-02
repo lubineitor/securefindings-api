@@ -910,6 +910,7 @@ Ejemplo de respuesta `201` al importar:
 | `GET` | `/api/v1/organizations` | Lista organizaciones de forma paginada | `ADMIN` |
 | `GET` | `/api/v1/organizations/{id}` | Consulta una organización por identificador | `ADMIN` |
 | `GET` | `/api/v1/organizations/current` | Consulta la organización asociada al token | `ANALYST`, `ADMIN` |
+| `GET` | `/api/v1/organizations/current/dashboard` | Devuelve la organización, el inventario, los hallazgos y los hallazgos vencidos | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/organizations/current/audit/assets` | Consulta la auditoría de activos de la organización actual | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/organizations/current/audit/assets/export` | Exporta la auditoría filtrada de activos a CSV | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/organizations/current/audit` | Consulta la auditoría de hallazgos de la organización actual | `ANALYST`, `ADMIN` |
@@ -1003,6 +1004,58 @@ El cuerpo de la petición PATCH contiene el nombre, con un máximo de 150 caract
 ```json
 {
   "name": "Secure Findings Europe"
+}
+```
+
+#### Panel de la organización actual
+
+`GET /api/v1/organizations/current/dashboard` devuelve en una sola respuesta
+la organización del token, el resumen del inventario, el resumen de hallazgos y
+el resumen de hallazgos vencidos. Los recuentos se calculan dentro de la
+organización actual.
+
+El endpoint está disponible para los roles `ANALYST` y `ADMIN`.
+
+```text
+GET /api/v1/organizations/current/dashboard
+```
+
+La respuesta contiene los mismos campos que los endpoints de resumen existentes:
+
+```json
+{
+  "organization": {
+    "id": "11111111-1111-1111-1111-111111111111",
+    "name": "SecureFindings",
+    "slug": "securefindings",
+    "status": "ACTIVE"
+  },
+  "assets": {
+    "total": 5,
+    "byStatus": {
+      "ACTIVE": 4,
+      "ARCHIVED": 1
+    }
+  },
+  "findings": {
+    "total": 10,
+    "byStatus": {
+      "OPEN": 7
+    },
+    "bySeverity": {
+      "HIGH": 5
+    }
+  },
+  "overdueFindings": {
+    "asOf": "2026-12-01T10:00:00Z",
+    "total": 2,
+    "byStatus": {
+      "OPEN": 2
+    },
+    "bySeverity": {
+      "CRITICAL": 2
+    }
+  }
 }
 ```
 
