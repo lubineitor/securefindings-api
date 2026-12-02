@@ -76,6 +76,7 @@ en este documento y en `SECURITY.md`.
 - Panel agregado de la organización actual con resumen de activos, hallazgos y
   hallazgos vencidos, aislado por organización y disponible para `ANALYST` y
   `ADMIN`.
+- Ranking paginado de activos con hallazgos abiertos, priorizado por severidad y aislado por organización.
 
 ## Criterios de aceptación del MVP
 

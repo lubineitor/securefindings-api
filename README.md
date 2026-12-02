@@ -583,6 +583,7 @@ con recuento `0`.
 | `GET` | `/api/v1/assets/import/template` | Descarga la plantilla CSV de importación | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/assets/{id}/audit` | Consulta el historial paginado del activo | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/assets/summary` | Resume activos por estado, tipo, entorno y criticidad | `ANALYST`, `ADMIN` |
+| `GET` | `/api/v1/assets/risk-ranking` | Lista activos ordenados por sus hallazgos abiertos y severidad | `ANALYST`, `ADMIN` |
 | `POST` | `/api/v1/assets` | Crea un activo | `ADMIN` |
 | `POST` | `/api/v1/assets/import` | Importa activos desde un CSV validado por fila | `ADMIN` |
 | `PATCH` | `/api/v1/assets/{id}` | Actualiza, archiva o reactiva un activo | `ADMIN` |
@@ -617,6 +618,49 @@ ambas, la fecha inicial debe ser anterior o igual a la final.
 
 ```text
 GET /api/v1/assets/summary?createdFrom=2026-10-01T00:00:00Z&createdTo=2026-10-31T23:59:59Z
+```
+
+#### Ranking de riesgo por activo
+
+`GET /api/v1/assets/risk-ranking` devuelve los activos activos que tienen
+hallazgos `OPEN` o `IN_PROGRESS` en la organización actual. La posición se
+calcula sobre el ranking completo, también al consultar páginas posteriores.
+
+El orden prioriza el número de hallazgos `CRITICAL`, luego `HIGH`, `MEDIUM` y
+`LOW`. Los empates se resuelven por nombre e identificador del activo. La
+respuesta incluye la criticidad del activo y los recuentos por severidad.
+
+Admite `page` desde `0` y `size` entre `1` y `100`.
+
+```text
+GET /api/v1/assets/risk-ranking?page=0&size=20
+```
+
+Ejemplo de respuesta:
+
+```json
+{
+  "content": [
+    {
+      "position": 1,
+      "assetId": "22222222-2222-2222-2222-222222222222",
+      "assetName": "API de pagos",
+      "assetIdentifier": "https://payments.example.test",
+      "criticality": "CRITICAL",
+      "openFindingCount": 4,
+      "criticalFindingCount": 2,
+      "highFindingCount": 1,
+      "mediumFindingCount": 1,
+      "lowFindingCount": 0
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 1,
+  "totalPages": 1,
+  "first": true,
+  "last": true
+}
 ```
 
 #### Auditoría de activos
