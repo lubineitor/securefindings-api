@@ -70,6 +70,9 @@ en este documento y en `SECURITY.md`.
   la importación multipart conserva sus límites específicos.
 - Cambio masivo y atómico del estado de hasta 100 activos, limitado a la
   organización actual y con auditoría individual de cada cambio.
+- Importación transaccional de activos desde CSV UTF-8, validada por fila,
+  limitada a 1.000 filas, con `dryRun`, detección de identificadores duplicados
+  y auditoría individual de cada activo creado.
 
 ## Criterios de aceptación del MVP
 
