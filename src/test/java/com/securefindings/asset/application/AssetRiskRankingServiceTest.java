@@ -20,6 +20,7 @@ import org.springframework.data.domain.Pageable;
 
 import com.securefindings.asset.api.AssetRiskRankingResponse;
 import com.securefindings.asset.domain.AssetCriticality;
+import com.securefindings.asset.domain.AssetEnvironment;
 import com.securefindings.asset.domain.AssetStatus;
 import com.securefindings.finding.domain.FindingSeverity;
 import com.securefindings.finding.domain.FindingStatus;
@@ -53,18 +54,16 @@ class AssetRiskRankingServiceTest {
 
         @Test
         void deberiaConstruirElRankingPaginadoParaLaOrganizacionActual() {
-                AssetRiskRankingProjection projection = org.mockito.Mockito.mock(AssetRiskRankingProjection.class);
-
-                when(projection.getAssetId()).thenReturn(ASSET_ID);
-                when(projection.getAssetName()).thenReturn("API de pagos");
-                when(projection.getAssetIdentifier())
-                                .thenReturn("https://payments.example.test");
-                when(projection.getCriticality()).thenReturn(AssetCriticality.CRITICAL);
-                when(projection.getOpenFindingCount()).thenReturn(4L);
-                when(projection.getCriticalFindingCount()).thenReturn(2L);
-                when(projection.getHighFindingCount()).thenReturn(1L);
-                when(projection.getMediumFindingCount()).thenReturn(1L);
-                when(projection.getLowFindingCount()).thenReturn(0L);
+                AssetRiskRankingProjection projection = new RankingProjection(
+                                ASSET_ID,
+                                "API de pagos",
+                                "https://payments.example.test",
+                                AssetCriticality.CRITICAL,
+                                4L,
+                                2L,
+                                1L,
+                                1L,
+                                0L);
 
                 when(organizationContext.currentOrganizationId())
                                 .thenReturn(ORGANIZATION_ID);
@@ -72,6 +71,8 @@ class AssetRiskRankingServiceTest {
                 when(findingRepository.findAssetRiskRankingByOrganizationId(
                                 eq(ORGANIZATION_ID),
                                 eq(AssetStatus.ACTIVE),
+                                eq(AssetEnvironment.PRODUCTION),
+                                eq(AssetCriticality.CRITICAL),
                                 eq(List.of(FindingStatus.OPEN, FindingStatus.IN_PROGRESS)),
                                 eq(FindingSeverity.CRITICAL),
                                 eq(FindingSeverity.HIGH),
@@ -79,18 +80,21 @@ class AssetRiskRankingServiceTest {
                                 eq(FindingSeverity.LOW),
                                 any(Pageable.class)))
                                 .thenAnswer(invocation -> {
-                                        Pageable pageable = invocation.getArgument(7);
-                                        return new PageImpl<>(
-                                                        List.of(projection),
-                                                        pageable,
-                                                        21);
+                                        Pageable pageable = invocation.getArgument(9);
+                                        List<AssetRiskRankingProjection> content = List.of(projection);
+
+                                        return new PageImpl<>(content, pageable, 21L);
                                 });
 
-                AssetRiskRankingResponse response = rankingService.findPage(2, 10);
+                AssetRiskRankingResponse response = rankingService.findPage(
+                                2,
+                                10,
+                                AssetEnvironment.PRODUCTION,
+                                AssetCriticality.CRITICAL);
 
                 assertEquals(2, response.page());
                 assertEquals(10, response.size());
-                assertEquals(21, response.totalElements());
+                assertEquals(21L, response.totalElements());
                 assertEquals(3, response.totalPages());
                 assertEquals(21L, response.content().get(0).position());
                 assertEquals(ASSET_ID, response.content().get(0).assetId());
@@ -106,6 +110,8 @@ class AssetRiskRankingServiceTest {
                 verify(findingRepository).findAssetRiskRankingByOrganizationId(
                                 eq(ORGANIZATION_ID),
                                 eq(AssetStatus.ACTIVE),
+                                eq(AssetEnvironment.PRODUCTION),
+                                eq(AssetCriticality.CRITICAL),
                                 eq(List.of(FindingStatus.OPEN, FindingStatus.IN_PROGRESS)),
                                 eq(FindingSeverity.CRITICAL),
                                 eq(FindingSeverity.HIGH),
@@ -115,5 +121,63 @@ class AssetRiskRankingServiceTest {
 
                 assertEquals(2, pageableCaptor.getValue().getPageNumber());
                 assertEquals(10, pageableCaptor.getValue().getPageSize());
+        }
+
+        private record RankingProjection(
+                        UUID assetId,
+                        String assetName,
+                        String assetIdentifier,
+                        AssetCriticality criticality,
+                        Long openFindingCount,
+                        Long criticalFindingCount,
+                        Long highFindingCount,
+                        Long mediumFindingCount,
+                        Long lowFindingCount)
+                        implements AssetRiskRankingProjection {
+
+                @Override
+                public UUID getAssetId() {
+                        return assetId;
+                }
+
+                @Override
+                public String getAssetName() {
+                        return assetName;
+                }
+
+                @Override
+                public String getAssetIdentifier() {
+                        return assetIdentifier;
+                }
+
+                @Override
+                public AssetCriticality getCriticality() {
+                        return criticality;
+                }
+
+                @Override
+                public Long getOpenFindingCount() {
+                        return openFindingCount;
+                }
+
+                @Override
+                public Long getCriticalFindingCount() {
+                        return criticalFindingCount;
+                }
+
+                @Override
+                public Long getHighFindingCount() {
+                        return highFindingCount;
+                }
+
+                @Override
+                public Long getMediumFindingCount() {
+                        return mediumFindingCount;
+                }
+
+                @Override
+                public Long getLowFindingCount() {
+                        return lowFindingCount;
+                }
         }
 }

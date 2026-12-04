@@ -35,209 +35,285 @@ import com.securefindings.organization.persistence.OrganizationRepository;
 @SpringBootTest
 class AssetRiskRankingPersistenceIntegrationTest {
 
-    @SuppressWarnings("resource")
-    @Container
-    static final PostgreSQLContainer postgres = new PostgreSQLContainer(
-            "postgres:17-alpine")
-            .withDatabaseName("securefindings_risk_ranking_test")
-            .withUsername("securefindings_test")
-            .withPassword("securefindings_test");
+        @SuppressWarnings("resource")
+        @Container
+        static final PostgreSQLContainer postgres = new PostgreSQLContainer(
+                        "postgres:17-alpine")
+                        .withDatabaseName("securefindings_risk_ranking_test")
+                        .withUsername("securefindings_test")
+                        .withPassword("securefindings_test");
 
-    @DynamicPropertySource
-    static void registerPostgresProperties(
-            DynamicPropertyRegistry registry) {
+        @DynamicPropertySource
+        static void registerPostgresProperties(
+                        DynamicPropertyRegistry registry) {
 
-        registry.add("spring.datasource.url", postgres::getJdbcUrl);
-        registry.add("spring.datasource.username", postgres::getUsername);
-        registry.add("spring.datasource.password", postgres::getPassword);
-    }
+                registry.add("spring.datasource.url", postgres::getJdbcUrl);
+                registry.add("spring.datasource.username", postgres::getUsername);
+                registry.add("spring.datasource.password", postgres::getPassword);
+        }
 
-    @Autowired
-    private FindingRepository findingRepository;
+        @Autowired
+        private FindingRepository findingRepository;
 
-    @Autowired
-    private AssetRepository assetRepository;
+        @Autowired
+        private AssetRepository assetRepository;
 
-    @Autowired
-    private OrganizationRepository organizationRepository;
+        @Autowired
+        private OrganizationRepository organizationRepository;
 
-    @Test
-    void deberiaOrdenarElRankingPorSeveridadYRespetarLaOrganizacion() {
-        UUID organizationId = crearOrganizacion("Ranking principal");
-        UUID otherOrganizationId = crearOrganizacion("Ranking externo");
+        @Test
+        void deberiaOrdenarElRankingPorSeveridadYRespetarLaOrganizacion() {
+                UUID organizationId = crearOrganizacion("Ranking principal");
+                UUID otherOrganizationId = crearOrganizacion("Ranking externo");
 
-        UUID paymentsAssetId = guardarActivo(
-                organizationId,
-                "API de pagos",
-                AssetCriticality.CRITICAL,
-                AssetStatus.ACTIVE);
+                UUID paymentsAssetId = guardarActivo(
+                                organizationId,
+                                "API de pagos",
+                                AssetCriticality.CRITICAL,
+                                AssetStatus.ACTIVE);
 
-        UUID portalAssetId = guardarActivo(
-                organizationId,
-                "Portal de clientes",
-                AssetCriticality.HIGH,
-                AssetStatus.ACTIVE);
+                UUID portalAssetId = guardarActivo(
+                                organizationId,
+                                "Portal de clientes",
+                                AssetCriticality.HIGH,
+                                AssetStatus.ACTIVE);
 
-        UUID emptyAssetId = guardarActivo(
-                organizationId,
-                "Activo sin hallazgos abiertos",
-                AssetCriticality.MEDIUM,
-                AssetStatus.ACTIVE);
+                UUID emptyAssetId = guardarActivo(
+                                organizationId,
+                                "Activo sin hallazgos abiertos",
+                                AssetCriticality.MEDIUM,
+                                AssetStatus.ACTIVE);
 
-        UUID archivedAssetId = guardarActivo(
-                organizationId,
-                "Activo archivado",
-                AssetCriticality.CRITICAL,
-                AssetStatus.ARCHIVED);
+                UUID archivedAssetId = guardarActivo(
+                                organizationId,
+                                "Activo archivado",
+                                AssetCriticality.CRITICAL,
+                                AssetStatus.ARCHIVED);
 
-        UUID otherOrganizationAssetId = guardarActivo(
-                otherOrganizationId,
-                "Activo de otra organización",
-                AssetCriticality.CRITICAL,
-                AssetStatus.ACTIVE);
+                UUID otherOrganizationAssetId = guardarActivo(
+                                otherOrganizationId,
+                                "Activo de otra organización",
+                                AssetCriticality.CRITICAL,
+                                AssetStatus.ACTIVE);
 
-        guardarHallazgo(
-                organizationId,
-                paymentsAssetId,
-                FindingSeverity.CRITICAL,
-                FindingStatus.OPEN);
+                guardarHallazgo(
+                                organizationId,
+                                paymentsAssetId,
+                                FindingSeverity.CRITICAL,
+                                FindingStatus.OPEN);
 
-        guardarHallazgo(
-                organizationId,
-                paymentsAssetId,
-                FindingSeverity.HIGH,
-                FindingStatus.IN_PROGRESS);
+                guardarHallazgo(
+                                organizationId,
+                                paymentsAssetId,
+                                FindingSeverity.HIGH,
+                                FindingStatus.IN_PROGRESS);
 
-        guardarHallazgo(
-                organizationId,
-                paymentsAssetId,
-                FindingSeverity.LOW,
-                FindingStatus.RESOLVED);
+                guardarHallazgo(
+                                organizationId,
+                                paymentsAssetId,
+                                FindingSeverity.LOW,
+                                FindingStatus.RESOLVED);
 
-        guardarHallazgo(
-                organizationId,
-                portalAssetId,
-                FindingSeverity.CRITICAL,
-                FindingStatus.OPEN);
+                guardarHallazgo(
+                                organizationId,
+                                portalAssetId,
+                                FindingSeverity.CRITICAL,
+                                FindingStatus.OPEN);
 
-        guardarHallazgo(
-                organizationId,
-                archivedAssetId,
-                FindingSeverity.CRITICAL,
-                FindingStatus.OPEN);
+                guardarHallazgo(
+                                organizationId,
+                                archivedAssetId,
+                                FindingSeverity.CRITICAL,
+                                FindingStatus.OPEN);
 
-        guardarHallazgo(
-                otherOrganizationId,
-                otherOrganizationAssetId,
-                FindingSeverity.CRITICAL,
-                FindingStatus.OPEN);
+                guardarHallazgo(
+                                otherOrganizationId,
+                                otherOrganizationAssetId,
+                                FindingSeverity.CRITICAL,
+                                FindingStatus.OPEN);
 
-        Page<FindingRepository.AssetRiskRankingProjection> firstPage = consultarRanking(organizationId, 0);
+                Page<FindingRepository.AssetRiskRankingProjection> firstPage = consultarRanking(organizationId, 0);
 
-        assertEquals(2, firstPage.getTotalElements());
-        assertEquals(2, firstPage.getTotalPages());
-        assertEquals(1, firstPage.getContent().size());
+                assertEquals(2, firstPage.getTotalElements());
+                assertEquals(2, firstPage.getTotalPages());
+                assertEquals(1, firstPage.getContent().size());
 
-        FindingRepository.AssetRiskRankingProjection first = firstPage.getContent().get(0);
+                FindingRepository.AssetRiskRankingProjection first = firstPage.getContent().get(0);
 
-        assertEquals(paymentsAssetId, first.getAssetId());
-        assertEquals("API de pagos", first.getAssetName());
-        assertEquals(2L, first.getOpenFindingCount());
-        assertEquals(1L, first.getCriticalFindingCount());
-        assertEquals(1L, first.getHighFindingCount());
-        assertEquals(0L, first.getMediumFindingCount());
-        assertEquals(0L, first.getLowFindingCount());
+                assertEquals(paymentsAssetId, first.getAssetId());
+                assertEquals("API de pagos", first.getAssetName());
+                assertEquals(2L, first.getOpenFindingCount());
+                assertEquals(1L, first.getCriticalFindingCount());
+                assertEquals(1L, first.getHighFindingCount());
+                assertEquals(0L, first.getMediumFindingCount());
+                assertEquals(0L, first.getLowFindingCount());
 
-        Page<FindingRepository.AssetRiskRankingProjection> secondPage = consultarRanking(organizationId, 1);
+                Page<FindingRepository.AssetRiskRankingProjection> secondPage = consultarRanking(organizationId, 1);
 
-        FindingRepository.AssetRiskRankingProjection second = secondPage.getContent().get(0);
+                FindingRepository.AssetRiskRankingProjection second = secondPage.getContent().get(0);
 
-        assertEquals(portalAssetId, second.getAssetId());
-        assertEquals("Portal de clientes", second.getAssetName());
-        assertEquals(1L, second.getOpenFindingCount());
-        assertEquals(1L, second.getCriticalFindingCount());
+                assertEquals(portalAssetId, second.getAssetId());
+                assertEquals("Portal de clientes", second.getAssetName());
+                assertEquals(1L, second.getOpenFindingCount());
+                assertEquals(1L, second.getCriticalFindingCount());
 
-        // Mantiene explícito que estos activos no deben aparecer en el ranking.
-        assertEquals(false, first.getAssetId().equals(emptyAssetId));
-        assertEquals(false, second.getAssetId().equals(archivedAssetId));
-        assertEquals(false, second.getAssetId().equals(otherOrganizationAssetId));
-    }
+                // Mantiene explícito que estos activos no deben aparecer en el ranking.
+                assertEquals(false, first.getAssetId().equals(emptyAssetId));
+                assertEquals(false, second.getAssetId().equals(archivedAssetId));
+                assertEquals(false, second.getAssetId().equals(otherOrganizationAssetId));
+        }
 
-    private Page<FindingRepository.AssetRiskRankingProjection> consultarRanking(
-            UUID organizationId,
-            int page) {
+        private Page<FindingRepository.AssetRiskRankingProjection> consultarRanking(
+                        UUID organizationId,
+                        int page) {
 
-        return findingRepository.findAssetRiskRankingByOrganizationId(
-                organizationId,
-                AssetStatus.ACTIVE,
-                List.of(
-                        FindingStatus.OPEN,
-                        FindingStatus.IN_PROGRESS),
-                FindingSeverity.CRITICAL,
-                FindingSeverity.HIGH,
-                FindingSeverity.MEDIUM,
-                FindingSeverity.LOW,
-                PageRequest.of(page, 1));
-    }
+                return findingRepository.findAssetRiskRankingByOrganizationId(
+                                organizationId,
+                                AssetStatus.ACTIVE,
+                                null,
+                                null,
+                                List.of(FindingStatus.OPEN, FindingStatus.IN_PROGRESS),
+                                FindingSeverity.CRITICAL,
+                                FindingSeverity.HIGH,
+                                FindingSeverity.MEDIUM,
+                                FindingSeverity.LOW,
+                                PageRequest.of(page, 1));
+        }
 
-    private UUID crearOrganizacion(String name) {
-        UUID id = UUID.randomUUID();
-        String slug = "risk-" + id.toString().replace("-", "");
+        private UUID crearOrganizacion(String name) {
+                UUID id = UUID.randomUUID();
+                String slug = "risk-" + id.toString().replace("-", "");
 
-        Organization organization = new Organization(
-                id,
-                name,
-                slug,
-                Instant.now());
+                Organization organization = new Organization(
+                                id,
+                                name,
+                                slug,
+                                Instant.now());
 
-        return organizationRepository
-                .save(new OrganizationEntity(organization))
-                .getId();
-    }
+                return organizationRepository
+                                .save(new OrganizationEntity(organization))
+                                .getId();
+        }
 
-    private UUID guardarActivo(
-            UUID organizationId,
-            String name,
-            AssetCriticality criticality,
-            AssetStatus status) {
+        private void guardarHallazgo(
+                        UUID organizationId,
+                        UUID assetId,
+                        FindingSeverity severity,
+                        FindingStatus status) {
 
-        Instant now = Instant.now();
+                Instant now = Instant.now();
 
-        Asset asset = new Asset(
-                UUID.randomUUID(),
-                name,
-                "risk-" + UUID.randomUUID() + ".example.test",
-                AssetType.API,
-                AssetEnvironment.PRODUCTION,
-                criticality,
-                status,
-                now,
-                now);
+                Finding finding = new Finding(
+                                UUID.randomUUID(),
+                                "Hallazgo " + UUID.randomUUID(),
+                                "Hallazgo de prueba para el ranking",
+                                severity,
+                                status,
+                                now,
+                                now,
+                                assetId,
+                                null);
 
-        return assetRepository
-                .save(new AssetEntity(asset, organizationId))
-                .getId();
-    }
+                findingRepository.save(new FindingEntity(finding, organizationId));
+        }
 
-    private void guardarHallazgo(
-            UUID organizationId,
-            UUID assetId,
-            FindingSeverity severity,
-            FindingStatus status) {
+        @Test
+        void deberiaFiltrarElRankingPorEntornoYCriticidad() {
+                UUID organizationId = crearOrganizacion("Ranking filtrado");
 
-        Instant now = Instant.now();
+                UUID productionCriticalAssetId = guardarActivo(
+                                organizationId,
+                                "API crítica de producción",
+                                AssetCriticality.CRITICAL,
+                                AssetStatus.ACTIVE,
+                                AssetEnvironment.PRODUCTION);
 
-        Finding finding = new Finding(
-                UUID.randomUUID(),
-                "Hallazgo " + UUID.randomUUID(),
-                "Hallazgo de prueba para el ranking",
-                severity,
-                status,
-                now,
-                now,
-                assetId,
-                null);
+                UUID stagingCriticalAssetId = guardarActivo(
+                                organizationId,
+                                "API crítica de pruebas",
+                                AssetCriticality.CRITICAL,
+                                AssetStatus.ACTIVE,
+                                AssetEnvironment.STAGING);
 
-        findingRepository.save(new FindingEntity(finding, organizationId));
-    }
+                UUID productionHighAssetId = guardarActivo(
+                                organizationId,
+                                "API de producción de criticidad alta",
+                                AssetCriticality.HIGH,
+                                AssetStatus.ACTIVE,
+                                AssetEnvironment.PRODUCTION);
+
+                guardarHallazgo(
+                                organizationId,
+                                productionCriticalAssetId,
+                                FindingSeverity.CRITICAL,
+                                FindingStatus.OPEN);
+
+                guardarHallazgo(
+                                organizationId,
+                                stagingCriticalAssetId,
+                                FindingSeverity.CRITICAL,
+                                FindingStatus.OPEN);
+
+                guardarHallazgo(
+                                organizationId,
+                                productionHighAssetId,
+                                FindingSeverity.CRITICAL,
+                                FindingStatus.OPEN);
+
+                Page<FindingRepository.AssetRiskRankingProjection> result = findingRepository
+                                .findAssetRiskRankingByOrganizationId(
+                                                organizationId,
+                                                AssetStatus.ACTIVE,
+                                                AssetEnvironment.PRODUCTION,
+                                                AssetCriticality.CRITICAL,
+                                                List.of(FindingStatus.OPEN, FindingStatus.IN_PROGRESS),
+                                                FindingSeverity.CRITICAL,
+                                                FindingSeverity.HIGH,
+                                                FindingSeverity.MEDIUM,
+                                                FindingSeverity.LOW,
+                                                PageRequest.of(0, 10));
+
+                assertEquals(1, result.getTotalElements());
+                assertEquals(
+                                productionCriticalAssetId,
+                                result.getContent().get(0).getAssetId());
+        }
+
+        private UUID guardarActivo(
+                        UUID organizationId,
+                        String name,
+                        AssetCriticality criticality,
+                        AssetStatus status) {
+                return guardarActivo(
+                                organizationId,
+                                name,
+                                criticality,
+                                status,
+                                AssetEnvironment.PRODUCTION);
+        }
+
+        private UUID guardarActivo(
+                        UUID organizationId,
+                        String name,
+                        AssetCriticality criticality,
+                        AssetStatus status,
+                        AssetEnvironment environment) {
+
+                Instant now = Instant.now();
+
+                Asset asset = new Asset(
+                                UUID.randomUUID(),
+                                name,
+                                "risk-" + UUID.randomUUID() + ".example.test",
+                                AssetType.API,
+                                environment,
+                                criticality,
+                                status,
+                                now,
+                                now);
+
+                return assetRepository
+                                .save(new AssetEntity(asset, organizationId))
+                                .getId();
+        }
 }
