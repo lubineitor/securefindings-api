@@ -584,7 +584,6 @@ con recuento `0`.
 | `GET` | `/api/v1/assets/{id}/audit` | Consulta el historial paginado del activo | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/assets/summary` | Resume activos por estado, tipo, entorno y criticidad | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/assets/risk-ranking` | Lista activos por hallazgos abiertos; admite filtros de entorno y criticidad | `ANALYST`, `ADMIN` |
-| `GET` | `/api/v1/assets/risk-ranking` | Lista activos ordenados por sus hallazgos abiertos y severidad | `ANALYST`, `ADMIN` |
 | `POST` | `/api/v1/assets` | Crea un activo | `ADMIN` |
 | `POST` | `/api/v1/assets/import` | Importa activos desde un CSV validado por fila | `ADMIN` |
 | `PATCH` | `/api/v1/assets/{id}` | Actualiza, archiva o reactiva un activo | `ADMIN` |
@@ -645,7 +644,7 @@ Ejemplo:
 GET /api/v1/assets/risk-ranking?page=0&size=20&environment=PRODUCTION&criticality=CRITICAL
 ```
 
-Ejemplo de respuesta 
+Ejemplo de respuesta:
 
 ```json
 {
