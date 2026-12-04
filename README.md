@@ -583,6 +583,7 @@ con recuento `0`.
 | `GET` | `/api/v1/assets/import/template` | Descarga la plantilla CSV de importación | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/assets/{id}/audit` | Consulta el historial paginado del activo | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/assets/summary` | Resume activos por estado, tipo, entorno y criticidad | `ANALYST`, `ADMIN` |
+| `GET` | `/api/v1/assets/risk-ranking` | Lista activos por hallazgos abiertos; admite filtros de entorno y criticidad | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/assets/risk-ranking` | Lista activos ordenados por sus hallazgos abiertos y severidad | `ANALYST`, `ADMIN` |
 | `POST` | `/api/v1/assets` | Crea un activo | `ADMIN` |
 | `POST` | `/api/v1/assets/import` | Importa activos desde un CSV validado por fila | `ADMIN` |
@@ -630,13 +631,21 @@ El orden prioriza el número de hallazgos `CRITICAL`, luego `HIGH`, `MEDIUM` y
 `LOW`. Los empates se resuelven por nombre e identificador del activo. La
 respuesta incluye la criticidad del activo y los recuentos por severidad.
 
-Admite `page` desde `0` y `size` entre `1` y `100`.
+Admite `page` desde `0` y `size` entre `1` y `100`. También acepta estos filtros
+opcionales:
+
+| Parámetro | Valores | Descripción |
+|---|---|---|
+| `environment` | `PRODUCTION`, `STAGING`, `TEST`, `DEVELOPMENT`, `OTHER` | Entorno del activo. |
+| `criticality` | `LOW`, `MEDIUM`, `HIGH`, `CRITICAL` | Criticidad del activo. |
+
+Ejemplo:
 
 ```text
-GET /api/v1/assets/risk-ranking?page=0&size=20
+GET /api/v1/assets/risk-ranking?page=0&size=20&environment=PRODUCTION&criticality=CRITICAL
 ```
 
-Ejemplo de respuesta:
+Ejemplo de respuesta 
 
 ```json
 {
