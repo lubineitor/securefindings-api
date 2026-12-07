@@ -5,6 +5,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -16,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -23,6 +26,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import com.securefindings.api.error.GlobalExceptionHandler;
+import com.securefindings.asset.application.AssetExportLimitExceededException;
 import com.securefindings.asset.application.AssetRiskRankingService;
 import com.securefindings.asset.domain.AssetCriticality;
 import com.securefindings.asset.domain.AssetEnvironment;
@@ -44,6 +48,9 @@ class AssetRiskRankingControllerTest {
 
         @MockitoBean
         private AssetRiskRankingService rankingService;
+
+        @MockitoBean
+        private AssetRiskRankingCsvExporter csvExporter;
 
         private MockMvc mockMvc;
 
@@ -92,6 +99,60 @@ class AssetRiskRankingControllerTest {
         }
 
         @Test
+        void deberiaExportarElRankingFiltradoComoCsv() throws Exception {
+                List<AssetRiskRankingItemResponse> items = List.of(sampleItem(1L));
+                String csv = "\"position\",\"assetId\",\"assetName\",\"assetIdentifier\",\"criticality\",\"openFindingCount\",\"criticalFindingCount\",\"highFindingCount\",\"mediumFindingCount\",\"lowFindingCount\"\r\n";
+
+                when(rankingService.findForExport(
+                                AssetEnvironment.PRODUCTION,
+                                AssetCriticality.CRITICAL))
+                                .thenReturn(items);
+                when(csvExporter.toCsv(items)).thenReturn(csv);
+
+                mockMvc.perform(get("/api/v1/assets/risk-ranking/export")
+                                .param("environment", "PRODUCTION")
+                                .param("criticality", "CRITICAL"))
+                                .andExpect(status().isOk())
+                                .andExpect(content().contentTypeCompatibleWith(
+                                                MediaType.parseMediaType("text/csv")))
+                                .andExpect(header().string(
+                                                "Content-Disposition",
+                                                "attachment; filename=\"securefindings-asset-risk-ranking.csv\""))
+                                .andExpect(header().string("Cache-Control", "no-store"))
+                                .andExpect(content().string(csv));
+
+                verify(rankingService).findForExport(
+                                AssetEnvironment.PRODUCTION,
+                                AssetCriticality.CRITICAL);
+                verify(csvExporter).toCsv(items);
+        }
+
+        @Test
+        void deberiaResponder413SiLaExportacionSuperaElLimite() throws Exception {
+                when(rankingService.findForExport(null, null))
+                                .thenThrow(new AssetExportLimitExceededException(
+                                                AssetRiskRankingService.MAX_EXPORT_ROWS));
+
+                mockMvc.perform(get("/api/v1/assets/risk-ranking/export"))
+                                .andExpect(status().is(413))
+                                .andExpect(jsonPath("$.code")
+                                                .value("ASSET_EXPORT_LIMIT_EXCEEDED"))
+                                .andExpect(jsonPath("$.errors.limit").value("1000"));
+
+                verifyNoInteractions(csvExporter);
+        }
+
+        @Test
+        void deberiaRechazarUnFiltroDeEntornoDesconocido() throws Exception {
+                mockMvc.perform(get("/api/v1/assets/risk-ranking/export")
+                                .param("environment", "UNKNOWN"))
+                                .andExpect(status().isBadRequest())
+                                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+                verifyNoInteractions(rankingService, csvExporter);
+        }
+
+        @Test
         @WithMockUser(username = "admin", roles = "ADMIN")
         void deberiaPermitirElRankingAlAdministrador() throws Exception {
                 when(rankingService.findPage(0, 20, null, null))
@@ -111,7 +172,16 @@ class AssetRiskRankingControllerTest {
                 mockMvc.perform(get("/api/v1/assets/risk-ranking"))
                                 .andExpect(status().isForbidden());
 
-                verifyNoInteractions(rankingService);
+                verifyNoInteractions(rankingService, csvExporter);
+        }
+
+        @Test
+        @WithMockUser(username = "metrics", roles = "METRICS_READER")
+        void deberiaRechazarLaExportacionParaMetricsReader() throws Exception {
+                mockMvc.perform(get("/api/v1/assets/risk-ranking/export"))
+                                .andExpect(status().isForbidden());
+
+                verifyNoInteractions(rankingService, csvExporter);
         }
 
         private AssetRiskRankingResponse sampleResponse(
@@ -119,7 +189,21 @@ class AssetRiskRankingControllerTest {
                         int size,
                         long position) {
 
-                AssetRiskRankingItemResponse item = new AssetRiskRankingItemResponse(
+                long totalElements = 21L;
+                int totalPages = (int) ((totalElements + size - 1L) / size);
+
+                return new AssetRiskRankingResponse(
+                                List.of(sampleItem(position)),
+                                page,
+                                size,
+                                totalElements,
+                                totalPages,
+                                page == 0,
+                                page >= totalPages - 1);
+        }
+
+        private AssetRiskRankingItemResponse sampleItem(long position) {
+                return new AssetRiskRankingItemResponse(
                                 position,
                                 ASSET_ID,
                                 "API de pagos",
@@ -130,17 +214,5 @@ class AssetRiskRankingControllerTest {
                                 1L,
                                 1L,
                                 0L);
-
-                long totalElements = 21L;
-                int totalPages = (int) ((totalElements + size - 1L) / size);
-
-                return new AssetRiskRankingResponse(
-                                List.of(item),
-                                page,
-                                size,
-                                totalElements,
-                                totalPages,
-                                page == 0,
-                                page >= totalPages - 1);
         }
 }

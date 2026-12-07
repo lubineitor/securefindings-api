@@ -1,6 +1,7 @@
 package com.securefindings.asset.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -18,6 +19,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
+import com.securefindings.asset.api.AssetRiskRankingItemResponse;
 import com.securefindings.asset.api.AssetRiskRankingResponse;
 import com.securefindings.asset.domain.AssetCriticality;
 import com.securefindings.asset.domain.AssetEnvironment;
@@ -54,16 +56,7 @@ class AssetRiskRankingServiceTest {
 
         @Test
         void deberiaConstruirElRankingPaginadoParaLaOrganizacionActual() {
-                AssetRiskRankingProjection projection = new RankingProjection(
-                                ASSET_ID,
-                                "API de pagos",
-                                "https://payments.example.test",
-                                AssetCriticality.CRITICAL,
-                                4L,
-                                2L,
-                                1L,
-                                1L,
-                                0L);
+                AssetRiskRankingProjection projection = sampleProjection();
 
                 when(organizationContext.currentOrganizationId())
                                 .thenReturn(ORGANIZATION_ID);
@@ -81,9 +74,10 @@ class AssetRiskRankingServiceTest {
                                 any(Pageable.class)))
                                 .thenAnswer(invocation -> {
                                         Pageable pageable = invocation.getArgument(9);
-                                        List<AssetRiskRankingProjection> content = List.of(projection);
-
-                                        return new PageImpl<>(content, pageable, 21L);
+                                        return new PageImpl<>(
+                                                        List.of(projection),
+                                                        pageable,
+                                                        21L);
                                 });
 
                 AssetRiskRankingResponse response = rankingService.findPage(
@@ -121,6 +115,100 @@ class AssetRiskRankingServiceTest {
 
                 assertEquals(2, pageableCaptor.getValue().getPageNumber());
                 assertEquals(10, pageableCaptor.getValue().getPageSize());
+        }
+
+        @Test
+        void deberiaExportarElRankingFiltradoDeLaOrganizacionActual() {
+                AssetRiskRankingProjection projection = sampleProjection();
+
+                when(organizationContext.currentOrganizationId())
+                                .thenReturn(ORGANIZATION_ID);
+
+                stubExportPage(projection, 1L);
+
+                List<AssetRiskRankingItemResponse> items = rankingService.findForExport(
+                                AssetEnvironment.PRODUCTION,
+                                AssetCriticality.CRITICAL);
+
+                assertEquals(1, items.size());
+                assertEquals(1L, items.get(0).position());
+                assertEquals(ASSET_ID, items.get(0).assetId());
+                assertEquals(4L, items.get(0).openFindingCount());
+
+                ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+
+                verify(findingRepository).findAssetRiskRankingByOrganizationId(
+                                eq(ORGANIZATION_ID),
+                                eq(AssetStatus.ACTIVE),
+                                eq(AssetEnvironment.PRODUCTION),
+                                eq(AssetCriticality.CRITICAL),
+                                eq(List.of(FindingStatus.OPEN, FindingStatus.IN_PROGRESS)),
+                                eq(FindingSeverity.CRITICAL),
+                                eq(FindingSeverity.HIGH),
+                                eq(FindingSeverity.MEDIUM),
+                                eq(FindingSeverity.LOW),
+                                pageableCaptor.capture());
+
+                assertEquals(0, pageableCaptor.getValue().getPageNumber());
+                assertEquals(
+                                AssetRiskRankingService.MAX_EXPORT_ROWS + 1,
+                                pageableCaptor.getValue().getPageSize());
+        }
+
+        @Test
+        void deberiaRechazarLaExportacionQueSuperaElLimite() {
+                when(organizationContext.currentOrganizationId())
+                                .thenReturn(ORGANIZATION_ID);
+
+                stubExportPage(sampleProjection(),
+                                AssetRiskRankingService.MAX_EXPORT_ROWS + 1L);
+
+                AssetExportLimitExceededException exception = assertThrows(
+                                AssetExportLimitExceededException.class,
+                                () -> rankingService.findForExport(
+                                                AssetEnvironment.PRODUCTION,
+                                                AssetCriticality.CRITICAL));
+
+                assertEquals(
+                                AssetRiskRankingService.MAX_EXPORT_ROWS,
+                                exception.maximumRows());
+        }
+
+        private void stubExportPage(
+                        AssetRiskRankingProjection projection,
+                        long totalElements) {
+
+                when(findingRepository.findAssetRiskRankingByOrganizationId(
+                                eq(ORGANIZATION_ID),
+                                eq(AssetStatus.ACTIVE),
+                                eq(AssetEnvironment.PRODUCTION),
+                                eq(AssetCriticality.CRITICAL),
+                                eq(List.of(FindingStatus.OPEN, FindingStatus.IN_PROGRESS)),
+                                eq(FindingSeverity.CRITICAL),
+                                eq(FindingSeverity.HIGH),
+                                eq(FindingSeverity.MEDIUM),
+                                eq(FindingSeverity.LOW),
+                                any(Pageable.class)))
+                                .thenAnswer(invocation -> {
+                                        Pageable pageable = invocation.getArgument(9);
+                                        return new PageImpl<>(
+                                                        List.of(projection),
+                                                        pageable,
+                                                        totalElements);
+                                });
+        }
+
+        private AssetRiskRankingProjection sampleProjection() {
+                return new RankingProjection(
+                                ASSET_ID,
+                                "API de pagos",
+                                "https://payments.example.test",
+                                AssetCriticality.CRITICAL,
+                                4L,
+                                2L,
+                                1L,
+                                1L,
+                                0L);
         }
 
         private record RankingProjection(
