@@ -12,6 +12,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import com.securefindings.asset.domain.AssetCriticality;
+import com.securefindings.asset.domain.AssetEnvironment;
+import com.securefindings.asset.domain.AssetStatus;
 import com.securefindings.finding.domain.FindingSeverity;
 import com.securefindings.finding.domain.FindingStatus;
 
@@ -32,6 +35,26 @@ public interface FindingRepository
         String getSeverity();
 
         Long getTotal();
+    }
+
+    interface AssetRiskRankingProjection {
+        UUID getAssetId();
+
+        String getAssetName();
+
+        String getAssetIdentifier();
+
+        AssetCriticality getCriticality();
+
+        Long getOpenFindingCount();
+
+        Long getCriticalFindingCount();
+
+        Long getHighFindingCount();
+
+        Long getMediumFindingCount();
+
+        Long getLowFindingCount();
     }
 
     Optional<FindingEntity> findByIdAndOrganizationId(
@@ -110,6 +133,70 @@ public interface FindingRepository
             @Param("organizationId") UUID organizationId,
             @Param("createdFrom") Instant createdFrom,
             @Param("createdTo") Instant createdTo);
+
+    @Query(value = """
+            SELECT asset.id AS assetId,
+                   asset.name AS assetName,
+                   asset.identifier AS assetIdentifier,
+                   asset.criticality AS criticality,
+                   COUNT(finding.id) AS openFindingCount,
+                   SUM(CASE WHEN finding.severity = :criticalSeverity
+                       THEN 1 ELSE 0 END) AS criticalFindingCount,
+                   SUM(CASE WHEN finding.severity = :highSeverity
+                       THEN 1 ELSE 0 END) AS highFindingCount,
+                   SUM(CASE WHEN finding.severity = :mediumSeverity
+                       THEN 1 ELSE 0 END) AS mediumFindingCount,
+                   SUM(CASE WHEN finding.severity = :lowSeverity
+                       THEN 1 ELSE 0 END) AS lowFindingCount
+            FROM AssetEntity asset, FindingEntity finding
+            WHERE asset.organizationId = :organizationId
+              AND finding.organizationId = :organizationId
+              AND finding.assetId = asset.id
+              AND asset.status = :assetStatus
+              AND (:environment IS NULL
+                   OR asset.environment = :environment)
+              AND (:criticality IS NULL
+                   OR asset.criticality = :criticality)
+              AND finding.status IN :openStatuses
+            GROUP BY asset.id,
+                     asset.name,
+                     asset.identifier,
+                     asset.criticality
+            ORDER BY
+                   SUM(CASE WHEN finding.severity = :criticalSeverity
+                       THEN 1 ELSE 0 END) DESC,
+                   SUM(CASE WHEN finding.severity = :highSeverity
+                       THEN 1 ELSE 0 END) DESC,
+                   SUM(CASE WHEN finding.severity = :mediumSeverity
+                       THEN 1 ELSE 0 END) DESC,
+                   SUM(CASE WHEN finding.severity = :lowSeverity
+                       THEN 1 ELSE 0 END) DESC,
+                   asset.name ASC,
+                   asset.id ASC
+            """, countQuery = """
+            SELECT COUNT(DISTINCT asset.id)
+            FROM AssetEntity asset, FindingEntity finding
+            WHERE asset.organizationId = :organizationId
+              AND finding.organizationId = :organizationId
+              AND finding.assetId = asset.id
+              AND asset.status = :assetStatus
+              AND (:environment IS NULL
+                   OR asset.environment = :environment)
+              AND (:criticality IS NULL
+                   OR asset.criticality = :criticality)
+              AND finding.status IN :openStatuses
+            """)
+    Page<AssetRiskRankingProjection> findAssetRiskRankingByOrganizationId(
+            @Param("organizationId") UUID organizationId,
+            @Param("assetStatus") AssetStatus assetStatus,
+            @Param("environment") AssetEnvironment environment,
+            @Param("criticality") AssetCriticality criticality,
+            @Param("openStatuses") List<FindingStatus> openStatuses,
+            @Param("criticalSeverity") FindingSeverity criticalSeverity,
+            @Param("highSeverity") FindingSeverity highSeverity,
+            @Param("mediumSeverity") FindingSeverity mediumSeverity,
+            @Param("lowSeverity") FindingSeverity lowSeverity,
+            Pageable pageable);
 
     boolean existsByOrganizationId(UUID organizationId);
 
@@ -192,16 +279,16 @@ public interface FindingRepository
             @Param("statuses") List<FindingStatus> statuses);
 
     @Query(value = """
-                       SELECT date_trunc(:interval, finding.created_at AT TIME ZONE 'UTC')::date AS "bucketDate",
-            finding.severity AS severity,
-            COUNT(finding.id) AS total
-                       FROM findings finding
-                       WHERE finding.organization_id = :organizationId
-                         AND finding.created_at >= :fromInclusive
-                         AND finding.created_at < :toExclusive
-                      GROUP BY 1, finding.severity
-                 ORDER BY 1
-                       """, nativeQuery = true)
+            SELECT date_trunc(:interval, finding.created_at AT TIME ZONE 'UTC')::date AS "bucketDate",
+                   finding.severity AS severity,
+                   COUNT(finding.id) AS total
+            FROM findings finding
+            WHERE finding.organization_id = :organizationId
+              AND finding.created_at >= :fromInclusive
+              AND finding.created_at < :toExclusive
+            GROUP BY 1, finding.severity
+            ORDER BY 1
+            """, nativeQuery = true)
     List<TrendCountProjection> findTrendByOrganization(
             @Param("organizationId") UUID organizationId,
             @Param("fromInclusive") Instant fromInclusive,
@@ -210,20 +297,30 @@ public interface FindingRepository
 
     @Query(value = """
             SELECT date_trunc(:interval, finding.created_at AT TIME ZONE 'UTC')::date AS "bucketDate",
-            finding.severity AS severity,
-            COUNT(finding.id) AS total
-                 FROM findings finding
-                 WHERE finding.organization_id = :organizationId
-                   AND finding.asset_id = :assetId
-                   AND finding.created_at >= :fromInclusive
-                   AND finding.created_at < :toExclusive
-                 GROUP BY 1, finding.severity
-                 ORDER BY 1
-                 """, nativeQuery = true)
+                   finding.severity AS severity,
+                   COUNT(finding.id) AS total
+            FROM findings finding
+            WHERE finding.organization_id = :organizationId
+              AND finding.asset_id = :assetId
+              AND finding.created_at >= :fromInclusive
+              AND finding.created_at < :toExclusive
+            GROUP BY 1, finding.severity
+            ORDER BY 1
+            """, nativeQuery = true)
     List<TrendCountProjection> findTrendByOrganizationAndAssetId(
             @Param("organizationId") UUID organizationId,
             @Param("assetId") UUID assetId,
             @Param("fromInclusive") Instant fromInclusive,
             @Param("toExclusive") Instant toExclusive,
             @Param("interval") String interval);
+
+    @Query("""
+            SELECT finding
+            FROM FindingEntity finding
+            WHERE finding.organizationId = :organizationId
+              AND finding.id IN :ids
+            """)
+    List<FindingEntity> findAllByIdsAndOrganizationId(
+            @Param("ids") List<UUID> ids,
+            @Param("organizationId") UUID organizationId);
 }

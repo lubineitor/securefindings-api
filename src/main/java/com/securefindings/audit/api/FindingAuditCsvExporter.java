@@ -15,7 +15,10 @@ public class FindingAuditCsvExporter {
             "action",
             "actor",
             "occurredAt",
-            "requestId");
+            "requestId",
+            "previousStatus",
+            "newStatus",
+            "reason");
 
     public String toCsv(List<FindingAuditEntity> events) {
         StringBuilder csv = new StringBuilder();
@@ -28,7 +31,14 @@ public class FindingAuditCsvExporter {
                     event.getAction().name(),
                     event.getActor(),
                     event.getOccurredAt().toString(),
-                    event.getRequestId() == null ? "" : event.getRequestId()));
+                    event.getRequestId() == null ? "" : event.getRequestId(),
+                    event.getPreviousStatus() == null
+                            ? ""
+                            : event.getPreviousStatus().name(),
+                    event.getNewStatus() == null
+                            ? ""
+                            : event.getNewStatus().name(),
+                    event.getReason() == null ? "" : event.getReason()));
         }
 
         return csv.toString();

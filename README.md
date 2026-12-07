@@ -198,6 +198,7 @@ Las operaciones importantes generan eventos de auditoría:
 
 - `CREATED`
 - `UPDATED`
+- `STATUS_CHANGED`
 - `DELETED`
 - `COMMENTED`
 
@@ -209,6 +210,7 @@ Cada evento registra:
 - Fecha y hora de la operación.
 - Organización asociada.
 - Identificador de la petición HTTP (`requestId`), cuando existe.
+- Estado anterior y estado nuevo cuando la acción es `STATUS_CHANGED`.
 
 El usuario se obtiene del claim `preferred_username` del token JWT. En operaciones técnicas o pruebas sin autenticación se utiliza el actor `system`.
 
@@ -234,7 +236,8 @@ GET /api/v1/organizations/current/audit/export
 
 Acepta los filtros `action`, `requestId`, `actor`, `occurredFrom` y
 `occurredTo`. El archivo UTF-8 `securefindings-finding-audit.csv` incluye las
-columnas `id`, `findingId`, `action`, `actor`, `occurredAt` y `requestId`.
+columnas `id`, `findingId`, `action`, `actor`, `occurredAt`, `requestId`,
+`previousStatus` y `newStatus`.
 Las celdas se escapan y neutralizan para evitar fórmulas en hojas de cálculo.
 La respuesta incluye `Cache-Control: no-store`.
 
@@ -261,6 +264,7 @@ Los valores permitidos para `action` son:
 ```text
 CREATED
 UPDATED
+STATUS_CHANGED
 DELETED
 COMMENTED
 ```
@@ -393,6 +397,15 @@ Ejemplo de respuesta:
   "errors": {}
 }
 ```
+
+Además del rate limiting, los cuerpos JSON tienen un tamaño máximo configurable.
+El valor predeterminado es `262144` bytes (256 KiB); el límite se puede ajustar
+mediante `SECUREFINDINGS_REQUEST_BODY_LIMIT_MAX_BYTES`, hasta un máximo de
+`1048576` bytes (1 MiB). Si se supera, la API devuelve `413` con el código
+`REQUEST_BODY_TOO_LARGE`.
+
+La importación CSV usa `multipart/form-data` y mantiene sus límites propios:
+5 MiB por fichero y 6 MiB para la petición completa.
 
 #### Métricas Prometheus
 
@@ -567,11 +580,33 @@ con recuento `0`.
 | `GET` | `/api/v1/assets` | Lista activos con paginación y filtros | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/assets/{id}` | Consulta un activo | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/assets/export` | Exporta activos filtrados a CSV | `ANALYST`, `ADMIN` |
+| `GET` | `/api/v1/assets/import/template` | Descarga la plantilla CSV de importación | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/assets/{id}/audit` | Consulta el historial paginado del activo | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/assets/summary` | Resume activos por estado, tipo, entorno y criticidad | `ANALYST`, `ADMIN` |
+| `GET` | `/api/v1/assets/risk-ranking` | Lista activos por hallazgos abiertos; admite filtros de entorno y criticidad | `ANALYST`, `ADMIN` |
+| `GET` | `/api/v1/assets/risk-ranking/export` | Exporta a CSV el ranking filtrado, con límite de 1.000 filas | `ANALYST`, `ADMIN` |
 | `POST` | `/api/v1/assets` | Crea un activo | `ADMIN` |
+| `POST` | `/api/v1/assets/import` | Importa activos desde un CSV validado por fila | `ADMIN` |
 | `PATCH` | `/api/v1/assets/{id}` | Actualiza, archiva o reactiva un activo | `ADMIN` |
+| `PATCH` | `/api/v1/assets/status/bulk` | Cambia el estado de hasta 100 activos de forma atómica | `ADMIN` |
 | `DELETE` | `/api/v1/assets/{id}` | Elimina un activo sin hallazgos asociados | `ADMIN` |
+
+#### Actualización masiva del estado
+
+`PATCH /api/v1/assets/status/bulk` archiva o reactiva entre 1 y 100 activos
+de la organización actual. La operación valida todos los identificadores antes
+de guardar cambios. Si alguno no existe en esa organización, se devuelve `404`
+y no se modifica ningún activo.
+
+```json
+{
+  "assetIds": [
+    "11111111-1111-1111-1111-111111111111",
+    "22222222-2222-2222-2222-222222222222"
+  ],
+  "status": "ARCHIVED"
+}
+```
 
 #### Resumen del inventario
 
@@ -584,6 +619,66 @@ ambas, la fecha inicial debe ser anterior o igual a la final.
 
 ```text
 GET /api/v1/assets/summary?createdFrom=2026-10-01T00:00:00Z&createdTo=2026-10-31T23:59:59Z
+```
+
+#### Ranking de riesgo por activo
+
+`GET /api/v1/assets/risk-ranking` devuelve los activos activos que tienen
+hallazgos `OPEN` o `IN_PROGRESS` en la organización actual. La posición se
+calcula sobre el ranking completo, también al consultar páginas posteriores.
+
+El orden prioriza el número de hallazgos `CRITICAL`, luego `HIGH`, `MEDIUM` y
+`LOW`. Los empates se resuelven por nombre e identificador del activo. La
+respuesta incluye la criticidad del activo y los recuentos por severidad.
+
+Admite `page` desde `0` y `size` entre `1` y `100`. También acepta estos filtros
+opcionales:
+
+| Parámetro | Valores | Descripción |
+|---|---|---|
+| `environment` | `PRODUCTION`, `STAGING`, `TEST`, `DEVELOPMENT`, `OTHER` | Entorno del activo. |
+| `criticality` | `LOW`, `MEDIUM`, `HIGH`, `CRITICAL` | Criticidad del activo. |
+
+Ejemplo:
+
+```text
+GET /api/v1/assets/risk-ranking?page=0&size=20&environment=PRODUCTION&criticality=CRITICAL
+```
+
+Ejemplo de respuesta:
+
+```json
+{
+  "content": [
+    {
+      "position": 1,
+      "assetId": "22222222-2222-2222-2222-222222222222",
+      "assetName": "API de pagos",
+      "assetIdentifier": "https://payments.example.test",
+      "criticality": "CRITICAL",
+      "openFindingCount": 4,
+      "criticalFindingCount": 2,
+      "highFindingCount": 1,
+      "mediumFindingCount": 1,
+      "lowFindingCount": 0
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 1,
+  "totalPages": 1,
+  "first": true,
+  "last": true
+}
+```
+
+La descarga `GET /api/v1/assets/risk-ranking/export` aplica los mismos filtros
+`environment` y `criticality` y devuelve un CSV UTF-8. La exportación está
+limitada a 1.000 filas; si se supera el límite, responde `413` con el código
+`ASSET_EXPORT_LIMIT_EXCEEDED`.
+
+```text
+GET /api/v1/assets/risk-ranking/export?environment=PRODUCTION&criticality=CRITICAL
 ```
 
 #### Auditoría de activos
@@ -622,6 +717,72 @@ GET /api/v1/assets/22222222-2222-2222-2222-222222222222/audit?page=0&size=20&act
   "type": "API",
   "environment": "PRODUCTION",
   "criticality": "HIGH"
+}
+```
+
+#### Importación CSV de activos
+
+`GET /api/v1/assets/import/template` descarga la plantilla UTF-8
+`assets-import-template.csv`, con esta cabecera:
+
+```text
+name,identifier,type,environment,criticality
+```
+
+La importación utiliza `multipart/form-data` y el campo `file`. Solo los
+usuarios con rol `ADMIN` pueden importar activos. La plantilla está disponible
+para `ANALYST` y `ADMIN`.
+
+```powershell
+curl.exe --request POST "http://localhost:8080/api/v1/assets/import" `
+  --header "Authorization: Bearer $env:TOKEN" `
+  --form "file=@activos.csv;type=text/csv"
+```
+
+Ejemplo de CSV:
+
+```csv
+name,identifier,type,environment,criticality
+"API de pagos","https://payments.example.test",API,PRODUCTION,HIGH
+```
+
+Las cinco columnas son obligatorias y deben aparecer en ese orden. `type`
+acepta `APPLICATION`, `API`, `SERVER`, `DATABASE`, `REPOSITORY` u
+`OTHER`. `environment` acepta `PRODUCTION`, `STAGING`, `TEST`,
+`DEVELOPMENT` u `OTHER`. `criticality` acepta `LOW`, `MEDIUM`,
+`HIGH` o `CRITICAL`. Los valores de enumeración no distinguen mayúsculas.
+
+El fichero debe estar codificado en UTF-8; se acepta la marca BOM. Se permiten
+campos entrecomillados, comas, comillas escapadas y saltos de línea dentro de
+campos. El límite es de 5 MiB y 1.000 filas de datos.
+
+Los identificadores deben ser únicos dentro de la organización y también dentro
+del fichero, sin distinguir mayúsculas. La operación valida todas las filas
+antes de crear activos. Si hay errores, no crea ninguno y devuelve `422` con
+la fila, el campo y el motivo. Si la validación termina correctamente, devuelve
+`201` con los IDs creados. Cada activo creado registra el evento de auditoría
+`CREATED`.
+
+Puedes validar el archivo sin guardar activos usando `dryRun=true`:
+
+```powershell
+curl.exe --request POST "http://localhost:8080/api/v1/assets/import?dryRun=true" `
+  --header "Authorization: Bearer $env:TOKEN" `
+  --form "file=@activos.csv;type=text/csv"
+```
+
+El modo de validación responde `200`, incluye el número de filas validadas y
+devuelve `assetIds` vacío.
+
+Ejemplo de respuesta `200`:
+
+```json
+{
+  "importedCount": 0,
+  "validatedCount": 1,
+  "dryRun": true,
+  "assetIds": [],
+  "errors": []
 }
 ```
 
@@ -811,6 +972,7 @@ Ejemplo de respuesta `201` al importar:
 | `GET` | `/api/v1/organizations` | Lista organizaciones de forma paginada | `ADMIN` |
 | `GET` | `/api/v1/organizations/{id}` | Consulta una organización por identificador | `ADMIN` |
 | `GET` | `/api/v1/organizations/current` | Consulta la organización asociada al token | `ANALYST`, `ADMIN` |
+| `GET` | `/api/v1/organizations/current/dashboard` | Devuelve la organización, el inventario, los hallazgos y los hallazgos vencidos | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/organizations/current/audit/assets` | Consulta la auditoría de activos de la organización actual | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/organizations/current/audit/assets/export` | Exporta la auditoría filtrada de activos a CSV | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/organizations/current/audit` | Consulta la auditoría de hallazgos de la organización actual | `ANALYST`, `ADMIN` |
@@ -821,6 +983,7 @@ Ejemplo de respuesta `201` al importar:
 | `PATCH` | `/api/v1/organizations/{id}` | Actualiza el nombre visible de una organización | `ADMIN` |
 | `PATCH` | `/api/v1/organizations/current` | Actualiza el nombre visible de la organización | `ADMIN` |
 | `PATCH` | `/api/v1/organizations/{id}/status` | Suspende o reactiva una organización | `ADMIN` |
+| `PATCH` | `/api/v1/findings/status/bulk` | Actualiza en una operación atómica el estado de hasta 100 hallazgos | `ANALYST`, `ADMIN` |
 | `DELETE` | `/api/v1/organizations/{id}` | Elimina una organización vacía | `ADMIN` |
 
 #### Listar organizaciones
@@ -903,6 +1066,58 @@ El cuerpo de la petición PATCH contiene el nombre, con un máximo de 150 caract
 ```json
 {
   "name": "Secure Findings Europe"
+}
+```
+
+#### Panel de la organización actual
+
+`GET /api/v1/organizations/current/dashboard` devuelve en una sola respuesta
+la organización del token, el resumen del inventario, el resumen de hallazgos y
+el resumen de hallazgos vencidos. Los recuentos se calculan dentro de la
+organización actual.
+
+El endpoint está disponible para los roles `ANALYST` y `ADMIN`.
+
+```text
+GET /api/v1/organizations/current/dashboard
+```
+
+La respuesta contiene los mismos campos que los endpoints de resumen existentes:
+
+```json
+{
+  "organization": {
+    "id": "11111111-1111-1111-1111-111111111111",
+    "name": "SecureFindings",
+    "slug": "securefindings",
+    "status": "ACTIVE"
+  },
+  "assets": {
+    "total": 5,
+    "byStatus": {
+      "ACTIVE": 4,
+      "ARCHIVED": 1
+    }
+  },
+  "findings": {
+    "total": 10,
+    "byStatus": {
+      "OPEN": 7
+    },
+    "bySeverity": {
+      "HIGH": 5
+    }
+  },
+  "overdueFindings": {
+    "asOf": "2026-12-01T10:00:00Z",
+    "total": 2,
+    "byStatus": {
+      "OPEN": 2
+    },
+    "bySeverity": {
+      "CRITICAL": 2
+    }
+  }
 }
 ```
 
@@ -998,6 +1213,26 @@ La respuesta paginada contiene:
   "totalPages": 0,
   "first": true,
   "last": true
+}
+```
+
+#### Actualización masiva de estados
+
+`PATCH /api/v1/findings/status/bulk` permite actualizar entre 1 y 100 hallazgos
+de la organización actual. El lote se procesa de forma atómica: si falta un
+hallazgo o alguna transición no está permitida, no se actualiza ninguno.
+
+Cada transición genera un evento `STATUS_CHANGED` con `previousStatus` y
+`newStatus`. Si el hallazgo ya tiene el estado solicitado, se conserva el evento
+`UPDATED` sin esos campos.
+
+```json
+{
+  "findingIds": [
+    "11111111-1111-1111-1111-111111111111",
+    "22222222-2222-2222-2222-222222222222"
+  ],
+  "status": "IN_PROGRESS"
 }
 ```
 
@@ -1114,6 +1349,7 @@ Errores principales:
 | `403` | `FORBIDDEN` | Usuario sin permisos suficientes |
 | `404` | `FINDING_NOT_FOUND` | Hallazgo no disponible para la organización |
 | `409` | `INVALID_STATUS_TRANSITION` | Transición de estado no permitida |
+| `413` | `REQUEST_BODY_TOO_LARGE` | El cuerpo JSON supera el tamaño máximo permitido |
 | `429` | `RATE_LIMIT_EXCEEDED` | Límite de peticiones superado |
 | `500` | Error interno | Error no controlado |
 
@@ -1434,6 +1670,7 @@ Las pruebas cubren:
 - Integración del filtro en Spring Security.
 - Persistencia y recuperación del `requestId` en auditoría.
 - Exportación CSV de activos, límite de filas y neutralización de fórmulas.
+- Importación CSV de activos con validación por filas, detección de identificadores duplicados y modo `dryRun`.
 
 ## Integración continua
 

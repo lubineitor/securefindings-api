@@ -65,6 +65,20 @@ en este documento y en `SECURITY.md`.
 - Auditoría paginada de suspensiones y reactivaciones, consultable por `ADMIN`
   mediante `GET /api/v1/organizations/{id}/status-audit`, incluso si la
   organización está suspendida.
+- Actualización masiva y atómica del estado de hasta 100 hallazgos, con validación de transiciones y auditoría individual.
+- Límite configurable de 256 KiB para cuerpos JSON, con un máximo de 1 MiB;
+  la importación multipart conserva sus límites específicos.
+- Cambio masivo y atómico del estado de hasta 100 activos, limitado a la
+  organización actual y con auditoría individual de cada cambio.
+- Importación transaccional de activos desde CSV UTF-8, validada por fila,
+  limitada a 1.000 filas, con `dryRun`, detección de identificadores duplicados
+  y auditoría individual de cada activo creado.
+- Panel agregado de la organización actual con resumen de activos, hallazgos y
+  hallazgos vencidos, aislado por organización y disponible para `ANALYST` y
+  `ADMIN`.
+- Ranking paginado de activos con hallazgos abiertos, priorizado por severidad y aislado por organización.
+- Exportación CSV del ranking de activos, filtrada por entorno y criticidad,
+  limitada a 1.000 filas y protegida frente a la inyección de fórmulas.
 
 ## Criterios de aceptación del MVP
 

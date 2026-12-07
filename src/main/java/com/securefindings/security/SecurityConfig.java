@@ -3,6 +3,7 @@ package com.securefindings.security;
 import java.time.Clock;
 
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -16,6 +17,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
@@ -71,12 +73,31 @@ public class SecurityConfig {
         }
 
         @Bean
+        RequestBodyLimitFilter requestBodyLimitFilter(
+                        @Value("${securefindings.request-body-limit.max-bytes:262144}") long maxBytes) {
+
+                return new RequestBodyLimitFilter(maxBytes);
+        }
+
+        @Bean
+        FilterRegistrationBean<RequestBodyLimitFilter> requestBodyLimitFilterServletRegistration(
+                        RequestBodyLimitFilter requestBodyLimitFilter) {
+
+                FilterRegistrationBean<RequestBodyLimitFilter> registration = new FilterRegistrationBean<>();
+                registration.setFilter(requestBodyLimitFilter);
+                registration.setEnabled(false);
+
+                return registration;
+        }
+
+        @Bean
         SecurityFilterChain securityFilterChain(
                         HttpSecurity http,
                         JwtAuthenticationConverter jwtAuthenticationConverter,
                         SecurityErrorHandler securityErrorHandler,
                         RequestCorrelationFilter requestCorrelationFilter,
-                        RateLimitFilter rateLimitFilter)
+                        RateLimitFilter rateLimitFilter,
+                        RequestBodyLimitFilter requestBodyLimitFilter)
                         throws Exception {
 
                 http
@@ -113,7 +134,8 @@ public class SecurityConfig {
 
                                                 .requestMatchers(
                                                                 HttpMethod.GET,
-                                                                "/api/v1/organizations/current")
+                                                                "/api/v1/organizations/current",
+                                                                "/api/v1/organizations/current/dashboard")
                                                 .hasAnyRole("ANALYST", "ADMIN")
 
                                                 .requestMatchers(
@@ -136,6 +158,11 @@ public class SecurityConfig {
                                                                 "/api/v1/assets",
                                                                 "/api/v1/assets/**")
                                                 .hasAnyRole("ANALYST", "ADMIN")
+
+                                                .requestMatchers(
+                                                                HttpMethod.POST,
+                                                                "/api/v1/assets/import")
+                                                .hasRole("ADMIN")
 
                                                 .requestMatchers(
                                                                 HttpMethod.POST,
@@ -234,6 +261,10 @@ public class SecurityConfig {
                                 .addFilterAfter(
                                                 rateLimitFilter,
                                                 BearerTokenAuthenticationFilter.class)
+
+                                .addFilterAfter(
+                                                requestBodyLimitFilter,
+                                                AuthorizationFilter.class)
 
                                 .formLogin(form -> form.disable())
                                 .httpBasic(basic -> basic.disable());

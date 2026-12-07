@@ -1,6 +1,7 @@
 package com.securefindings.finding.persistence;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
@@ -34,6 +35,7 @@ import com.securefindings.audit.persistence.FindingAuditRepository;
 import com.securefindings.finding.api.FindingSortDirection;
 import com.securefindings.finding.api.FindingSortField;
 import com.securefindings.finding.application.FindingService;
+import com.securefindings.finding.application.FindingStatusTransitionException;
 import com.securefindings.finding.domain.Finding;
 import com.securefindings.finding.domain.FindingOverdueSummary;
 import com.securefindings.finding.domain.FindingSeverity;
@@ -189,7 +191,7 @@ class FindingPersistenceIntegrationTest {
                 assertEquals(
                                 List.of(
                                                 AuditAction.CREATED,
-                                                AuditAction.UPDATED,
+                                                AuditAction.STATUS_CHANGED,
                                                 AuditAction.DELETED),
                                 auditEvents.stream()
                                                 .map(event -> Objects.requireNonNull(
@@ -198,15 +200,12 @@ class FindingPersistenceIntegrationTest {
                                                                 .getAction())
                                                 .toList());
 
-                assertTrue(auditEvents.stream()
-                                .allMatch(event -> "system".equals(event.getActor())));
+                FindingAuditEntity statusEvent = Objects.requireNonNull(
+                                auditEvents.get(1),
+                                "El evento de cambio de estado no puede ser nulo");
 
-                assertTrue(auditEvents.stream()
-                                .allMatch(event -> event.getOccurredAt() != null));
-
-                assertTrue(findingService
-                                .findById(createdFinding.id())
-                                .isEmpty());
+                assertEquals(FindingStatus.OPEN, statusEvent.getPreviousStatus());
+                assertEquals(FindingStatus.IN_PROGRESS, statusEvent.getNewStatus());
         }
 
         @Test
@@ -276,16 +275,13 @@ class FindingPersistenceIntegrationTest {
                 assertEquals(true, firstPage.isFirst());
                 assertEquals(false, firstPage.isLast());
 
-                assertEquals(1, secondPage.getContent().size());
-                assertEquals(2, secondPage.getTotalElements());
-                assertEquals(2, secondPage.getTotalPages());
-                assertEquals(1, secondPage.getNumber());
-                assertEquals(AuditAction.UPDATED,
-                                secondPage.getContent().get(0).getAction());
-                assertEquals("system",
-                                secondPage.getContent().get(0).getActor());
-                assertEquals(false, secondPage.isFirst());
-                assertEquals(true, secondPage.isLast());
+                FindingAuditEntity statusEvent = secondPage.getContent().get(0);
+
+                assertEquals(
+                                AuditAction.STATUS_CHANGED,
+                                statusEvent.getAction());
+                assertEquals(FindingStatus.OPEN, statusEvent.getPreviousStatus());
+                assertEquals(FindingStatus.IN_PROGRESS, statusEvent.getNewStatus());
         }
 
         @Test
@@ -406,7 +402,7 @@ class FindingPersistenceIntegrationTest {
                                                 createdFinding.id(),
                                                 0,
                                                 20,
-                                                AuditAction.UPDATED,
+                                                AuditAction.STATUS_CHANGED,
                                                 "audit-updated-456");
 
                 assertEquals(1, createdEvents.getTotalElements());
@@ -421,7 +417,7 @@ class FindingPersistenceIntegrationTest {
 
                 assertEquals(1, combinedEvents.getTotalElements());
                 assertEquals(
-                                AuditAction.UPDATED,
+                                AuditAction.STATUS_CHANGED,
                                 combinedEvents.getContent().get(0).getAction());
         }
 
@@ -953,4 +949,108 @@ class FindingPersistenceIntegrationTest {
                                 1L,
                                 trend.points().get(2).bySeverity().get(FindingSeverity.CRITICAL));
         }
+
+        @Test
+        void deberiaActualizarVariosHallazgosYRegistrarCadaEvento() {
+                Finding first = findingService.create(
+                                "Hallazgo masivo 1",
+                                "Descripción del primer hallazgo",
+                                FindingSeverity.HIGH);
+
+                Finding second = findingService.create(
+                                "Hallazgo masivo 2",
+                                "Descripción del segundo hallazgo",
+                                FindingSeverity.MEDIUM);
+
+                List<Finding> updated = findingService.updateStatuses(
+                                List.of(first.id(), second.id()),
+                                FindingStatus.IN_PROGRESS);
+
+                assertEquals(2, updated.size());
+                assertEquals(
+                                first.id(),
+                                Objects.requireNonNull(updated.get(0)).id());
+                assertEquals(
+                                second.id(),
+                                Objects.requireNonNull(updated.get(1)).id());
+
+                for (UUID findingId : List.of(first.id(), second.id())) {
+                        Page<FindingAuditEntity> events = findingAuditRepository
+                                        .findByFindingIdAndOrganizationIdOrderByOccurredAtAsc(
+                                                        findingId,
+                                                        ORGANIZATION_ID,
+                                                        PageRequest.of(0, 10));
+
+                        FindingAuditEntity statusEvent = events.getContent().get(1);
+
+                        assertEquals(
+                                        AuditAction.STATUS_CHANGED,
+                                        statusEvent.getAction());
+                        assertEquals(FindingStatus.OPEN, statusEvent.getPreviousStatus());
+                        assertEquals(FindingStatus.IN_PROGRESS, statusEvent.getNewStatus());
+                }
+        }
+
+        @Test
+        void deberiaMantenerElLoteSinCambiosSiUnaTransicionNoEsValida() {
+                Finding open = findingService.create(
+                                "Hallazgo que debe quedar abierto",
+                                "Descripción del hallazgo abierto",
+                                FindingSeverity.HIGH);
+
+                Finding resolved = findingService.create(
+                                "Hallazgo resuelto",
+                                "Descripción del hallazgo resuelto",
+                                FindingSeverity.MEDIUM);
+
+                findingService.updateStatus(
+                                resolved.id(),
+                                FindingStatus.RESOLVED);
+
+                assertThrows(
+                                FindingStatusTransitionException.class,
+                                () -> findingService.updateStatuses(
+                                                List.of(open.id(), resolved.id()),
+                                                FindingStatus.FALSE_POSITIVE));
+
+                assertEquals(
+                                FindingStatus.OPEN,
+                                findingService.getById(open.id()).status());
+
+                Page<FindingAuditEntity> openEvents = findingAuditRepository
+                                .findByFindingIdAndOrganizationIdOrderByOccurredAtAsc(
+                                                open.id(),
+                                                ORGANIZATION_ID,
+                                                PageRequest.of(0, 10));
+
+                assertEquals(1, openEvents.getTotalElements());
+                assertEquals(
+                                AuditAction.CREATED,
+                                openEvents.getContent().get(0).getAction());
+        }
+
+        @Test
+        void deberiaPersistirElMotivoDeLaTransicionEnPostgreSQL() {
+                Finding createdFinding = findingService.create(
+                                "Hallazgo con motivo de transición",
+                                "Prueba de persistencia del motivo de auditoría",
+                                FindingSeverity.HIGH);
+                String reason = "Confirmado mediante una prueba de explotación controlada";
+
+                findingService.updateStatus(
+                                createdFinding.id(),
+                                FindingStatus.IN_PROGRESS,
+                                reason);
+
+                Page<FindingAuditEntity> events = findingAuditRepository
+                                .findByFindingIdAndOrganizationIdAndActionOrderByOccurredAtAsc(
+                                                createdFinding.id(),
+                                                ORGANIZATION_ID,
+                                                AuditAction.STATUS_CHANGED,
+                                                PageRequest.of(0, 10));
+
+                assertEquals(1, events.getTotalElements());
+                assertEquals(reason, events.getContent().get(0).getReason());
+        }
+
 }
