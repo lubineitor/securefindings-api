@@ -26,6 +26,7 @@ import com.securefindings.security.OrganizationContext;
 public class AssetRiskRankingService {
 
         public static final int MAX_PAGE_SIZE = 100;
+        public static final int MAX_EXPORT_ROWS = 1000;
 
         private static final List<FindingStatus> OPEN_STATUSES = List.of(
                         FindingStatus.OPEN,
@@ -47,18 +48,60 @@ public class AssetRiskRankingService {
                         AssetEnvironment environment,
                         AssetCriticality criticality) {
 
-                if (page < 0) {
-                        throw new IllegalArgumentException("page no puede ser negativo");
-                }
+                validatePage(page, size);
 
-                if (size < 1 || size > MAX_PAGE_SIZE) {
-                        throw new IllegalArgumentException(
-                                        "size debe estar entre 1 y " + MAX_PAGE_SIZE);
-                }
+                UUID organizationId = organizationContext.currentOrganizationId();
+                Page<AssetRiskRankingProjection> rankingPage = findRankingPage(
+                                organizationId,
+                                environment,
+                                criticality,
+                                page,
+                                size);
+
+                long firstPosition = (long) rankingPage.getNumber() * rankingPage.getSize() + 1L;
+                List<AssetRiskRankingItemResponse> content = toItems(
+                                rankingPage.getContent(),
+                                firstPosition);
+
+                return new AssetRiskRankingResponse(
+                                content,
+                                rankingPage.getNumber(),
+                                rankingPage.getSize(),
+                                rankingPage.getTotalElements(),
+                                rankingPage.getTotalPages(),
+                                rankingPage.isFirst(),
+                                rankingPage.isLast());
+        }
+
+        public List<AssetRiskRankingItemResponse> findForExport(
+                        AssetEnvironment environment,
+                        AssetCriticality criticality) {
 
                 UUID organizationId = organizationContext.currentOrganizationId();
 
-                Page<AssetRiskRankingProjection> rankingPage = Objects.requireNonNull(
+                Page<AssetRiskRankingProjection> rankingPage = findRankingPage(
+                                organizationId,
+                                environment,
+                                criticality,
+                                0,
+                                MAX_EXPORT_ROWS + 1);
+
+                if (rankingPage.getTotalElements() > MAX_EXPORT_ROWS
+                                || rankingPage.getContent().size() > MAX_EXPORT_ROWS) {
+                        throw new AssetExportLimitExceededException(MAX_EXPORT_ROWS);
+                }
+
+                return toItems(rankingPage.getContent(), 1L);
+        }
+
+        private Page<AssetRiskRankingProjection> findRankingPage(
+                        UUID organizationId,
+                        AssetEnvironment environment,
+                        AssetCriticality criticality,
+                        int page,
+                        int size) {
+
+                return Objects.requireNonNull(
                                 findingRepository.findAssetRiskRankingByOrganizationId(
                                                 organizationId,
                                                 AssetStatus.ACTIVE,
@@ -71,17 +114,20 @@ public class AssetRiskRankingService {
                                                 FindingSeverity.LOW,
                                                 PageRequest.of(page, size)),
                                 "El repositorio devolvió una página nula");
+        }
 
-                long firstPosition = (long) rankingPage.getNumber() * rankingPage.getSize() + 1L;
+        private List<AssetRiskRankingItemResponse> toItems(
+                        List<AssetRiskRankingProjection> projections,
+                        long firstPosition) {
 
-                List<AssetRiskRankingItemResponse> content = new ArrayList<>(rankingPage.getContent().size());
+                List<AssetRiskRankingItemResponse> items = new ArrayList<>(projections.size());
 
-                for (int index = 0; index < rankingPage.getContent().size(); index++) {
+                for (int index = 0; index < projections.size(); index++) {
                         AssetRiskRankingProjection projection = Objects.requireNonNull(
-                                        rankingPage.getContent().get(index),
+                                        projections.get(index),
                                         "El repositorio devolvió una fila nula");
 
-                        content.add(new AssetRiskRankingItemResponse(
+                        items.add(new AssetRiskRankingItemResponse(
                                         firstPosition + index,
                                         projection.getAssetId(),
                                         projection.getAssetName(),
@@ -94,14 +140,18 @@ public class AssetRiskRankingService {
                                         requireCount(projection.getLowFindingCount())));
                 }
 
-                return new AssetRiskRankingResponse(
-                                content,
-                                rankingPage.getNumber(),
-                                rankingPage.getSize(),
-                                rankingPage.getTotalElements(),
-                                rankingPage.getTotalPages(),
-                                rankingPage.isFirst(),
-                                rankingPage.isLast());
+                return items;
+        }
+
+        private void validatePage(int page, int size) {
+                if (page < 0) {
+                        throw new IllegalArgumentException("page no puede ser negativo");
+                }
+
+                if (size < 1 || size > MAX_PAGE_SIZE) {
+                        throw new IllegalArgumentException(
+                                        "size debe estar entre 1 y " + MAX_PAGE_SIZE);
+                }
         }
 
         private long requireCount(Long count) {
