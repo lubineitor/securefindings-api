@@ -584,6 +584,7 @@ con recuento `0`.
 | `GET` | `/api/v1/assets/{id}/audit` | Consulta el historial paginado del activo | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/assets/summary` | Resume activos por estado, tipo, entorno y criticidad | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/assets/risk-ranking` | Lista activos por hallazgos abiertos; admite filtros de entorno y criticidad | `ANALYST`, `ADMIN` |
+| `GET` | `/api/v1/assets/risk-ranking/export` | Exporta a CSV el ranking filtrado, con límite de 1.000 filas | `ANALYST`, `ADMIN` |
 | `POST` | `/api/v1/assets` | Crea un activo | `ADMIN` |
 | `POST` | `/api/v1/assets/import` | Importa activos desde un CSV validado por fila | `ADMIN` |
 | `PATCH` | `/api/v1/assets/{id}` | Actualiza, archiva o reactiva un activo | `ADMIN` |
@@ -669,6 +670,15 @@ Ejemplo de respuesta:
   "first": true,
   "last": true
 }
+```
+
+La descarga `GET /api/v1/assets/risk-ranking/export` aplica los mismos filtros
+`environment` y `criticality` y devuelve un CSV UTF-8. La exportación está
+limitada a 1.000 filas; si se supera el límite, responde `413` con el código
+`ASSET_EXPORT_LIMIT_EXCEEDED`.
+
+```text
+GET /api/v1/assets/risk-ranking/export?environment=PRODUCTION&criticality=CRITICAL
 ```
 
 #### Auditoría de activos

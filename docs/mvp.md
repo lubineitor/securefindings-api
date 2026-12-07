@@ -77,6 +77,8 @@ en este documento y en `SECURITY.md`.
   hallazgos vencidos, aislado por organización y disponible para `ANALYST` y
   `ADMIN`.
 - Ranking paginado de activos con hallazgos abiertos, priorizado por severidad y aislado por organización.
+- Exportación CSV del ranking de activos, filtrada por entorno y criticidad,
+  limitada a 1.000 filas y protegida frente a la inyección de fórmulas.
 
 ## Criterios de aceptación del MVP
 
