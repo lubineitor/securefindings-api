@@ -532,6 +532,7 @@ Las pruebas públicas devuelven únicamente el estado, sin mostrar componentes n
 | `GET` | `/api/v1/findings/summary` | Resume hallazgos por estado y severidad | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/findings/export` | Exporta hallazgos filtrados a CSV | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/findings/overdue` | Lista hallazgos vencidos abiertos o en curso | `ANALYST`, `ADMIN` |
+| `GET` | `/api/v1/findings/overdue/export` | Exporta los hallazgos vencidos a CSV | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/findings/overdue/summary` | Resume hallazgos vencidos por estado y severidad | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/findings/import/template` | Descarga la plantilla CSV de importación | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/findings/trends` | Agrupa por severidad y periodo temporal | `ANALYST`, `ADMIN` |
@@ -572,6 +573,15 @@ GET /api/v1/findings/overdue?page=0&size=20
 y los recuentos agrupados por estado y severidad. Incluye `asOf`, la hora en UTC
 en que se calculó el resumen. Los estados y severidades sin resultados aparecen
 con recuento `0`.
+
+`GET /api/v1/findings/overdue/export` descarga
+`securefindings-overdue-findings.csv` en UTF-8. Incluye los hallazgos vencidos
+`OPEN` e `IN_PROGRESS` de la organización actual, ordenados por fecha límite e
+identificador. Las celdas se neutralizan frente a fórmulas en hojas de cálculo y
+la respuesta incluye `Cache-Control: no-store`.
+
+La exportación admite hasta 1.000 hallazgos. Si se supera el límite, responde
+`413` con el código `EXPORT_LIMIT_EXCEEDED`.
 
 ### Activos
 
