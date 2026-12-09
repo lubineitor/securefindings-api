@@ -3,7 +3,9 @@ package com.securefindings.finding.application;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -14,6 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.securefindings.finding.domain.Finding;
+import com.securefindings.finding.domain.FindingDueSoonSummary;
+import com.securefindings.finding.domain.FindingSeverity;
 import com.securefindings.finding.domain.FindingStatus;
 import com.securefindings.finding.persistence.FindingEntity;
 import com.securefindings.finding.persistence.FindingRepository;
@@ -76,6 +80,73 @@ public class FindingDueSoonService {
                                 .toDomain());
         }
 
+        public FindingDueSoonSummary getDueSoonSummary(int daysAhead) {
+                validateDaysAhead(daysAhead);
+
+                UUID organizationId = organizationContext.currentOrganizationId();
+                Instant asOf = clock.instant();
+                Instant dueAtUntil = asOf.plus(Duration.ofDays(daysAhead));
+
+                List<FindingRepository.DueSoonCountProjection> counts = Objects.requireNonNull(
+                                findingRepository.countDueSoonByOrganizationAndStatuses(
+                                                organizationId,
+                                                asOf,
+                                                dueAtUntil,
+                                                OPEN_STATUSES),
+                                "El repositorio devolvió una lista de recuentos nula");
+
+                Map<FindingStatus, Long> byStatus = new EnumMap<>(FindingStatus.class);
+
+                for (FindingStatus status : FindingStatus.values()) {
+                        byStatus.put(status, 0L);
+                }
+
+                Map<FindingSeverity, Long> bySeverity = new EnumMap<>(FindingSeverity.class);
+
+                for (FindingSeverity severity : FindingSeverity.values()) {
+                        bySeverity.put(severity, 0L);
+                }
+
+                long total = 0L;
+
+                for (FindingRepository.DueSoonCountProjection count : counts) {
+                        FindingRepository.DueSoonCountProjection requiredCount = Objects.requireNonNull(
+                                        count,
+                                        "El repositorio devolvió un recuento nulo");
+
+                        FindingStatus status = Objects.requireNonNull(
+                                        requiredCount.getStatus(),
+                                        "El estado del recuento no puede ser nulo");
+
+                        FindingSeverity severity = Objects.requireNonNull(
+                                        requiredCount.getSeverity(),
+                                        "La severidad del recuento no puede ser nula");
+
+                        Long value = Objects.requireNonNull(
+                                        requiredCount.getTotal(),
+                                        "El valor del recuento no puede ser nulo");
+
+                        Long currentStatusCount = Objects.requireNonNull(
+                                        byStatus.get(status),
+                                        "No existe el estado del recuento");
+
+                        Long currentSeverityCount = Objects.requireNonNull(
+                                        bySeverity.get(severity),
+                                        "No existe la severidad del recuento");
+
+                        byStatus.put(status, currentStatusCount + value);
+                        bySeverity.put(severity, currentSeverityCount + value);
+                        total += value;
+                }
+
+                return new FindingDueSoonSummary(
+                                asOf,
+                                dueAtUntil,
+                                total,
+                                byStatus,
+                                bySeverity);
+        }
+
         private void validateParameters(
                         int page,
                         int size,
@@ -91,6 +162,10 @@ public class FindingDueSoonService {
                                         "size debe estar entre 1 y " + MAX_PAGE_SIZE);
                 }
 
+                validateDaysAhead(daysAhead);
+        }
+
+        private void validateDaysAhead(int daysAhead) {
                 if (daysAhead < 1 || daysAhead > MAX_DAYS_AHEAD) {
                         throw new IllegalArgumentException(
                                         "days debe estar entre 1 y " + MAX_DAYS_AHEAD);
