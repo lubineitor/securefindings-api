@@ -536,6 +536,7 @@ Las pruebas públicas devuelven únicamente el estado, sin mostrar componentes n
 | `GET` | `/api/v1/findings/overdue/summary` | Resume hallazgos vencidos por estado y severidad | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/findings/import/template` | Descarga la plantilla CSV de importación | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/findings/trends` | Agrupa por severidad y periodo temporal | `ANALYST`, `ADMIN` |
+| `GET` | `/api/v1/findings/due-soon` | Lista hallazgos abiertos o en curso con vencimiento en los próximos 1 a 90 días | `ANALYST`, `ADMIN` |
 | `POST` | `/api/v1/findings/import` | Importa hallazgos desde un CSV validado por fila | `ANALYST`, `ADMIN` |
 | `POST` | `/api/v1/findings` | Crea un hallazgo; admite la fecha límite opcional `dueAt` | `ANALYST`, `ADMIN` |
 | `PUT` | `/api/v1/findings/{id}` | Actualiza los datos y la fecha límite del hallazgo | `ANALYST`, `ADMIN` |
@@ -582,6 +583,20 @@ la respuesta incluye `Cache-Control: no-store`.
 
 La exportación admite hasta 1.000 hallazgos. Si se supera el límite, responde
 `413` con el código `EXPORT_LIMIT_EXCEEDED`.
+
+#### Hallazgos próximos a vencer
+
+`GET /api/v1/findings/due-soon` devuelve hallazgos `OPEN` e `IN_PROGRESS` de la
+organización actual cuya fecha límite sea posterior a la hora actual y esté
+dentro de la ventana solicitada. El resultado se ordena por `dueAt ASC` e `id
+ASC`.
+
+El parámetro `days` acepta valores entre `1` y `90`; su valor predeterminado es
+`7`. La paginación admite `page` desde `0` y `size` entre `1` y `100`.
+
+```text
+GET /api/v1/findings/due-soon?days=7&page=0&size=20
+```
 
 ### Activos
 

@@ -51,6 +51,7 @@ en este documento y en `SECURITY.md`.
 - Exportación CSV de la auditoría global de hallazgos, filtrada por organización
   y protegida frente a la inyección de fórmulas.
 - Fecha límite opcional para hallazgos, disponible en creación, actualización y exportación CSV.
+- Consulta paginada de hallazgos próximos a vencer dentro de una ventana configurable de 1 a 90 días, limitada a estados abiertos y en curso y aislada por organización.
 - Consulta paginada de hallazgos vencidos, limitada a estados abiertos y en curso y aislada por organización.
 - Resumen de hallazgos vencidos por estado y severidad, calculado para la organización actual.
 - Importación masiva de hallazgos desde CSV UTF-8, validada por fila, limitada
