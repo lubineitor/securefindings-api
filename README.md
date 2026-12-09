@@ -537,6 +537,7 @@ Las pruebas públicas devuelven únicamente el estado, sin mostrar componentes n
 | `GET` | `/api/v1/findings/import/template` | Descarga la plantilla CSV de importación | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/findings/trends` | Agrupa por severidad y periodo temporal | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/findings/due-soon` | Lista hallazgos abiertos o en curso con vencimiento en los próximos 1 a 90 días | `ANALYST`, `ADMIN` |
+| `GET` | `/api/v1/findings/due-soon/summary` | Resume próximos vencimientos por estado y severidad | `ANALYST`, `ADMIN` |
 | `POST` | `/api/v1/findings/import` | Importa hallazgos desde un CSV validado por fila | `ANALYST`, `ADMIN` |
 | `POST` | `/api/v1/findings` | Crea un hallazgo; admite la fecha límite opcional `dueAt` | `ANALYST`, `ADMIN` |
 | `PUT` | `/api/v1/findings/{id}` | Actualiza los datos y la fecha límite del hallazgo | `ANALYST`, `ADMIN` |
@@ -596,6 +597,14 @@ El parámetro `days` acepta valores entre `1` y `90`; su valor predeterminado es
 
 ```text
 GET /api/v1/findings/due-soon?days=7&page=0&size=20
+```
+
+`GET /api/v1/findings/due-soon/summary` devuelve el total de hallazgos
+próximos a vencer y sus recuentos agrupados por estado y severidad. Incluye
+`asOf` y `dueAtUntil`, que indican los límites de la ventana calculada.
+
+```text
+GET /api/v1/findings/due-soon/summary?days=7
 ```
 
 ### Activos
