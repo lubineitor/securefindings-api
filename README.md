@@ -538,6 +538,7 @@ Las pruebas públicas devuelven únicamente el estado, sin mostrar componentes n
 | `GET` | `/api/v1/findings/trends` | Agrupa por severidad y periodo temporal | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/findings/due-soon` | Lista hallazgos abiertos o en curso con vencimiento en los próximos 1 a 90 días | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/findings/due-soon/summary` | Resume próximos vencimientos por estado y severidad | `ANALYST`, `ADMIN` |
+| `GET` | `/api/v1/findings/due-soon/export` | Exporta próximos vencimientos a CSV, con límite de 1.000 filas | `ANALYST`, `ADMIN` |
 | `POST` | `/api/v1/findings/import` | Importa hallazgos desde un CSV validado por fila | `ANALYST`, `ADMIN` |
 | `POST` | `/api/v1/findings` | Crea un hallazgo; admite la fecha límite opcional `dueAt` | `ANALYST`, `ADMIN` |
 | `PUT` | `/api/v1/findings/{id}` | Actualiza los datos y la fecha límite del hallazgo | `ANALYST`, `ADMIN` |
@@ -605,6 +606,19 @@ próximos a vencer y sus recuentos agrupados por estado y severidad. Incluye
 
 ```text
 GET /api/v1/findings/due-soon/summary?days=7
+```
+
+`GET /api/v1/findings/due-soon/export` descarga
+`securefindings-due-soon-findings.csv` en UTF-8. Incluye los hallazgos `OPEN` e
+`IN_PROGRESS` de la organización actual dentro de la ventana indicada. El CSV
+se ordena por fecha límite e identificador, neutraliza las celdas que pudieran
+ejecutarse como fórmulas y responde con `Cache-Control: no-store`.
+
+La exportación admite hasta 1.000 hallazgos. Si se supera el límite, responde
+`413` con el código `EXPORT_LIMIT_EXCEEDED`.
+
+```text
+GET /api/v1/findings/due-soon/export?days=7
 ```
 
 ### Activos

@@ -57,6 +57,7 @@ en este documento y en `SECURITY.md`.
 - Resumen de hallazgos vencidos por estado y severidad, calculado para la organización actual.
 - Importación masiva de hallazgos desde CSV UTF-8, validada por fila, limitada
   a 1.000 filas, con validación previa sin persistencia y guardado transaccional.
+- Exportación CSV de próximos vencimientos, limitada a 1.000 filas y protegida frente a la inyección de fórmulas.
 - Tendencia temporal de hallazgos por día, semana o mes, agrupada por severidad y filtrable por activo para la organización actual.
 - Panel local de Grafana y reglas Prometheus para disponibilidad, errores 5xx, latencia y fallos del rate limiter; el scraping usa OAuth2 con rol `METRICS_READER`.
 - Suspensión y reactivación de organizaciones por `ADMIN`, con un motivo
