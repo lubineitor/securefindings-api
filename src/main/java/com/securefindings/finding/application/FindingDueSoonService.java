@@ -3,6 +3,7 @@ package com.securefindings.finding.application;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +29,7 @@ import com.securefindings.security.OrganizationContext;
 public class FindingDueSoonService {
 
         public static final int MAX_DAYS_AHEAD = 90;
+        public static final int MAX_EXPORT_ROWS = 1_000;
 
         private static final int MAX_PAGE_SIZE = 100;
 
@@ -55,29 +57,38 @@ public class FindingDueSoonService {
 
                 validateParameters(page, size, daysAhead);
 
-                UUID organizationId = organizationContext.currentOrganizationId();
-                Instant now = clock.instant();
-                Instant dueAtUntil = now.plus(Duration.ofDays(daysAhead));
-
-                Page<FindingEntity> findingPage = Objects.requireNonNull(
-                                findingRepository
-                                                .findByOrganizationIdAndDueAtGreaterThanAndDueAtLessThanEqualAndStatusIn(
-                                                                organizationId,
-                                                                now,
-                                                                dueAtUntil,
-                                                                OPEN_STATUSES,
-                                                                PageRequest.of(
-                                                                                page,
-                                                                                size,
-                                                                                Sort.by(
-                                                                                                Sort.Order.asc("dueAt"),
-                                                                                                Sort.Order.asc("id")))),
-                                "El repositorio devolvió una página nula");
+                Page<FindingEntity> findingPage = findPageByDueDate(page, size, daysAhead);
 
                 return findingPage.map(entity -> Objects.requireNonNull(
                                 entity,
                                 "El repositorio devolvió una entidad nula")
                                 .toDomain());
+        }
+
+        public List<Finding> findForExport(int daysAhead) {
+                validateDaysAhead(daysAhead);
+
+                Page<FindingEntity> findingPage = findPageByDueDate(
+                                0,
+                                MAX_EXPORT_ROWS + 1,
+                                daysAhead);
+
+                if (findingPage.getTotalElements() > MAX_EXPORT_ROWS
+                                || findingPage.getContent().size() > MAX_EXPORT_ROWS) {
+                        throw new FindingExportLimitExceededException(MAX_EXPORT_ROWS);
+                }
+
+                List<Finding> findings = new ArrayList<>(findingPage.getContent().size());
+
+                for (int index = 0; index < findingPage.getContent().size(); index++) {
+                        FindingEntity entity = Objects.requireNonNull(
+                                        findingPage.getContent().get(index),
+                                        "El repositorio devolvió una entidad nula");
+
+                        findings.add(entity.toDomain());
+                }
+
+                return List.copyOf(findings);
         }
 
         public FindingDueSoonSummary getDueSoonSummary(int daysAhead) {
@@ -145,6 +156,31 @@ public class FindingDueSoonService {
                                 total,
                                 byStatus,
                                 bySeverity);
+        }
+
+        private Page<FindingEntity> findPageByDueDate(
+                        int page,
+                        int size,
+                        int daysAhead) {
+
+                UUID organizationId = organizationContext.currentOrganizationId();
+                Instant now = clock.instant();
+                Instant dueAtUntil = now.plus(Duration.ofDays(daysAhead));
+
+                return Objects.requireNonNull(
+                                findingRepository
+                                                .findByOrganizationIdAndDueAtGreaterThanAndDueAtLessThanEqualAndStatusIn(
+                                                                organizationId,
+                                                                now,
+                                                                dueAtUntil,
+                                                                OPEN_STATUSES,
+                                                                PageRequest.of(
+                                                                                page,
+                                                                                size,
+                                                                                Sort.by(
+                                                                                                Sort.Order.asc("dueAt"),
+                                                                                                Sort.Order.asc("id")))),
+                                "El repositorio devolvió una página nula");
         }
 
         private void validateParameters(
