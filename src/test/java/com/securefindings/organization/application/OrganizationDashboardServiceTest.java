@@ -20,7 +20,9 @@ import com.securefindings.asset.domain.AssetEnvironment;
 import com.securefindings.asset.domain.AssetStatus;
 import com.securefindings.asset.domain.AssetSummary;
 import com.securefindings.asset.domain.AssetType;
+import com.securefindings.finding.application.FindingDueSoonService;
 import com.securefindings.finding.application.FindingService;
+import com.securefindings.finding.domain.FindingDueSoonSummary;
 import com.securefindings.finding.domain.FindingOverdueSummary;
 import com.securefindings.finding.domain.FindingSeverity;
 import com.securefindings.finding.domain.FindingStatus;
@@ -32,73 +34,97 @@ import com.securefindings.organization.domain.OrganizationStatus;
 @ExtendWith(MockitoExtension.class)
 class OrganizationDashboardServiceTest {
 
-    @Mock
-    private OrganizationService organizationService;
+        @Mock
+        private OrganizationService organizationService;
 
-    @Mock
-    private AssetService assetService;
+        @Mock
+        private AssetService assetService;
 
-    @Mock
-    private FindingService findingService;
+        @Mock
+        private FindingService findingService;
 
-    private OrganizationDashboardService dashboardService;
+        @Mock
+        private FindingDueSoonService findingDueSoonService;
 
-    @BeforeEach
-    void setUp() {
-        dashboardService = new OrganizationDashboardService(
-                organizationService,
-                assetService,
-                findingService);
-    }
+        private OrganizationDashboardService dashboardService;
 
-    @Test
-    void deberiaCombinarLosResumenesDeLaOrganizacionActual() {
-        Organization organization = new Organization(
-                UUID.fromString("11111111-1111-1111-1111-111111111111"),
-                "SecureFindings",
-                "securefindings",
-                Instant.parse("2026-01-01T10:00:00Z"),
-                OrganizationStatus.ACTIVE);
+        @BeforeEach
+        void setUp() {
+                dashboardService = new OrganizationDashboardService(
+                                organizationService,
+                                assetService,
+                                findingService,
+                                findingDueSoonService);
+        }
 
-        AssetSummary assetSummary = new AssetSummary(
-                5,
-                Map.of(
-                        AssetStatus.ACTIVE, 4L,
-                        AssetStatus.ARCHIVED, 1L),
-                Map.of(AssetType.API, 2L),
-                Map.of(AssetEnvironment.PRODUCTION, 3L),
-                Map.of(AssetCriticality.HIGH, 2L));
+        @Test
+        void deberiaCombinarLosResumenesDeLaOrganizacionActual() {
+                Organization organization = new Organization(
+                                UUID.fromString("11111111-1111-1111-1111-111111111111"),
+                                "SecureFindings",
+                                "securefindings",
+                                Instant.parse("2026-01-01T10:00:00Z"),
+                                OrganizationStatus.ACTIVE);
 
-        FindingSummary findingSummary = new FindingSummary(
-                10,
-                Map.of(FindingStatus.OPEN, 7L),
-                Map.of(FindingSeverity.HIGH, 5L));
+                AssetSummary assetSummary = new AssetSummary(
+                                5,
+                                Map.of(
+                                                AssetStatus.ACTIVE, 4L,
+                                                AssetStatus.ARCHIVED, 1L),
+                                Map.of(AssetType.API, 2L),
+                                Map.of(AssetEnvironment.PRODUCTION, 3L),
+                                Map.of(AssetCriticality.HIGH, 2L));
 
-        FindingOverdueSummary overdueSummary = new FindingOverdueSummary(
-                Instant.parse("2026-12-01T10:00:00Z"),
-                2,
-                Map.of(FindingStatus.OPEN, 2L),
-                Map.of(FindingSeverity.CRITICAL, 2L));
+                FindingSummary findingSummary = new FindingSummary(
+                                10,
+                                Map.of(FindingStatus.OPEN, 7L),
+                                Map.of(FindingSeverity.HIGH, 5L));
 
-        when(organizationService.getCurrentOrganization())
-                .thenReturn(organization);
-        when(assetService.getSummary())
-                .thenReturn(assetSummary);
-        when(findingService.getSummary())
-                .thenReturn(findingSummary);
-        when(findingService.getOverdueSummary())
-                .thenReturn(overdueSummary);
+                FindingOverdueSummary overdueSummary = new FindingOverdueSummary(
+                                Instant.parse("2026-12-01T10:00:00Z"),
+                                2,
+                                Map.of(FindingStatus.OPEN, 2L),
+                                Map.of(FindingSeverity.CRITICAL, 2L));
 
-        OrganizationDashboardResponse response = dashboardService.getCurrentDashboard();
+                Instant dueSoonAsOf = Instant.parse("2026-12-01T10:00:00Z");
+                FindingDueSoonSummary dueSoonSummary = new FindingDueSoonSummary(
+                                dueSoonAsOf,
+                                dueSoonAsOf.plusSeconds(7L * 24 * 60 * 60),
+                                3,
+                                Map.of(
+                                                FindingStatus.OPEN, 2L,
+                                                FindingStatus.IN_PROGRESS, 1L,
+                                                FindingStatus.RESOLVED, 0L,
+                                                FindingStatus.FALSE_POSITIVE, 0L),
+                                Map.of(
+                                                FindingSeverity.LOW, 0L,
+                                                FindingSeverity.MEDIUM, 1L,
+                                                FindingSeverity.HIGH, 2L,
+                                                FindingSeverity.CRITICAL, 0L));
 
-        assertEquals(organization, response.organization());
-        assertEquals(assetSummary, response.assets());
-        assertEquals(findingSummary, response.findings());
-        assertEquals(overdueSummary, response.overdueFindings());
+                when(organizationService.getCurrentOrganization())
+                                .thenReturn(organization);
+                when(assetService.getSummary())
+                                .thenReturn(assetSummary);
+                when(findingService.getSummary())
+                                .thenReturn(findingSummary);
+                when(findingService.getOverdueSummary())
+                                .thenReturn(overdueSummary);
+                when(findingDueSoonService.getDueSoonSummary(7))
+                                .thenReturn(dueSoonSummary);
 
-        verify(organizationService).getCurrentOrganization();
-        verify(assetService).getSummary();
-        verify(findingService).getSummary();
-        verify(findingService).getOverdueSummary();
-    }
+                OrganizationDashboardResponse response = dashboardService.getCurrentDashboard();
+
+                assertEquals(organization, response.organization());
+                assertEquals(assetSummary, response.assets());
+                assertEquals(findingSummary, response.findings());
+                assertEquals(overdueSummary, response.overdueFindings());
+                assertEquals(dueSoonSummary, response.dueSoonFindings());
+
+                verify(organizationService).getCurrentOrganization();
+                verify(assetService).getSummary();
+                verify(findingService).getSummary();
+                verify(findingService).getOverdueSummary();
+                verify(findingDueSoonService).getDueSoonSummary(7);
+        }
 }
