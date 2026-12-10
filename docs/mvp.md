@@ -78,9 +78,7 @@ en este documento y en `SECURITY.md`.
 - Importación transaccional de activos desde CSV UTF-8, validada por fila,
   limitada a 1.000 filas, con `dryRun`, detección de identificadores duplicados
   y auditoría individual de cada activo creado.
-- Panel agregado de la organización actual con resumen de activos, hallazgos y
-  hallazgos vencidos, aislado por organización y disponible para `ANALYST` y
-  `ADMIN`.
+- Panel agregado de la organización actual con resumen de activos, hallazgos, hallazgos vencidos y próximos vencimientos de los siguientes 7 días, aislado por organización y disponible para `ANALYST` y `ADMIN`.
 - Ranking paginado de activos con hallazgos abiertos, priorizado por severidad y aislado por organización.
 - Exportación CSV del ranking de activos, filtrada por entorno y criticidad,
   limitada a 1.000 filas y protegida frente a la inyección de fórmulas.

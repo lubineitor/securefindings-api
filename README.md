@@ -1020,7 +1020,7 @@ Ejemplo de respuesta `201` al importar:
 | `GET` | `/api/v1/organizations` | Lista organizaciones de forma paginada | `ADMIN` |
 | `GET` | `/api/v1/organizations/{id}` | Consulta una organización por identificador | `ADMIN` |
 | `GET` | `/api/v1/organizations/current` | Consulta la organización asociada al token | `ANALYST`, `ADMIN` |
-| `GET` | `/api/v1/organizations/current/dashboard` | Devuelve la organización, el inventario, los hallazgos y los hallazgos vencidos | `ANALYST`, `ADMIN` |
+| `GET` | `/api/v1/organizations/current/dashboard` | Devuelve la organización, el inventario, los hallazgos, los vencidos y los próximos a vencer en 7 días | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/organizations/current/audit/assets` | Consulta la auditoría de activos de la organización actual | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/organizations/current/audit/assets/export` | Exporta la auditoría filtrada de activos a CSV | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/organizations/current/audit` | Consulta la auditoría de hallazgos de la organización actual | `ANALYST`, `ADMIN` |
@@ -1120,9 +1120,9 @@ El cuerpo de la petición PATCH contiene el nombre, con un máximo de 150 caract
 #### Panel de la organización actual
 
 `GET /api/v1/organizations/current/dashboard` devuelve en una sola respuesta
-la organización del token, el resumen del inventario, el resumen de hallazgos y
-el resumen de hallazgos vencidos. Los recuentos se calculan dentro de la
-organización actual.
+la organización del token, el resumen del inventario, el resumen de hallazgos,
+el resumen de vencidos y el resumen de próximos vencimientos de los siguientes
+siete días. Los recuentos se calculan dentro de la organización actual.
 
 El endpoint está disponible para los roles `ANALYST` y `ADMIN`.
 
@@ -1164,6 +1164,23 @@ La respuesta contiene los mismos campos que los endpoints de resumen existentes:
     },
     "bySeverity": {
       "CRITICAL": 2
+    }
+  }
+  "dueSoonFindings": {
+    "asOf": "2026-12-01T10:00:00Z",
+    "dueAtUntil": "2026-12-08T10:00:00Z",
+    "total": 3,
+    "byStatus": {
+      "OPEN": 2,
+      "IN_PROGRESS": 1,
+      "RESOLVED": 0,
+      "FALSE_POSITIVE": 0
+    },
+    "bySeverity": {
+      "LOW": 0,
+      "MEDIUM": 1,
+      "HIGH": 2,
+      "CRITICAL": 0
     }
   }
 }
