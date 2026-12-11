@@ -543,6 +543,7 @@ Las pruebas públicas devuelven únicamente el estado, sin mostrar componentes n
 | `POST` | `/api/v1/findings` | Crea un hallazgo; admite la fecha límite opcional `dueAt` | `ANALYST`, `ADMIN` |
 | `PUT` | `/api/v1/findings/{id}` | Actualiza los datos y la fecha límite del hallazgo | `ANALYST`, `ADMIN` |
 | `PATCH` | `/api/v1/findings/{id}/status` | Actualiza el estado | `ANALYST`, `ADMIN` |
+| `PATCH` | `/api/v1/findings/due-at/bulk` | Actualiza de forma atómica la fecha límite de hasta 100 hallazgos | `ANALYST`, `ADMIN` |
 | `DELETE` | `/api/v1/findings/{id}` | Elimina un hallazgo | `ADMIN` |
 
 #### Tendencia temporal de hallazgos
@@ -1298,6 +1299,24 @@ Cada transición genera un evento `STATUS_CHANGED` con `previousStatus` y
     "22222222-2222-2222-2222-222222222222"
   ],
   "status": "IN_PROGRESS"
+}
+```
+
+#### Actualización masiva de fechas límite
+
+`PATCH /api/v1/findings/due-at/bulk` permite asignar una misma fecha límite
+a entre 1 y 100 hallazgos de la organización actual. La operación es atómica,
+rechaza identificadores duplicados y registra un evento `UPDATED` por cada
+hallazgo actualizado. Si falta un hallazgo o pertenece a otra organización,
+no se actualiza ninguno.
+
+```json
+{
+  "findingIds": [
+    "11111111-1111-1111-1111-111111111111",
+    "22222222-2222-2222-2222-222222222222"
+  ],
+  "dueAt": "2026-12-20T10:00:00Z"
 }
 ```
 
