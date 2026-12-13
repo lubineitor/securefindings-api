@@ -1,5 +1,6 @@
 package com.securefindings.comment.persistence;
 
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.domain.Page;
@@ -13,6 +14,11 @@ public interface FindingCommentRepository
                         UUID findingId,
                         UUID organizationId,
                         Pageable pageable);
+
+        Optional<FindingCommentEntity> findByIdAndFindingIdAndOrganizationId(
+                        UUID id,
+                        UUID findingId,
+                        UUID organizationId);
 
         boolean existsByOrganizationId(UUID organizationId);
 }

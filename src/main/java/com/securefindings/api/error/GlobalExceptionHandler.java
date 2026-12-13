@@ -26,6 +26,7 @@ import com.securefindings.asset.application.AssetHasFindingsException;
 import com.securefindings.asset.application.AssetIdentifierAlreadyExistsException;
 import com.securefindings.asset.application.AssetNotFoundException;
 import com.securefindings.audit.application.AuditExportLimitExceededException;
+import com.securefindings.comment.application.FindingCommentNotFoundException;
 import com.securefindings.finding.application.FindingExportLimitExceededException;
 import com.securefindings.finding.application.FindingNotFoundException;
 import com.securefindings.finding.application.FindingStatusTransitionException;
@@ -137,6 +138,16 @@ public class GlobalExceptionHandler {
                                 "FINDING_NOT_FOUND",
                                 exception.getMessage(),
                                 Map.of());
+        }
+
+        @ExceptionHandler(FindingCommentNotFoundException.class)
+        @ResponseStatus(HttpStatus.NOT_FOUND)
+        public ApiErrorResponse handleFindingCommentNotFound(
+                        FindingCommentNotFoundException exception) {
+                return new ApiErrorResponse(
+                                "COMMENT_NOT_FOUND",
+                                exception.getMessage(),
+                                Map.of("commentId", exception.commentId().toString()));
         }
 
         private String resolveParameterName(

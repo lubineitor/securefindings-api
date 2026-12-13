@@ -27,11 +27,14 @@ public class FindingCommentEntity {
     @Column(name = "author", nullable = false, length = 255, updatable = false)
     private String author;
 
-    @Column(name = "content", nullable = false, length = 5000, updatable = false)
+    @Column(name = "content", nullable = false, length = 5000)
     private String content;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    @Column(name = "updated_at")
+    private Instant updatedAt;
 
     protected FindingCommentEntity() {
     }
@@ -43,6 +46,7 @@ public class FindingCommentEntity {
         this.author = comment.author();
         this.content = comment.content();
         this.createdAt = comment.createdAt();
+        this.updatedAt = comment.updatedAt();
     }
 
     public FindingComment toDomain() {
@@ -52,7 +56,13 @@ public class FindingCommentEntity {
                 organizationId,
                 author,
                 content,
-                createdAt);
+                createdAt,
+                updatedAt);
+    }
+
+    public void updateContent(String content, Instant updatedAt) {
+        this.content = content;
+        this.updatedAt = updatedAt;
     }
 
     public UUID getId() {
@@ -77,5 +87,9 @@ public class FindingCommentEntity {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
     }
 }

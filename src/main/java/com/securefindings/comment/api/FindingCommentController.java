@@ -7,6 +7,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -52,10 +53,26 @@ public class FindingCommentController {
         public FindingCommentResponse create(
                         @PathVariable("findingId") UUID findingId,
                         @Valid @RequestBody CreateFindingCommentRequest request) {
-
                 return FindingCommentResponse.from(
-                                commentService.create(
+                                commentService.create(findingId, request.content()));
+        }
+
+        @PutMapping("/{commentId}")
+        @Operation(summary = "Editar un comentario", description = "Permite editar el comentario a su autor o a un administrador")
+        @ApiResponse(responseCode = "429", description = "Se ha superado el límite de peticiones", headers = {
+                        @Header(name = "Retry-After", description = "Segundos que deben transcurrir antes de reintentar", schema = @Schema(type = "integer", format = "int64")),
+                        @Header(name = "X-RateLimit-Limit", description = "Capacidad máxima del cubo de tokens", schema = @Schema(type = "integer", format = "int32")),
+                        @Header(name = "X-RateLimit-Remaining", description = "Tokens enteros disponibles", schema = @Schema(type = "integer", format = "int32")),
+                        @Header(name = "X-RateLimit-Reset", description = "Instante Unix en que el cubo volverá a estar lleno", schema = @Schema(type = "integer", format = "int64"))
+        }, content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class)))
+        public FindingCommentResponse update(
+                        @PathVariable("findingId") UUID findingId,
+                        @PathVariable("commentId") UUID commentId,
+                        @Valid @RequestBody UpdateFindingCommentRequest request) {
+                return FindingCommentResponse.from(
+                                commentService.update(
                                                 findingId,
+                                                commentId,
                                                 request.content()));
         }
 
@@ -71,11 +88,7 @@ public class FindingCommentController {
                         @PathVariable("findingId") UUID findingId,
                         @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
                         @RequestParam(name = "size", defaultValue = "20") @Min(1) @Max(100) int size) {
-
                 return FindingCommentPageResponse.from(
-                                commentService.findPageByFindingId(
-                                                findingId,
-                                                page,
-                                                size));
+                                commentService.findPageByFindingId(findingId, page, size));
         }
 }
