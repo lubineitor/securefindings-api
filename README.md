@@ -201,6 +201,7 @@ Las operaciones importantes generan eventos de auditoría:
 - `STATUS_CHANGED`
 - `DELETED`
 - `COMMENTED`
+- `COMMENT_EDITED`
 
 Cada evento registra:
 
@@ -286,7 +287,11 @@ ser anterior o igual a `occurredTo`; de lo contrario, la API responde
 
 ### Comentarios
 
-La API permite añadir comentarios a los hallazgos y consultarlos de forma paginada.
+La API permite añadir comentarios a los hallazgos, consultarlos de forma
+paginada y editar su contenido. El autor del comentario puede editarlo; los
+usuarios con rol `ADMIN` también pueden hacerlo. Cada edición conserva la fecha
+original de creación, actualiza `updatedAt` y registra un evento
+`COMMENT_EDITED` en la auditoría.
 
 Cada comentario está asociado a:
 
@@ -294,6 +299,7 @@ Cada comentario está asociado a:
 - Una organización.
 - Un autor.
 - Una fecha de creación.
+- Una fecha de última edición, nula mientras no se haya editado.
 - Un contenido validado.
 
 La creación de un comentario genera un evento de auditoría `COMMENTED`.
@@ -1401,6 +1407,23 @@ Consultar comentarios:
 ```text
 GET /api/v1/findings/{findingId}/comments?page=0&size=20
 ```
+
+Editar un comentario:
+
+```text
+PUT /api/v1/findings/{findingId}/comments/{commentId}
+```
+
+Ejemplo de petición:
+
+```json
+{
+  "content": "Contenido corregido"
+}
+```
+
+Solo el autor o un usuario `ADMIN` pueden editarlo. Si el comentario no pertenece
+al hallazgo y organización actuales, la API responde `404 COMMENT_NOT_FOUND`
 
 ## Respuestas de error
 
