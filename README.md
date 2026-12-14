@@ -23,6 +23,7 @@
   <a href="#tecnologías">Tecnologías</a> ·
   <a href="#ejecución-de-la-aplicación">Ejecución</a> ·
   <a href="#ejecución-de-pruebas">Testing</a> ·
+  <a href="#seguridad-y-owasp">OWASP</a> ·
   <a href="./SECURITY.md">Seguridad</a>
 </p>
 
@@ -205,6 +206,48 @@ flowchart TD
 | Integración continua | GitHub Actions |
 | Observabilidad | Micrometer, Prometheus, Grafana |
 | Documentación | OpenAPI |
+
+
+## Seguridad y OWASP
+
+SecureFindings integra controles de seguridad durante el diseño y desarrollo de la aplicación, tomando como referencia OWASP Top 10:2025 y OWASP API Security Top 10:2023.
+
+| Control de seguridad | Referencia OWASP |
+| :--- | :--- |
+| Autenticación JWT y Keycloak | A07:2025 / API2:2023 |
+| Autorización basada en roles | A01:2025 / API5:2023 |
+| Aislamiento entre organizaciones | A01:2025 / API1:2023 |
+| Validación de entradas y prevención de inyección | A05:2025 |
+| Rate limiting y límites de recursos | API4:2023 |
+| Configuración segura | A02:2025 / API8:2023 |
+| Auditoría y trazabilidad | A09:2025 |
+| Monitorización y alertas | A09:2025 |
+| Gestión segura de errores | A10:2025 |
+| Modelo de amenazas y diseño seguro | A06:2025 |
+
+### Security by Design
+
+Los controles de seguridad se incorporan como parte de las decisiones de arquitectura, implementación y verificación del software.
+
+El proyecto contempla:
+
+- Autenticación y autorización.
+- Principio de mínimo privilegio.
+- Aislamiento de datos.
+- Validación de entradas.
+- Protección frente al abuso de recursos.
+- Auditoría y trazabilidad.
+- Testing de controles de seguridad.
+- Análisis estático mediante CodeQL.
+
+**[Consultar la matriz de controles de seguridad y OWASP](./docs/security-controls.md)**
+
+**[Consultar la política de seguridad y el modelo de amenazas](./SECURITY.md)**
+
+> [!IMPORTANT]
+> La relación con las categorías OWASP identifica los riesgos abordados mediante controles existentes. No implica certificación, cumplimiento integral ni ausencia de vulnerabilidades.
+
+---
 
 ## Estado del proyecto
 
