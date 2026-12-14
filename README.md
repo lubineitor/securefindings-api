@@ -1,56 +1,100 @@
-# SecureFindings API
 
-> API REST segura para registrar y gestionar hallazgos de seguridad mediante Java y Spring.
+<h1 align="center">SecureFindings API</h1>
 
-## Estado
+<h3 align="center">
+  Plataforma de gestión de hallazgos de seguridad
+</h3>
 
-🚧 **En desarrollo**
+<p align="center">
+  Java · Spring Boot · Application Security · Secure by Design
+</p>
 
-El proyecto se encuentra en una fase activa de construcción. Su objetivo es servir como proyecto práctico para profundizar en:
+<p align="center">
+  <strong>En desarrollo activo</strong>
+</p>
 
-- Java y desarrollo backend.
-- Spring Boot y Spring Security.
-- Application Security.
-- OWASP.
-- Secure Coding.
-- Persistencia relacional.
-- Testing automatizado.
-- Integración continua.
-- Control de acceso.
-- Aislamiento de datos por organización.
-- Protección frente al abuso de la API.
-- Trazabilidad de peticiones.
+<p align="center">
+  <a href="#funcionalidades-implementadas">Funcionalidades</a> ·
+  <a href="#tecnologías">Tecnologías</a> ·
+  <a href="#ejecución-de-la-aplicación">Ejecución</a> ·
+  <a href="#ejecución-de-pruebas">Testing</a> ·
+  <a href="./SECURITY.md">Seguridad</a>
+</p>
 
-El alcance del MVP, sus criterios de aceptación y las tareas pendientes están en
-[`docs/mvp.md`](docs/mvp.md).
+---
 
-## Objetivo
+## Sobre SecureFindings
 
-SecureFindings proporciona una API para registrar, consultar y gestionar hallazgos de seguridad aplicando progresivamente principios de desarrollo seguro.
+**SecureFindings** es una API REST para la gestión de hallazgos de seguridad, inventario de activos y organizaciones, desarrollada con Java y Spring Boot.
 
-Actualmente se trabajan los siguientes conceptos:
+El proyecto integra principios de ingeniería de software y Application Security, prestando especial atención a la autorización, el aislamiento de datos, la auditoría, la trazabilidad y la protección frente al abuso de la API.
 
-- Gestión completa de hallazgos.
-- Severidad y estado.
-- Ciclo de vida controlado.
-- Búsqueda textual.
-- Filtros combinables.
-- Ordenación segura.
-- Paginación.
-- Auditoría de operaciones.
-- Filtros del historial de auditoría.
-- Comentarios asociados a hallazgos.
-- Aislamiento por organización.
-- Validación de datos.
-- Manejo controlado de errores.
-- Autenticación mediante JWT.
-- Autorización basada en roles.
-- Limitación de peticiones.
-- Trazabilidad de peticiones mediante `X-Request-ID`.
-- Persistencia con PostgreSQL.
-- Migraciones versionadas.
-- Pruebas unitarias, web e integración.
-- Análisis automatizado de seguridad.
+Su objetivo es aplicar de forma práctica controles de seguridad durante todo el ciclo de vida del software.
+
+## Características principales
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <h3>🛡️</h3>
+      <strong>Gestión de hallazgos</strong>
+      <p>Registro, clasificación, seguimiento y resolución de hallazgos de seguridad.</p>
+    </td>
+    <td align="center" width="33%">
+      <h3>🖥️</h3>
+      <strong>Inventario de activos</strong>
+      <p>Gestión, clasificación y seguimiento de activos por organización.</p>
+    </td>
+    <td align="center" width="33%">
+      <h3>🏢</h3>
+      <strong>Multi-tenancy</strong>
+      <p>Aislamiento de información entre organizaciones.</p>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <h3>🔐</h3>
+      <strong>Identity & Access</strong>
+      <p>Autenticación JWT y autorización basada en roles.</p>
+    </td>
+    <td align="center">
+      <h3>📋</h3>
+      <strong>Auditoría</strong>
+      <p>Registro de operaciones, historial y trazabilidad.</p>
+    </td>
+    <td align="center">
+      <h3>📊</h3>
+      <strong>Observabilidad</strong>
+      <p>Monitorización mediante métricas y logs.</p>
+    </td>
+  </tr>
+</table>
+
+## Stack tecnológico
+
+| Área | Tecnologías |
+| :--- | :--- |
+| Backend | Java 21, Spring Boot |
+| Seguridad | Spring Security, Keycloak, OAuth 2.0, OpenID Connect, JWT |
+| Persistencia | Spring Data JPA, Hibernate, PostgreSQL |
+| Migraciones | Flyway |
+| Rate limiting | Redis |
+| Infraestructura | Docker, Docker Compose |
+| Testing | JUnit, Mockito |
+| Integración continua | GitHub Actions |
+| Observabilidad | Micrometer, Prometheus, Grafana |
+| Documentación | OpenAPI |
+
+## Estado del proyecto
+
+> [!NOTE]
+> SecureFindings se encuentra en desarrollo activo. El MVP está orientado al desarrollo local y al aprendizaje, y todavía no se considera preparado para producción.
+
+Consulta el alcance, los criterios de aceptación y las tareas pendientes en [Alcance del MVP](./docs/mvp.md).
+
+Consulta también la [política de seguridad](./SECURITY.md).
+
+---
 
 ## Funcionalidades implementadas
 
