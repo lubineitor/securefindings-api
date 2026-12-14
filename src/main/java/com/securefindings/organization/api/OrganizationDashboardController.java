@@ -26,7 +26,9 @@ public class OrganizationDashboardController {
     }
 
     @GetMapping("/dashboard")
-    @Operation(summary = "Consultar el panel de la organización actual", description = "Devuelve en una respuesta la organización, el inventario, los hallazgos y los hallazgos vencidos")
+    @Operation(summary = "Consultar el panel de la organización actual", description = "Devuelve en una respuesta la organización, el inventario, "
+            + "los hallazgos, los hallazgos vencidos y los próximos a vencer "
+            + "durante los siguientes siete días")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Panel recuperado correctamente"),
             @ApiResponse(responseCode = "401", description = "Token ausente o inválido"),

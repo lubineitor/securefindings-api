@@ -26,6 +26,8 @@ import com.securefindings.asset.application.AssetHasFindingsException;
 import com.securefindings.asset.application.AssetIdentifierAlreadyExistsException;
 import com.securefindings.asset.application.AssetNotFoundException;
 import com.securefindings.audit.application.AuditExportLimitExceededException;
+import com.securefindings.comment.application.FindingCommentHistoryExportLimitExceededException;
+import com.securefindings.comment.application.FindingCommentNotFoundException;
 import com.securefindings.finding.application.FindingExportLimitExceededException;
 import com.securefindings.finding.application.FindingNotFoundException;
 import com.securefindings.finding.application.FindingStatusTransitionException;
@@ -137,6 +139,16 @@ public class GlobalExceptionHandler {
                                 "FINDING_NOT_FOUND",
                                 exception.getMessage(),
                                 Map.of());
+        }
+
+        @ExceptionHandler(FindingCommentNotFoundException.class)
+        @ResponseStatus(HttpStatus.NOT_FOUND)
+        public ApiErrorResponse handleFindingCommentNotFound(
+                        FindingCommentNotFoundException exception) {
+                return new ApiErrorResponse(
+                                "COMMENT_NOT_FOUND",
+                                exception.getMessage(),
+                                Map.of("commentId", exception.commentId().toString()));
         }
 
         private String resolveParameterName(
@@ -363,6 +375,16 @@ public class GlobalExceptionHandler {
 
                 return new ApiErrorResponse(
                                 "ORGANIZATION_STATUS_AUDIT_EXPORT_LIMIT_EXCEEDED",
+                                exception.getMessage(),
+                                Map.of("limit", String.valueOf(exception.maximumRows())));
+        }
+
+        @ExceptionHandler(FindingCommentHistoryExportLimitExceededException.class)
+        @ResponseStatus(HttpStatus.CONTENT_TOO_LARGE)
+        public ApiErrorResponse handleFindingCommentHistoryExportLimitExceeded(
+                        FindingCommentHistoryExportLimitExceededException exception) {
+                return new ApiErrorResponse(
+                                "EXPORT_LIMIT_EXCEEDED",
                                 exception.getMessage(),
                                 Map.of("limit", String.valueOf(exception.maximumRows())));
         }

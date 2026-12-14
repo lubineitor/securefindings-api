@@ -201,6 +201,7 @@ Las operaciones importantes generan eventos de auditoría:
 - `STATUS_CHANGED`
 - `DELETED`
 - `COMMENTED`
+- `COMMENT_EDITED`
 
 Cada evento registra:
 
@@ -286,7 +287,11 @@ ser anterior o igual a `occurredTo`; de lo contrario, la API responde
 
 ### Comentarios
 
-La API permite añadir comentarios a los hallazgos y consultarlos de forma paginada.
+La API permite añadir comentarios a los hallazgos, consultarlos de forma
+paginada y editar su contenido. El autor del comentario puede editarlo; los
+usuarios con rol `ADMIN` también pueden hacerlo. Cada edición conserva la fecha
+original de creación, actualiza `updatedAt` y registra un evento
+`COMMENT_EDITED` en la auditoría.
 
 Cada comentario está asociado a:
 
@@ -294,6 +299,7 @@ Cada comentario está asociado a:
 - Una organización.
 - Un autor.
 - Una fecha de creación.
+- Una fecha de última edición, nula mientras no se haya editado.
 - Un contenido validado.
 
 La creación de un comentario genera un evento de auditoría `COMMENTED`.
@@ -532,13 +538,18 @@ Las pruebas públicas devuelven únicamente el estado, sin mostrar componentes n
 | `GET` | `/api/v1/findings/summary` | Resume hallazgos por estado y severidad | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/findings/export` | Exporta hallazgos filtrados a CSV | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/findings/overdue` | Lista hallazgos vencidos abiertos o en curso | `ANALYST`, `ADMIN` |
+| `GET` | `/api/v1/findings/overdue/export` | Exporta los hallazgos vencidos a CSV | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/findings/overdue/summary` | Resume hallazgos vencidos por estado y severidad | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/findings/import/template` | Descarga la plantilla CSV de importación | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/findings/trends` | Agrupa por severidad y periodo temporal | `ANALYST`, `ADMIN` |
+| `GET` | `/api/v1/findings/due-soon` | Lista hallazgos abiertos o en curso con vencimiento en los próximos 1 a 90 días, permite filtrar por severidad y activo | `ANALYST`, `ADMIN` |
+| `GET` | `/api/v1/findings/due-soon/summary` | Resume próximos vencimientos por estado y severidad | `ANALYST`, `ADMIN` |
+| `GET` | `/api/v1/findings/due-soon/export` | Exporta próximos vencimientos a CSV, con límite de 1.000 filas | `ANALYST`, `ADMIN` |
 | `POST` | `/api/v1/findings/import` | Importa hallazgos desde un CSV validado por fila | `ANALYST`, `ADMIN` |
 | `POST` | `/api/v1/findings` | Crea un hallazgo; admite la fecha límite opcional `dueAt` | `ANALYST`, `ADMIN` |
 | `PUT` | `/api/v1/findings/{id}` | Actualiza los datos y la fecha límite del hallazgo | `ANALYST`, `ADMIN` |
 | `PATCH` | `/api/v1/findings/{id}/status` | Actualiza el estado | `ANALYST`, `ADMIN` |
+| `PATCH` | `/api/v1/findings/due-at/bulk` | Actualiza de forma atómica la fecha límite de hasta 100 hallazgos | `ANALYST`, `ADMIN` |
 | `DELETE` | `/api/v1/findings/{id}` | Elimina un hallazgo | `ADMIN` |
 
 #### Tendencia temporal de hallazgos
@@ -572,6 +583,60 @@ GET /api/v1/findings/overdue?page=0&size=20
 y los recuentos agrupados por estado y severidad. Incluye `asOf`, la hora en UTC
 en que se calculó el resumen. Los estados y severidades sin resultados aparecen
 con recuento `0`.
+
+`GET /api/v1/findings/overdue/export` descarga
+`securefindings-overdue-findings.csv` en UTF-8. Incluye los hallazgos vencidos
+`OPEN` e `IN_PROGRESS` de la organización actual, ordenados por fecha límite e
+identificador. Las celdas se neutralizan frente a fórmulas en hojas de cálculo y
+la respuesta incluye `Cache-Control: no-store`.
+
+La exportación admite hasta 1.000 hallazgos. Si se supera el límite, responde
+`413` con el código `EXPORT_LIMIT_EXCEEDED`.
+
+#### Hallazgos próximos a vencer
+
+`GET /api/v1/findings/due-soon` devuelve hallazgos `OPEN` e `IN_PROGRESS` de la
+organización actual cuya fecha límite sea posterior a la hora actual y esté
+dentro de la ventana solicitada. El resultado se ordena por `dueAt ASC` e `id
+ASC`.
+
+El parámetro `days` acepta valores entre `1` y `90`; su valor predeterminado es
+`7`. La paginación admite `page` desde `0` y `size` entre `1` y `100`.
+
+```text
+GET /api/v1/findings/due-soon?days=7&page=0&size=20
+```
+
+`GET /api/v1/findings/due-soon/summary` devuelve el total de hallazgos
+próximos a vencer y sus recuentos agrupados por estado y severidad. Incluye
+`asOf` y `dueAtUntil`, que indican los límites de la ventana calculada.
+
+```text
+GET /api/v1/findings/due-soon/summary?days=7
+```
+
+`GET /api/v1/findings/due-soon/export` descarga
+`securefindings-due-soon-findings.csv` en UTF-8. Incluye los hallazgos `OPEN` e
+`IN_PROGRESS` de la organización actual dentro de la ventana indicada. El CSV
+se ordena por fecha límite e identificador, neutraliza las celdas que pudieran
+ejecutarse como fórmulas y responde con `Cache-Control: no-store`.
+
+La exportación admite hasta 1.000 hallazgos. Si se supera el límite, responde
+`413` con el código `EXPORT_LIMIT_EXCEEDED`.
+
+```text
+GET /api/v1/findings/due-soon/export?days=7
+```
+
+Admite los filtros opcionales `severity` y `assetId`. Se pueden combinar con
+`days`, `page` y `size`. `severity` acepta los valores del enum de severidad y
+`assetId` debe ser un UUID. La consulta mantiene el aislamiento por organización;
+si el activo no pertenece a la organización actual, no se devuelven hallazgos
+asociados a ese activo.
+
+```text
+GET /api/v1/findings/due-soon?days=14&severity=HIGH&assetId=00000000-0000-0000-0000-000000000101
+```
 
 ### Activos
 
@@ -972,7 +1037,7 @@ Ejemplo de respuesta `201` al importar:
 | `GET` | `/api/v1/organizations` | Lista organizaciones de forma paginada | `ADMIN` |
 | `GET` | `/api/v1/organizations/{id}` | Consulta una organización por identificador | `ADMIN` |
 | `GET` | `/api/v1/organizations/current` | Consulta la organización asociada al token | `ANALYST`, `ADMIN` |
-| `GET` | `/api/v1/organizations/current/dashboard` | Devuelve la organización, el inventario, los hallazgos y los hallazgos vencidos | `ANALYST`, `ADMIN` |
+| `GET` | `/api/v1/organizations/current/dashboard` | Devuelve la organización, el inventario, los hallazgos, los vencidos y los próximos a vencer en 7 días | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/organizations/current/audit/assets` | Consulta la auditoría de activos de la organización actual | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/organizations/current/audit/assets/export` | Exporta la auditoría filtrada de activos a CSV | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/organizations/current/audit` | Consulta la auditoría de hallazgos de la organización actual | `ANALYST`, `ADMIN` |
@@ -1072,9 +1137,9 @@ El cuerpo de la petición PATCH contiene el nombre, con un máximo de 150 caract
 #### Panel de la organización actual
 
 `GET /api/v1/organizations/current/dashboard` devuelve en una sola respuesta
-la organización del token, el resumen del inventario, el resumen de hallazgos y
-el resumen de hallazgos vencidos. Los recuentos se calculan dentro de la
-organización actual.
+la organización del token, el resumen del inventario, el resumen de hallazgos,
+el resumen de vencidos y el resumen de próximos vencimientos de los siguientes
+siete días. Los recuentos se calculan dentro de la organización actual.
 
 El endpoint está disponible para los roles `ANALYST` y `ADMIN`.
 
@@ -1116,6 +1181,23 @@ La respuesta contiene los mismos campos que los endpoints de resumen existentes:
     },
     "bySeverity": {
       "CRITICAL": 2
+    }
+  }
+  "dueSoonFindings": {
+    "asOf": "2026-12-01T10:00:00Z",
+    "dueAtUntil": "2026-12-08T10:00:00Z",
+    "total": 3,
+    "byStatus": {
+      "OPEN": 2,
+      "IN_PROGRESS": 1,
+      "RESOLVED": 0,
+      "FALSE_POSITIVE": 0
+    },
+    "bySeverity": {
+      "LOW": 0,
+      "MEDIUM": 1,
+      "HIGH": 2,
+      "CRITICAL": 0
     }
   }
 }
@@ -1236,6 +1318,24 @@ Cada transición genera un evento `STATUS_CHANGED` con `previousStatus` y
 }
 ```
 
+#### Actualización masiva de fechas límite
+
+`PATCH /api/v1/findings/due-at/bulk` permite asignar una misma fecha límite
+a entre 1 y 100 hallazgos de la organización actual. La operación es atómica,
+rechaza identificadores duplicados y registra un evento `UPDATED` por cada
+hallazgo actualizado. Si falta un hallazgo o pertenece a otra organización,
+no se actualiza ninguno.
+
+```json
+{
+  "findingIds": [
+    "11111111-1111-1111-1111-111111111111",
+    "22222222-2222-2222-2222-222222222222"
+  ],
+  "dueAt": "2026-12-20T10:00:00Z"
+}
+```
+
 ### Endpoints de auditoría
 
 Endpoint:
@@ -1316,6 +1416,39 @@ Consultar comentarios:
 
 ```text
 GET /api/v1/findings/{findingId}/comments?page=0&size=20
+```
+
+Editar un comentario:
+
+```text
+PUT /api/v1/findings/{findingId}/comments/{commentId}
+```
+
+Ejemplo de petición:
+
+```json
+{
+  "content": "Contenido corregido"
+}
+```
+
+Solo el autor o un usuario `ADMIN` pueden editarlo. Si el comentario no pertenece
+al hallazgo y organización actuales, la API responde `404 COMMENT_NOT_FOUND`
+
+Consultar el historial de ediciones:
+
+```text
+GET /api/v1/findings/{findingId}/comments/{commentId}/history?page=0&size=20
+```
+
+El CSV incluye el contenido anterior y nuevo, el editor, la fecha y el `requestId`.
+La descarga se limita a 1.000 revisiones; si se supera el límite, la API responde
+`413 EXPORT_LIMIT_EXCEEDED`
+
+Exportar el historial a CSV:
+
+```text
+GET /api/v1/findings/{findingId}/comments/{commentId}/history/export
 ```
 
 ## Respuestas de error

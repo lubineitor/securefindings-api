@@ -29,6 +29,14 @@ public interface FindingRepository
         Long getTotal();
     }
 
+    interface DueSoonCountProjection {
+        FindingStatus getStatus();
+
+        FindingSeverity getSeverity();
+
+        Long getTotal();
+    }
+
     interface TrendCountProjection {
         LocalDate getBucketDate();
 
@@ -323,4 +331,56 @@ public interface FindingRepository
     List<FindingEntity> findAllByIdsAndOrganizationId(
             @Param("ids") List<UUID> ids,
             @Param("organizationId") UUID organizationId);
+
+    Page<FindingEntity> findByOrganizationIdAndDueAtGreaterThanAndDueAtLessThanEqualAndStatusIn(
+            UUID organizationId,
+            Instant dueAtAfter,
+            Instant dueAtAtMost,
+            List<FindingStatus> statuses,
+            Pageable pageable);
+
+    @Query("""
+            SELECT finding.status AS status,
+                   finding.severity AS severity,
+                   COUNT(finding.id) AS total
+            FROM FindingEntity finding
+            WHERE finding.organizationId = :organizationId
+              AND finding.dueAt > :asOf
+              AND finding.dueAt <= :dueAtUntil
+              AND finding.status IN :statuses
+            GROUP BY finding.status, finding.severity
+            """)
+    List<DueSoonCountProjection> countDueSoonByOrganizationAndStatuses(
+            @Param("organizationId") UUID organizationId,
+            @Param("asOf") Instant asOf,
+            @Param("dueAtUntil") Instant dueAtUntil,
+            @Param("statuses") List<FindingStatus> statuses);
+
+    @Query(value = """
+            SELECT finding
+            FROM FindingEntity finding
+            WHERE finding.organizationId = :organizationId
+              AND finding.dueAt > :asOf
+              AND finding.dueAt <= :dueAtUntil
+              AND finding.status IN :statuses
+              AND (:severity IS NULL OR finding.severity = :severity)
+              AND (:assetId IS NULL OR finding.assetId = :assetId)
+            """, countQuery = """
+            SELECT COUNT(finding.id)
+            FROM FindingEntity finding
+            WHERE finding.organizationId = :organizationId
+              AND finding.dueAt > :asOf
+              AND finding.dueAt <= :dueAtUntil
+              AND finding.status IN :statuses
+              AND (:severity IS NULL OR finding.severity = :severity)
+              AND (:assetId IS NULL OR finding.assetId = :assetId)
+            """)
+    Page<FindingEntity> findPageDueSoonByOrganizationAndFilters(
+            @Param("organizationId") UUID organizationId,
+            @Param("asOf") Instant asOf,
+            @Param("dueAtUntil") Instant dueAtUntil,
+            @Param("statuses") List<FindingStatus> statuses,
+            @Param("severity") FindingSeverity severity,
+            @Param("assetId") UUID assetId,
+            Pageable pageable);
 }

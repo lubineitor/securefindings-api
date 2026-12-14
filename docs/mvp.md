@@ -22,7 +22,7 @@ en este documento y en `SECURITY.md`.
 - Administración global de organizaciones para `ADMIN`: búsqueda y listado
   paginados, consulta individual, creación, actualización y eliminación segura
   de organizaciones vacías.
-- Comentarios asociados a hallazgos y eventos de auditoría.
+- Comentarios asociados a hallazgos, con consulta paginada, edición limitada al autor o a `ADMIN`, auditoría, historial paginado de revisiones conservado tras eliminar el comentario y exportación CSV del historial limitada a 1.000 revisiones.
 - Identificador `X-Request-ID` para relacionar peticiones y logs.
 - Rate limiting distribuido mediante Redis, con respuestas `429` y `503` ante
   exceso de cuota o indisponibilidad de Redis.
@@ -51,10 +51,13 @@ en este documento y en `SECURITY.md`.
 - Exportación CSV de la auditoría global de hallazgos, filtrada por organización
   y protegida frente a la inyección de fórmulas.
 - Fecha límite opcional para hallazgos, disponible en creación, actualización y exportación CSV.
+- Consulta paginada de hallazgos próximos a vencer dentro de una ventana configurable de 1 a 90 días, con filtros opcionales por severidad y activo, limitada a estados abiertos y en curso y aislada por organización.
+- Resumen de próximos vencimientos por estado y severidad, con ventana configurable y aislamiento por organización.
 - Consulta paginada de hallazgos vencidos, limitada a estados abiertos y en curso y aislada por organización.
 - Resumen de hallazgos vencidos por estado y severidad, calculado para la organización actual.
 - Importación masiva de hallazgos desde CSV UTF-8, validada por fila, limitada
   a 1.000 filas, con validación previa sin persistencia y guardado transaccional.
+- Exportación CSV de próximos vencimientos, limitada a 1.000 filas y protegida frente a la inyección de fórmulas.
 - Tendencia temporal de hallazgos por día, semana o mes, agrupada por severidad y filtrable por activo para la organización actual.
 - Panel local de Grafana y reglas Prometheus para disponibilidad, errores 5xx, latencia y fallos del rate limiter; el scraping usa OAuth2 con rol `METRICS_READER`.
 - Suspensión y reactivación de organizaciones por `ADMIN`, con un motivo
@@ -62,10 +65,13 @@ en este documento y en `SECURITY.md`.
   pueden acceder a operaciones aisladas por organización.
 - Consulta paginada y exportación CSV de la auditoría de cambios de estado,
   disponible para `ADMIN` incluso cuando la organización está suspendida.
+- Exportación CSV de hallazgos vencidos, limitada a 1.000 filas y protegida
+  frente a la inyección de fórmulas.
 - Auditoría paginada de suspensiones y reactivaciones, consultable por `ADMIN`
   mediante `GET /api/v1/organizations/{id}/status-audit`, incluso si la
   organización está suspendida.
 - Actualización masiva y atómica del estado de hasta 100 hallazgos, con validación de transiciones y auditoría individual.
+- Actualización masiva y atómica de la fecha límite de hasta 100 hallazgos, con aislamiento por organización y auditoría individual.
 - Límite configurable de 256 KiB para cuerpos JSON, con un máximo de 1 MiB;
   la importación multipart conserva sus límites específicos.
 - Cambio masivo y atómico del estado de hasta 100 activos, limitado a la
@@ -73,9 +79,7 @@ en este documento y en `SECURITY.md`.
 - Importación transaccional de activos desde CSV UTF-8, validada por fila,
   limitada a 1.000 filas, con `dryRun`, detección de identificadores duplicados
   y auditoría individual de cada activo creado.
-- Panel agregado de la organización actual con resumen de activos, hallazgos y
-  hallazgos vencidos, aislado por organización y disponible para `ANALYST` y
-  `ADMIN`.
+- Panel agregado de la organización actual con resumen de activos, hallazgos, hallazgos vencidos y próximos vencimientos de los siguientes 7 días, aislado por organización y disponible para `ANALYST` y `ADMIN`.
 - Ranking paginado de activos con hallazgos abiertos, priorizado por severidad y aislado por organización.
 - Exportación CSV del ranking de activos, filtrada por entorno y criticidad,
   limitada a 1.000 filas y protegida frente a la inyección de fórmulas.
