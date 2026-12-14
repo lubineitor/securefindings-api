@@ -1,5 +1,9 @@
 
-<h1 align="center">SecureFindings API</h1>
+<p align="center">
+  <img src="./assets/banner.png"
+       alt="SecureFindings API - Plataforma de gestión de hallazgos de seguridad"
+       width="100%">
+</p>
 
 <h3 align="center">
   Plataforma de gestión de hallazgos de seguridad
