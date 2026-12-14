@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -16,11 +17,15 @@ import org.springframework.transaction.annotation.Transactional;
 import com.securefindings.audit.application.AuditService;
 import com.securefindings.audit.domain.AuditAction;
 import com.securefindings.comment.domain.FindingComment;
+import com.securefindings.comment.domain.FindingCommentRevision;
 import com.securefindings.comment.persistence.FindingCommentEntity;
 import com.securefindings.comment.persistence.FindingCommentRepository;
+import com.securefindings.comment.persistence.FindingCommentRevisionEntity;
+import com.securefindings.comment.persistence.FindingCommentRevisionRepository;
 import com.securefindings.finding.application.FindingNotFoundException;
 import com.securefindings.finding.persistence.FindingRepository;
 import com.securefindings.security.OrganizationContext;
+import com.securefindings.security.RequestCorrelationFilter;
 
 @Service
 @Transactional(readOnly = true)
@@ -30,16 +35,19 @@ public class FindingCommentService {
         private static final String ADMIN_ROLE = "ROLE_ADMIN";
 
         private final FindingCommentRepository commentRepository;
+        private final FindingCommentRevisionRepository revisionRepository;
         private final FindingRepository findingRepository;
         private final OrganizationContext organizationContext;
         private final AuditService auditService;
 
         public FindingCommentService(
                         FindingCommentRepository commentRepository,
+                        FindingCommentRevisionRepository revisionRepository,
                         FindingRepository findingRepository,
                         OrganizationContext organizationContext,
                         AuditService auditService) {
                 this.commentRepository = Objects.requireNonNull(commentRepository);
+                this.revisionRepository = Objects.requireNonNull(revisionRepository);
                 this.findingRepository = Objects.requireNonNull(findingRepository);
                 this.organizationContext = Objects.requireNonNull(organizationContext);
                 this.auditService = Objects.requireNonNull(auditService);
@@ -95,6 +103,18 @@ public class FindingCommentService {
                         return current;
                 }
 
+                FindingCommentRevision revision = FindingCommentRevision.create(
+                                current.id(),
+                                current.findingId(),
+                                current.organizationId(),
+                                current.content(),
+                                updated.content(),
+                                actor,
+                                updated.updatedAt(),
+                                RequestCorrelationFilter.currentRequestId());
+
+                revisionRepository.save(new FindingCommentRevisionEntity(revision));
+
                 entity.updateContent(updated.content(), updated.updatedAt());
 
                 FindingComment savedComment = commentRepository.save(entity).toDomain();
@@ -125,6 +145,45 @@ public class FindingCommentService {
                                 .map(this::toDomain);
         }
 
+        public Page<FindingCommentRevision> findHistory(
+                        UUID findingId,
+                        UUID commentId,
+                        int page,
+                        int size) {
+                UUID organizationId = organizationContext.currentOrganizationId();
+
+                boolean commentExists = commentRepository
+                                .existsByIdAndFindingIdAndOrganizationId(
+                                                commentId,
+                                                findingId,
+                                                organizationId);
+
+                boolean historyExists = revisionRepository
+                                .existsByCommentIdAndFindingIdAndOrganizationId(
+                                                commentId,
+                                                findingId,
+                                                organizationId);
+
+                if (!commentExists && !historyExists) {
+                        throw new FindingCommentNotFoundException(commentId);
+                }
+
+                Pageable pageable = PageRequest.of(
+                                page,
+                                size,
+                                Sort.by(
+                                                Sort.Order.asc("editedAt"),
+                                                Sort.Order.asc("id")));
+
+                return revisionRepository
+                                .findByCommentIdAndFindingIdAndOrganizationIdOrderByEditedAtAscIdAsc(
+                                                commentId,
+                                                findingId,
+                                                organizationId,
+                                                pageable)
+                                .map(this::toRevisionDomain);
+        }
+
         private void ensureFindingBelongsToOrganization(
                         UUID findingId,
                         UUID organizationId) {
@@ -137,6 +196,14 @@ public class FindingCommentService {
                 return Objects.requireNonNull(
                                 entity,
                                 "El repositorio devolvió una entidad nula")
+                                .toDomain();
+        }
+
+        private FindingCommentRevision toRevisionDomain(
+                        FindingCommentRevisionEntity entity) {
+                return Objects.requireNonNull(
+                                entity,
+                                "El repositorio devolvió una revisión nula")
                                 .toDomain();
         }
 

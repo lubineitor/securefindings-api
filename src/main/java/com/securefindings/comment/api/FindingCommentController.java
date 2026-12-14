@@ -91,4 +91,20 @@ public class FindingCommentController {
                 return FindingCommentPageResponse.from(
                                 commentService.findPageByFindingId(findingId, page, size));
         }
+
+        @GetMapping("/{commentId}/history")
+        @Operation(summary = "Consultar el historial de un comentario", description = "Devuelve las ediciones del comentario en orden cronológico")
+        @ApiResponse(responseCode = "429", description = "Se ha superado el límite de peticiones")
+        public FindingCommentRevisionPageResponse findHistory(
+                        @PathVariable("findingId") UUID findingId,
+                        @PathVariable("commentId") UUID commentId,
+                        @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
+                        @RequestParam(name = "size", defaultValue = "20") @Min(1) @Max(100) int size) {
+                return FindingCommentRevisionPageResponse.from(
+                                commentService.findHistory(
+                                                findingId,
+                                                commentId,
+                                                page,
+                                                size));
+        }
 }

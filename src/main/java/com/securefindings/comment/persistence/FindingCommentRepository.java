@@ -21,4 +21,9 @@ public interface FindingCommentRepository
                         UUID organizationId);
 
         boolean existsByOrganizationId(UUID organizationId);
+
+        boolean existsByIdAndFindingIdAndOrganizationId(
+                        UUID id,
+                        UUID findingId,
+                        UUID organizationId);
 }
