@@ -38,7 +38,7 @@ SecureFindings permanece en desarrollo activo y no se considera preparado para p
 | :--- | :--- | :--- |
 | A01 - Broken Access Control | RBAC, aislamiento por organización, autorización por operación y validación de pertenencia de recursos. | Parcial |
 | A02 - Security Misconfiguration | Configuración mediante variables de entorno, credenciales excluidas del repositorio y exposición limitada de Actuator. | Parcial |
-| A03 - Software Supply Chain Failures | Análisis estático mediante CodeQL como medida complementaria de seguridad del desarrollo. | Parcial |
+| A03 - Software Supply Chain Failures | Revisión automatizada de dependencias modificadas en pull requests mediante Dependency Review y análisis estático complementario mediante CodeQL. | Parcial |
 | A04 - Cryptographic Failures | Validación de firmas JWT mediante Spring Security y Keycloak. | Parcial |
 | A05 - Injection | Parámetros enlazados, validación de entradas, ordenación mediante listas permitidas y neutralización de fórmulas CSV. | Parcial |
 | A06 - Insecure Design | Modelo de amenazas, validación de reglas de negocio, aislamiento multi-tenant y limitación de recursos. | Parcial |

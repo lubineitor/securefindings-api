@@ -1,0 +1,457 @@
+# Funcionalidades de SecureFindings
+
+[Volver al README](../README.md)
+
+## Funcionalidades implementadas
+
+### Gestión de hallazgos
+
+La API permite:
+
+- Crear hallazgos.
+- Consultar un hallazgo por identificador.
+- Listar hallazgos de forma paginada.
+- Actualizar título, descripción y severidad.
+- Actualizar el estado.
+- Eliminar hallazgos.
+- Mantener los eventos de auditoría después de una eliminación.
+
+Cada hallazgo contiene:
+
+- Identificador único.
+- Título.
+- Descripción.
+- Severidad.
+- Estado.
+- Fecha de creación.
+- Fecha de actualización.
+- Activo asociado, si se ha indicado.
+
+#### Fecha límite
+
+Las peticiones de creación y actualización aceptan el campo opcional `dueAt`
+como fecha ISO-8601. La respuesta del hallazgo incluye ese valor y la exportación
+CSV lo presenta en la columna `dueAt`. En una petición `PUT`, enviar `dueAt: null`
+o no incluir el campo elimina la fecha límite.
+
+```json
+{
+  "title": "SQL Injection",
+  "description": "Entrada de usuario sin validar",
+  "severity": "HIGH",
+  "assetId": null,
+  "dueAt": "2026-12-01T09:00:00Z"
+}
+```
+
+### Inventario de activos
+
+La API permite administrar un inventario de activos por organización. Cada activo
+tiene nombre, identificador, tipo, entorno, criticidad y estado (`ACTIVE` o
+`ARCHIVED`). El identificador es único dentro de la organización, sin distinguir
+mayúsculas.
+
+Los activos archivados se conservan para mantener el contexto de los hallazgos,
+pero no se pueden asociar a hallazgos nuevos. Solo se pueden eliminar si no
+tienen hallazgos asociados.
+
+La API permite asociar activos al crear hallazgos, filtrar el listado y la
+exportación por `assetId`, y vincular o desvincular activos posteriormente.
+El CSV incluye la columna `assetId`; queda vacía cuando el hallazgo no tiene un
+activo asociado. Estas operaciones respetan la organización actual y no permiten
+asociar activos archivados.
+
+Las operaciones de alta, actualización, archivado, reactivación y eliminación
+generan eventos de auditoría con acción, actor, organización, fecha y el
+`X-Request-ID` cuando está disponible. Los eventos permanecen almacenados
+aunque se elimine el activo.
+
+### Ciclo de vida de los hallazgos
+
+Los estados disponibles son:
+
+- `OPEN`
+- `IN_PROGRESS`
+- `RESOLVED`
+- `FALSE_POSITIVE`
+
+Las transiciones se validan dentro del dominio:
+
+| Estado actual | Estados permitidos |
+|---|---|
+| `OPEN` | `OPEN`, `IN_PROGRESS`, `RESOLVED`, `FALSE_POSITIVE` |
+| `IN_PROGRESS` | `OPEN`, `IN_PROGRESS`, `RESOLVED`, `FALSE_POSITIVE` |
+| `RESOLVED` | `RESOLVED`, `OPEN` |
+| `FALSE_POSITIVE` | `FALSE_POSITIVE`, `OPEN` |
+
+Los estados `RESOLVED` y `FALSE_POSITIVE` pueden reabrirse utilizando `OPEN`, pero no pueden cambiar directamente entre sí.
+
+Una transición no permitida devuelve:
+
+```http
+409 Conflict
+```
+
+con el código:
+
+```text
+INVALID_STATUS_TRANSITION
+```
+
+La validación se realiza antes de guardar el hallazgo y antes de registrar el evento de auditoría.
+
+### Búsqueda y filtros
+
+El listado permite combinar:
+
+- Búsqueda textual en título y descripción mediante `q`.
+- Filtro por severidad.
+- Filtro por estado.
+- Rango de fechas de creación mediante `createdFrom` y `createdTo`.
+- Paginación.
+- Ordenación ascendente o descendente.
+
+Los límites de fecha son inclusivos y aceptan instantes en formato ISO-8601.
+Si `createdFrom` es posterior a `createdTo`, la API responde `400 VALIDATION_ERROR`.
+
+La búsqueda textual no distingue entre mayúsculas y minúsculas.
+
+### Ordenación segura
+
+La API utiliza una lista controlada de campos de ordenación:
+
+- `createdAt`
+- `updatedAt`
+- `title`
+- `severity`
+- `status`
+
+Las direcciones disponibles son:
+
+- `ASC`
+- `DESC`
+
+La ordenación predeterminada es:
+
+```text
+createdAt DESC
+id ASC
+```
+
+El identificador se utiliza como segundo criterio para garantizar resultados deterministas cuando varios hallazgos tienen el mismo valor principal.
+
+Los valores de ordenación se validan mediante enums. No se aceptan nombres de propiedades JPA o SQL arbitrarios.
+
+### Auditoría
+
+Las operaciones importantes generan eventos de auditoría:
+
+- `CREATED`
+- `UPDATED`
+- `STATUS_CHANGED`
+- `DELETED`
+- `COMMENTED`
+- `COMMENT_EDITED`
+
+Cada evento registra:
+
+- Hallazgo afectado.
+- Acción realizada.
+- Usuario responsable.
+- Fecha y hora de la operación.
+- Organización asociada.
+- Identificador de la petición HTTP (`requestId`), cuando existe.
+- Estado anterior y estado nuevo cuando la acción es `STATUS_CHANGED`.
+
+El usuario se obtiene del claim `preferred_username` del token JWT. En operaciones técnicas o pruebas sin autenticación se utiliza el actor `system`.
+
+La auditoría puede consultarse de forma paginada y se conserva incluso cuando el hallazgo es eliminado.
+
+Antes de registrar un evento, el servicio verifica que el hallazgo pertenece a la organización actual. Para conservar la trazabilidad de una eliminación, permite el evento `DELETED` únicamente cuando ya existe historial de ese hallazgo en la misma organización.
+
+Las transiciones de estado no permitidas no generan eventos de auditoría.
+
+El campo `requestId` se obtiene de la cabecera `X-Request-ID` y del contexto MDC. Se persiste en `finding_audit.request_id` y se devuelve al consultar el historial del hallazgo.
+
+También se puede consultar el historial completo de la organización actual:
+
+```text
+GET /api/v1/organizations/current/audit
+```
+
+La auditoría global también puede descargarse en CSV:
+
+```text
+GET /api/v1/organizations/current/audit/export
+```
+
+Acepta los filtros `action`, `requestId`, `actor`, `occurredFrom` y
+`occurredTo`. El archivo UTF-8 `securefindings-finding-audit.csv` incluye las
+columnas `id`, `findingId`, `action`, `actor`, `occurredAt`, `requestId`,
+`previousStatus` y `newStatus`.
+Las celdas se escapan y neutralizan para evitar fórmulas en hojas de cálculo.
+La respuesta incluye `Cache-Control: no-store`.
+
+La exportación admite hasta 1.000 eventos. Si supera ese límite, responde `413`
+con el código `AUDIT_EXPORT_LIMIT_EXCEEDED` y el límite en `errors.limit`.
+
+#### Filtros de auditoría
+
+El historial puede filtrarse por:
+
+- Acción de auditoría.
+- Identificador de petición.
+- Actor.
+- Combinaciones de estos filtros.
+
+Ejemplo:
+
+```text
+GET /api/v1/findings/{findingId}/audit?occurredFrom=2026-10-01T00:00:00Z&occurredTo=2026-10-19T23:59:59Z
+```
+
+Los valores permitidos para `action` son:
+
+```text
+CREATED
+UPDATED
+STATUS_CHANGED
+DELETED
+COMMENTED
+```
+
+El parámetro `requestId` debe contener entre 1 y 64 caracteres alfanuméricos, puntos, guiones o guiones bajos.
+
+Los filtros:
+
+- Se aplican siempre dentro de la organización actual.
+- Utilizan parámetros enlazados.
+- No permiten nombres de campos arbitrarios.
+- No permiten expresiones SQL.
+- Mantienen la paginación y el orden cronológico.
+
+Los parámetros `occurredFrom` y `occurredTo` filtran por fecha y hora en formato
+ISO-8601. Ambos límites son inclusivos. Si se envían los dos, `occurredFrom` debe
+ser anterior o igual a `occurredTo`; de lo contrario, la API responde
+`400 VALIDATION_ERROR`.
+
+### Comentarios
+
+La API permite añadir comentarios a los hallazgos, consultarlos de forma
+paginada y editar su contenido. El autor del comentario puede editarlo; los
+usuarios con rol `ADMIN` también pueden hacerlo. Cada edición conserva la fecha
+original de creación, actualiza `updatedAt` y registra un evento
+`COMMENT_EDITED` en la auditoría.
+
+Cada comentario está asociado a:
+
+- Un hallazgo.
+- Una organización.
+- Un autor.
+- Una fecha de creación.
+- Una fecha de última edición, nula mientras no se haya editado.
+- Un contenido validado.
+
+La creación de un comentario genera un evento de auditoría `COMMENTED`.
+
+### Aislamiento por organización
+
+Los hallazgos, comentarios y eventos de auditoría pertenecen a una organización.
+
+La organización se obtiene del claim:
+
+```text
+organization_id
+```
+
+del token JWT.
+
+El identificador de organización:
+
+- No se recibe como parámetro confiable desde el cliente.
+- Se obtiene del contexto de seguridad.
+- Se valida contra la tabla `organizations`.
+- Se aplica en las consultas de persistencia.
+- Impide consultar o modificar datos de otra organización.
+
+Un usuario puede recibir una respuesta `404` al intentar acceder a un identificador perteneciente a otra organización, evitando revelar información sobre su existencia.
+
+### Limitación de peticiones
+
+La API incorpora un límite configurable para proteger los endpoints internos frente a un uso excesivo o automatizado.
+
+El límite se aplica a los endpoints bajo:
+
+```text
+/api/v1/
+```
+
+El endpoint público de health check queda excluido:
+
+```text
+/api/v1/health
+```
+
+La clave utilizada para aplicar el límite es:
+
+- JWT autenticado con `organization_id` UUID válido: organización, emisor (`iss`) y subject (`sub`).
+- JWT sin organización válida y otras autenticaciones: nombre principal obtenido del contexto de seguridad.
+- Petición no autenticada: dirección IP remota obtenida mediante `getRemoteAddr()`.
+
+La combinación de `iss` y `sub` mantiene la identidad estable aunque cambie `preferred_username`, y evita que dos cuentas con el mismo nombre compartan cuota. Si falta el emisor o el subject en un token con organización válida, se usa el nombre principal dentro de esa organización. Si el claim de organización no contiene un UUID válido, se conserva la cuota por nombre principal.
+
+Este fallback solo determina qué contador consume la petición; no concede acceso. El contexto de organización sigue rechazando los tokens sin un claim válido.
+
+La aplicación no confía directamente en cabeceras como `X-Forwarded-For`, porque podrían ser manipuladas por el cliente si no existe un proxy de confianza correctamente configurado.
+
+La configuración predeterminada es:
+
+```properties
+securefindings.rate-limit.max-requests=60
+securefindings.rate-limit.window=60s
+securefindings.rate-limit.max-tracked-clients=100000
+```
+
+También puede configurarse mediante variables de entorno:
+
+```text
+SECUREFINDINGS_RATE_LIMIT_MAX_REQUESTS=60
+SECUREFINDINGS_RATE_LIMIT_WINDOW=60s
+SECUREFINDINGS_RATE_LIMIT_MAX_TRACKED_CLIENTS=100000
+```
+
+`max-requests` define la capacidad del cubo de tokens. `window` indica cuánto tarda en reponerse por completo un cubo vacío. Los tokens se recuperan de forma continua: con los valores predeterminados se repone un token por segundo. Cada petición aceptada consume un token; el cliente puede realizar una ráfaga inicial hasta agotar la capacidad y después recibe tokens gradualmente, sin un reinicio brusco en el límite de un intervalo.
+
+`max-tracked-clients` establece el máximo de identidades cuyas cuotas se mantienen a la vez; su valor predeterminado es `100000`. Al alcanzar ese máximo, las identidades nuevas reciben `429` hasta que se limpien cuotas vencidas. Este límite acota la memoria que puede consumir el rate limiter.
+
+Cuando se supera el límite, la API devuelve:
+
+```http
+429 Too Many Requests
+```
+
+Incluyendo la cabecera:
+
+```http
+Retry-After: <segundos>
+```
+
+Las respuestas también incluyen:
+
+- `X-RateLimit-Limit`: capacidad total del cubo.
+- `X-RateLimit-Remaining`: tokens enteros disponibles tras la petición.
+- `X-RateLimit-Reset`: instante Unix, en segundos, en que el cubo volverá a estar lleno.
+
+En una respuesta `429`, `Retry-After` indica el tiempo hasta que se reponga el siguiente token; `X-RateLimit-Reset` señala cuándo se recuperará la capacidad completa.
+
+Ejemplo de respuesta:
+
+```json
+{
+  "code": "RATE_LIMIT_EXCEEDED",
+  "message": "Se ha superado el límite de peticiones",
+  "errors": {}
+}
+```
+
+Además del rate limiting, los cuerpos JSON tienen un tamaño máximo configurable.
+El valor predeterminado es `262144` bytes (256 KiB); el límite se puede ajustar
+mediante `SECUREFINDINGS_REQUEST_BODY_LIMIT_MAX_BYTES`, hasta un máximo de
+`1048576` bytes (1 MiB). Si se supera, la API devuelve `413` con el código
+`REQUEST_BODY_TOO_LARGE`.
+
+La importación CSV usa `multipart/form-data` y mantiene sus límites propios:
+5 MiB por fichero y 6 MiB para la petición completa.
+
+#### Métricas Prometheus
+
+Las métricas están disponibles en `GET /actuator/prometheus`. El endpoint
+requiere un JWT válido del issuer configurado, con la audiencia
+`securefindings-api` y uno de estos roles:
+
+- `ADMIN`
+- `METRICS_READER`
+
+Este endpoint no requiere el claim `organization_id`. El rol
+`METRICS_READER` permite consultar métricas, pero no concede acceso a los
+endpoints de negocio.
+
+El rate limiter publica el contador
+`securefindings_rate_limit_requests_total`, con la etiqueta `outcome`:
+
+- `allowed`: petición permitida.
+- `rate_limited`: petición rechazada por superar el límite.
+- `unavailable`: petición rechazada porque Redis no estaba disponible.
+
+Las métricas no incluyen nombres de usuario, organizaciones ni direcciones IP.
+
+##### Monitorización local
+
+El proyecto incluye Prometheus, Grafana y Alertmanager mediante el archivo
+`docker-compose.observability.yml` y el perfil `observability`.
+
+Antes de iniciar los servicios:
+
+1. Configura `GRAFANA_ADMIN_PASSWORD` en el archivo local `.env`.
+2. En Keycloak, asigna el rol `METRICS_READER` a la cuenta de servicio del
+   cliente `securefindings-prometheus`.
+3. Guarda el secreto del cliente en
+   `.secrets/prometheus-client-secret.txt`. Este archivo contiene una credencial
+   y no debe añadirse a Git.
+4. Inicia la API en `http://localhost:8080`.
+
+Inicia el stack de monitorización desde PowerShell:
+
+`docker compose -f docker-compose.yml -f docker-compose.observability.yml --profile observability up -d prometheus grafana alertmanager mailpit`
+
+Servicios locales:
+
+| Servicio | URL |
+|---|---|
+| Prometheus | `http://localhost:9090` |
+| Grafana | `http://localhost:3000` |
+| Alertmanager | `http://localhost:9093` |
+| Mailpit | `http://localhost:8025` |
+
+Prometheus consulta `/actuator/prometheus` usando el flujo OAuth2
+`client_credentials` de Keycloak. Alertmanager envía las notificaciones de
+prueba a Mailpit, que permite revisarlas en su interfaz web.
+
+### Trazabilidad de peticiones
+
+La API asigna a cada petición un identificador de correlación mediante la cabecera:
+
+```http
+X-Request-ID
+```
+
+Comportamiento:
+
+- Si el cliente envía un identificador válido, se conserva.
+- Si no se envía, la aplicación genera un UUID.
+- Si el valor recibido no cumple el formato permitido, se reemplaza.
+- El identificador se devuelve en la respuesta HTTP.
+- También está disponible en el contexto MDC de los logs.
+- Se persiste en los eventos de auditoría generados durante la petición.
+
+Los identificadores recibidos deben contener entre 1 y 64 caracteres alfanuméricos, puntos, guiones o guiones bajos.
+
+Ejemplo:
+
+```http
+X-Request-ID: finding-request-123
+```
+
+La aplicación utiliza el siguiente patrón de logs:
+
+```properties
+logging.pattern.console=%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] [requestId=%X{requestId}] %logger{36} - %msg%n
+```
+
+Ejemplo:
+
+```text
+2026-09-17 10:15:23.421 INFO [http-nio-8080-exec-1] [requestId=finding-request-123] ...
+```
+
+El identificador sirve únicamente para correlacionar peticiones y logs. No sustituye la autenticación, la autorización ni la identidad del usuario.
