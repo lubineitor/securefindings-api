@@ -1,0 +1,171 @@
+# Guía de desarrollo
+
+[Volver al README](../README.md)
+
+## Tecnologías
+
+- Java 21.
+- Maven.
+- Spring Boot.
+- Spring Web MVC.
+- Spring Data JPA.
+- Spring Security.
+- OAuth2 Resource Server.
+- JWT.
+- Keycloak.
+- PostgreSQL.
+- Flyway.
+- Docker Compose.
+- JUnit.
+- Mockito.
+- MockMvc.
+- OpenAPI y Swagger UI.
+- GitHub Actions.
+- CodeQL.
+
+## Estructura del proyecto
+
+```text
+src/
+├── main/
+│   ├── java/
+│   │   └── com/
+│   │       └── securefindings/
+│   │           ├── api/
+│   │           │   └── error/
+│   │           ├── audit/
+│   │           ├── comment/
+│   │           ├── finding/
+│   │           ├── health/
+│   │           ├── organization/
+│   │           └── security/
+│   └── resources/
+│       ├── application.properties
+│       └── db/
+│           └── migration/
+└── test/
+    └── java/
+```
+
+## Ejecución de pruebas
+
+Ejecutar todas las pruebas:
+
+```powershell
+.\mvnw.cmd clean test
+```
+
+Compilar sin ejecutar pruebas:
+
+```powershell
+.\mvnw.cmd -DskipTests compile
+```
+
+Ejecutar una clase concreta:
+
+```powershell
+.\mvnw.cmd -Dtest=FindingControllerTest test
+```
+
+Ejecutar varias clases en PowerShell:
+
+```powershell
+.\mvnw.cmd "-Dtest=FindingAuditControllerTest,AuditServiceTest" test
+```
+
+Las pruebas cubren:
+
+- Dominio de hallazgos.
+- Transiciones válidas e inválidas.
+- Servicios de aplicación.
+- Controladores REST.
+- Validación de peticiones.
+- Respuestas `400`, `401`, `403`, `404`, `409` y `429`.
+- Seguridad y roles.
+- Contexto de organización.
+- Persistencia con PostgreSQL.
+- Auditoría.
+- Comentarios.
+- Paginación.
+- Búsqueda.
+- Filtros.
+- Filtros de auditoría por acción.
+- Filtros de auditoría por `requestId`.
+- Filtros del historial de auditoría por actor.
+- Filtros combinados de auditoría por acción, identificador de petición y actor.
+- Ordenación.
+- Rechazo de parámetros de ordenación no permitidos.
+- Limitación por dirección IP.
+- Limitación por usuario autenticado.
+- Cuotas JWT separadas por organización y por identidad `iss` + `sub`.
+- Cuotas separadas para cuentas con el mismo nombre y subjects distintos.
+- Cuota conservada tras cambiar `preferred_username` del mismo subject.
+- Reutilización de la cuota por nombre principal cuando el claim de organización no es un UUID válido.
+- Cabecera `Retry-After`.
+- Exclusión del endpoint de health check.
+- Generación y validación de `X-Request-ID`.
+- Propagación del identificador en respuestas de error.
+- Limpieza del contexto MDC.
+- Integración del filtro en Spring Security.
+- Persistencia y recuperación del `requestId` en auditoría.
+- Exportación CSV de activos, límite de filas y neutralización de fórmulas.
+- Importación CSV de activos con validación por filas, detección de identificadores duplicados y modo `dryRun`.
+
+## Integración continua
+
+El repositorio incluye:
+
+```text
+.github/workflows/ci.yml
+.github/workflows/codeql.yml
+```
+
+El workflow de integración continua:
+
+- Compila el proyecto.
+- Ejecuta las pruebas.
+- Revisa dependencias en pull requests.
+
+La revisión de dependencias está definida dentro de `ci.yml`; no existe un workflow independiente llamado `dependency-review.yml`.
+
+CodeQL analiza el código Java para detectar posibles problemas de seguridad y calidad.
+
+## Flujo de trabajo Git
+
+La rama principal de desarrollo es:
+
+```text
+develop
+```
+
+Actualizarla antes de comenzar:
+
+```powershell
+git switch develop
+git pull --ff-only origin develop
+```
+
+Todo el desarrollo se realiza directamente en `develop`. No se crean ramas adicionales de funcionalidad.
+
+Comprobar los cambios:
+
+```powershell
+git status
+git diff --check
+```
+
+Ejecutar las pruebas antes del commit:
+
+```powershell
+.\mvnw.cmd clean test
+```
+
+Los commits deben ser pequeños y representar un único cambio coherente.
+
+Ejemplo:
+
+```text
+funcionalidad: filtrar el historial de auditoría
+```
+
+Las pull requests hacia `main` se reservan para cambios importantes o para agrupar varios commits relacionados.
