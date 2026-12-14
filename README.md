@@ -5,6 +5,11 @@
        width="100%">
 </p>
 
+<p align="center">
+  <strong>Español</strong> |
+  <a href="./README.en.md">English</a>
+</p>
+
 <h3 align="center">
   Plataforma de gestión de hallazgos de seguridad
 </h3>
