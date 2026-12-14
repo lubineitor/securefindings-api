@@ -292,7 +292,9 @@ queda excluido para que pueda utilizarse en comprobaciones de disponibilidad.
 
 ### Pruebas de salud y disponibilidad
 
-Actuator expone únicamente el endpoint `health`. Las rutas públicas son:
+Actuator expone únicamente los endpoints `health` y `prometheus`.
+
+Las rutas públicas de salud y disponibilidad son:
 
 - `/api/v1/health`
 - `/actuator/health/liveness`
@@ -1025,6 +1027,21 @@ En producción se recomienda utilizar:
 ## Docker y entorno local
 
 Docker Compose se utiliza para levantar la infraestructura local.
+
+La infraestructura básica y la infraestructura de observabilidad se
+definen en archivos Docker Compose independientes.
+
+Todos los puertos publicados se vinculan a la interfaz de loopback
+(`127.0.0.1`) para reducir la superficie de exposición del entorno local.
+
+Los archivos de configuración de Prometheus, Grafana y Alertmanager
+se montan en modo de solo lectura.
+
+El secreto OAuth2 del cliente de Prometheus se proporciona mediante
+un secreto de Docker Compose almacenado fuera del control de versiones.
+
+Los volúmenes persistentes se mantienen separados de los contenedores
+para conservar los datos durante su recreación.
 
 El entorno local no debe exponerse directamente a Internet.
 

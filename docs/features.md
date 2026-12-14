@@ -387,14 +387,27 @@ Las métricas no incluyen nombres de usuario, organizaciones ni direcciones IP.
 
 ##### Monitorización local
 
-El proyecto incluye Prometheus, Grafana y Alertmanager mediante el archivo
-`docker-compose.observability.yml` y el perfil `observability`.
+El proyecto incluye un entorno opcional de observabilidad compuesto
+por Prometheus, Grafana, Alertmanager y Mailpit.
+
+Los servicios se definen en `docker-compose.observability.yml`
+y utilizan el perfil `observability`, independientemente de la
+infraestructura básica.
+
+Prometheus dispone de seis reglas de alerta y Grafana incluye
+un dashboard provisionado automáticamente con diez paneles.
+
+La configuración se centraliza en el directorio `observability/`.
+
+Consultar la [guía de instalación y configuración local](./local-setup.md#observabilidad-opcional)
+para conocer las reglas, métricas y procedimientos de ejecución.
 
 Antes de iniciar los servicios:
 
 1. Configura `GRAFANA_ADMIN_PASSWORD` en el archivo local `.env`.
-2. En Keycloak, asigna el rol `METRICS_READER` a la cuenta de servicio del
-   cliente `securefindings-prometheus`.
+2. En Keycloak, verifica que la cuenta de servicio del cliente
+   `securefindings-prometheus` tiene asignado el rol `METRICS_READER`.
+   La configuración importada del realm ya contempla esta asignación.
 3. Guarda el secreto del cliente en
    `.secrets/prometheus-client-secret.txt`. Este archivo contiene una credencial
    y no debe añadirse a Git.

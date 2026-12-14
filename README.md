@@ -18,6 +18,7 @@
 </p>
 
 <p align="center">
+  <a href="#inicio-rápido">Inicio rápido</a> ·
   <a href="#arquitectura-general">Arquitectura</a> ·
   <a href="./docs/features.md">Funcionalidades</a> ·
   <a href="#stack-tecnológico">Tecnologías</a> ·
@@ -270,7 +271,7 @@ Esta guía permite ejecutar SecureFindings en un entorno local y realizar las pr
 - Java 21.
 - Git.
 - Docker con Docker Compose.
-- PowerShell.
+- PowerShell 7 o superior.
 - Navegador web para la autenticación mediante Keycloak.
 
 No es necesario instalar Maven globalmente, ya que el proyecto incluye Maven Wrapper.
@@ -309,14 +310,16 @@ Mantener los valores locales predeterminados del emisor y la audiencia JWT.
 
 ### 3. Iniciar la infraestructura
 
+Iniciar PostgreSQL, Redis y Keycloak:
+
 ```powershell
-docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d postgres redis keycloak
+docker compose up -d
 ```
 
 Comprobar el estado de los servicios:
 
 ```powershell
-docker compose -f docker-compose.yml -f docker-compose.observability.yml ps
+docker compose ps
 ```
 
 | Servicio | Dirección local |
@@ -327,6 +330,12 @@ docker compose -f docker-compose.yml -f docker-compose.observability.yml ps
 
 Esperar hasta que PostgreSQL, Redis y Keycloak estén disponibles.
 
+La infraestructura básica no requiere iniciar Prometheus, Grafana,
+Alertmanager ni Mailpit.
+
+Para configurar el entorno opcional de observabilidad, consultar la
+[guía de instalación y configuración local](./docs/local-setup.md#observabilidad-opcional).
+
 ### 4. Configurar un usuario de pruebas
 
 Acceder a la consola de administración de Keycloak:
@@ -334,6 +343,25 @@ Acceder a la consola de administración de Keycloak:
 http://localhost:8081/admin/
 
 El realm `securefindings` se importa automáticamente durante el primer arranque.
+
+Si el atributo `organization_id` no está disponible en la configuración del usuario, acceder a:
+
+Realm settings → User profile → Create attribute
+
+Configurar el atributo con los siguientes valores:
+
+| Propiedad | Valor |
+| :--- | :--- |
+| Attribute name | organization_id |
+| Display name | Organization ID |
+| Multivalued | No |
+| Required | No |
+| Who can edit | Admin |
+| Who can view | Admin |
+
+El atributo debe poder ser administrado únicamente por usuarios con permisos administrativos en Keycloak.
+
+No debe permitirse que los usuarios modifiquen su propia organización mediante la configuración de su perfil.
 
 Dentro del realm:
 
@@ -388,9 +416,27 @@ Resultado esperado de readiness:
 
 Ejecutar el script de autenticación incluido en el proyecto:
 
+
 ```powershell
 .\scripts\obtener-token.ps1
+
+$token = (Get-Clipboard -Raw).Trim()
+
+$headers = @{
+    Authorization = "Bearer $token"
+}
 ```
+
+Ejecutar el bloque completo para obtener el token y almacenarlo
+inmediatamente en una variable de PowerShell.
+
+> [!IMPORTANT]
+> El script copia el access token al portapapeles. Copiar otro contenido
+> antes de recuperar el token sobrescribirá su valor.
+>
+> Los access tokens tienen una duración limitada. Si el token caduca,
+> ejecutar nuevamente este bloque para renovar la autenticación.
+
 
 El script:
 
@@ -403,16 +449,6 @@ El script:
 Iniciar sesión con el usuario de pruebas configurado anteriormente.
 
 ### 8. Realizar la primera petición autenticada
-
-Recuperar el token del portapapeles:
-
-```powershell
-$token = Get-Clipboard
-
-$headers = @{
-    Authorization = "Bearer $token"
-}
-```
 
 Consultar la organización actual:
 
@@ -464,27 +500,52 @@ Consultar nuevamente el listado para comprobar que el hallazgo se ha registrado 
 
 Las operaciones protegidas requieren un access token válido.
 
+
 ### 11. Verificar la autenticación
 
-El repositorio incluye un smoke test para comprobar el comportamiento de los endpoints protegidos.
+El repositorio incluye un smoke test para comprobar el comportamiento
+de los endpoints protegidos.
 
-Con la aplicación iniciada y un token válido en el portapapeles:
+Con la aplicación iniciada, ejecutar ambos comandos conjuntamente:
 
 ```powershell
+.\scripts\obtener-token.ps1
 .\scripts\verificar-autenticacion.ps1
 ```
 
-### 12. Detener el entorno
+Resultado esperado:
 
-Detener la aplicación Spring Boot mediante Ctrl+C.
-
-Detener los contenedores:
-
-```powershell
-docker compose -f docker-compose.yml -f docker-compose.observability.yml down
+```text
+OK: sin token, la API devuelve HTTP 401.
+OK: con token válido, la API devuelve HTTP 200.
 ```
 
-Los volúmenes de datos se conservan.
+No copiar contenido adicional al portapapeles entre la obtención del
+token y la ejecución del script de verificación.
+
+
+
+### 12. Detener el entorno
+
+Detener la aplicación Spring Boot mediante `Ctrl+C`.
+
+Si únicamente se ha iniciado la infraestructura básica:
+
+```powershell
+docker compose down
+```
+
+Si también se ha iniciado el entorno de observabilidad:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.observability.yml --profile observability down
+```
+
+Los volúmenes persistentes se conservan.
+
+> [!WARNING]
+> No utilizar la opción `-v` si se desea conservar los datos
+> almacenados en los volúmenes de Docker.
 
 ### Información adicional
 

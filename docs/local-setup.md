@@ -11,7 +11,7 @@ Se necesita:
 - Docker Desktop.
 - Docker Compose.
 - Git.
-- PowerShell.
+- PowerShell 7 o superior.
 - Navegador web para la autenticación mediante Keycloak.
 
 No es necesario instalar Maven globalmente, ya que el proyecto incluye Maven Wrapper.
@@ -49,6 +49,14 @@ Su valor local es:
 JWT_AUDIENCE=securefindings-api
 ```
 
+La variable `PROMETHEUS_CLIENT_SECRET` es necesaria durante la importación
+del realm de Keycloak, incluso cuando no se inicia la infraestructura
+de observabilidad.
+
+Las credenciales de Grafana y el archivo
+`.secrets/prometheus-client-secret.txt` únicamente son necesarios
+para configurar y ejecutar el entorno opcional de observabilidad.
+
 > [!IMPORTANT]
 > El archivo `.env` puede contener credenciales y secretos. Nunca debe subirse al repositorio.
 
@@ -57,14 +65,22 @@ JWT_AUDIENCE=securefindings-api
 Iniciar PostgreSQL, Redis y Keycloak:
 
 ```powershell
-docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d postgres redis keycloak
+docker compose up -d
 ```
 
 Comprobar el estado de los servicios:
 
 ```powershell
-docker compose -f docker-compose.yml -f docker-compose.observability.yml ps
+docker compose ps
 ```
+
+La infraestructura básica se define exclusivamente en `docker-compose.yml`.
+
+Los servicios de observabilidad se definen en un archivo independiente,
+`docker-compose.observability.yml`, y son opcionales para ejecutar la API.
+
+Todos los puertos publicados por Docker Compose están vinculados a
+`127.0.0.1` para limitar su exposición al entorno local.
 
 ### Servicios disponibles
 
@@ -98,6 +114,25 @@ La configuración incluye:
 Keycloak omite la importación si el realm ya existe.
 
 Por tanto, este mecanismo no actualiza ni reemplaza la configuración de una instalación existente. En ese caso, revisar o modificar el realm desde la consola de administración.
+
+Si el atributo `organization_id` no está disponible en la configuración del usuario, acceder a:
+
+Realm settings → User profile → Create attribute
+
+Configurar el atributo con los siguientes valores:
+
+| Propiedad | Valor |
+| :--- | :--- |
+| Attribute name | organization_id |
+| Display name | Organization ID |
+| Multivalued | No |
+| Required | No |
+| Who can edit | Admin |
+| Who can view | Admin |
+
+El atributo debe poder ser administrado únicamente por usuarios con permisos administrativos en Keycloak.
+
+No debe permitirse que los usuarios modifiquen su propia organización mediante la configuración de su perfil.
 
 ### Configuración de usuarios de prueba
 
@@ -209,6 +244,66 @@ SecureFindings dispone de un entorno de observabilidad compuesto por:
 | Mailpit | Recepción local de notificaciones por correo electrónico. |
 
 La infraestructura de observabilidad es opcional para ejecutar las funcionalidades principales de la API.
+
+### Arquitectura de la infraestructura
+
+| Archivo | Responsabilidad |
+| :--- | :--- |
+| `docker-compose.yml` | PostgreSQL, Redis y Keycloak. |
+| `docker-compose.observability.yml` | Prometheus, Grafana, Alertmanager y Mailpit. |
+
+La configuración de observabilidad se centraliza en el directorio
+`observability/`.
+
+Los servicios se ejecutan mediante el perfil `observability`, evitando
+iniciar componentes de monitorización cuando únicamente se necesita
+la infraestructura básica.
+
+### Reglas de alerta
+
+Prometheus dispone de seis reglas de alerta:
+
+| Regla | Incidencia detectada |
+| :--- | :--- |
+| `SecureFindingsApiUnavailable` | Indisponibilidad de la API o fallo en la recopilación de métricas. |
+| `RateLimiterRedisUnavailable` | Indisponibilidad de Redis durante el control de cuotas. |
+| `RateLimitBurst` | Aumento de peticiones limitadas. |
+| `ApiHighServerErrorRate` | Tasa elevada de respuestas HTTP 5xx. |
+| `ApiHighAverageLatency` | Latencia media elevada. |
+| `ApiHighP95Latency` | Latencia elevada en el percentil 95. |
+
+Las reglas se definen en:
+
+`observability/prometheus/rules/securefindings.yml`
+
+Alertmanager procesa las alertas y envía notificaciones mediante SMTP
+a Mailpit.
+
+El entorno local permite recibir notificaciones tanto de activación
+como de resolución de incidencias.
+
+### Dashboard de Grafana
+
+El dashboard de SecureFindings incluye diez paneles:
+
+- Solicitudes por segundo.
+- Porcentaje de respuestas HTTP 5xx.
+- Latencia media HTTP.
+- Peticiones rechazadas por el rate limiter.
+- Uso de memoria heap JVM.
+- Conexiones PostgreSQL del pool HikariCP.
+- Disponibilidad de la API.
+- Solicitudes por segundo y código de estado HTTP.
+- Latencia p95.
+- Resultados del rate limiter.
+
+El dashboard se provisiona automáticamente desde:
+
+`observability/grafana/dashboards/securefindings-overview.json`
+
+Está disponible en:
+
+http://localhost:3000/d/securefindings-api
 
 ### Configuración del secreto de Prometheus
 
@@ -346,23 +441,28 @@ El resultado esperado cuando el servicio está preparado es:
 
 ## Autenticación local
 
-Obtener un access token mediante el script incluido en el proyecto:
+Obtener un access token mediante el script incluido en el proyecto
+y recuperarlo inmediatamente del portapapeles:
 
 ```powershell
 .\scripts\obtener-token.ps1
-```
 
-El script utiliza Authorization Code con PKCE `S256` y copia el access token al portapapeles.
-
-Recuperar el token:
-
-```powershell
-$token = Get-Clipboard
+$token = (Get-Clipboard -Raw).Trim()
 
 $headers = @{
     Authorization = "Bearer $token"
 }
 ```
+
+El script utiliza Authorization Code con PKCE `S256` y copia
+el access token al portapapeles.
+
+> [!IMPORTANT]
+> Ejecutar el bloque completo. Copiar otro contenido antes de
+> recuperar el token sobrescribirá el valor del portapapeles.
+>
+> Si el token caduca, ejecutar nuevamente el bloque para renovar
+> la autenticación.
 
 Realizar una petición autenticada:
 
@@ -376,13 +476,22 @@ No compartir ni registrar el contenido del token.
 
 ## Verificación de autenticación
 
-Con la aplicación iniciada y un token válido en el portapapeles:
+Con la aplicación iniciada, ejecutar ambos comandos conjuntamente:
 
 ```powershell
+.\scripts\obtener-token.ps1
 .\scripts\verificar-autenticacion.ps1
 ```
 
-Este script permite comprobar el comportamiento de la autenticación de la API.
+Resultado esperado:
+
+```text
+OK: sin token, la API devuelve HTTP 401.
+OK: con token válido, la API devuelve HTTP 200.
+```
+
+No copiar contenido adicional al portapapeles entre la obtención
+del token y la ejecución del script de verificación.
 
 ## Documentación OpenAPI
 
@@ -397,7 +506,13 @@ Las operaciones protegidas requieren un access token válido.
 
 Detener la aplicación Spring Boot mediante `Ctrl+C`.
 
-Detener los servicios de Docker Compose:
+Si únicamente se ha iniciado la infraestructura básica:
+
+```powershell
+docker compose down
+```
+
+Si también se ha iniciado el entorno de observabilidad:
 
 ```powershell
 docker compose -f docker-compose.yml -f docker-compose.observability.yml --profile observability down
@@ -406,7 +521,8 @@ docker compose -f docker-compose.yml -f docker-compose.observability.yml --profi
 Los volúmenes persistentes se conservan.
 
 > [!WARNING]
-> No utilizar la opción `-v` de Docker Compose si se desea conservar los datos de PostgreSQL, Keycloak y los demás servicios persistentes.
+> No utilizar la opción `-v` de Docker Compose si se desea conservar
+> los datos de PostgreSQL, Keycloak y los demás servicios persistentes.
 
 ## Consideraciones de seguridad
 
