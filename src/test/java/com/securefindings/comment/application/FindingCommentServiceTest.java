@@ -27,6 +27,7 @@ import com.securefindings.audit.application.AuditService;
 import com.securefindings.comment.domain.FindingComment;
 import com.securefindings.comment.persistence.FindingCommentEntity;
 import com.securefindings.comment.persistence.FindingCommentRepository;
+import com.securefindings.comment.persistence.FindingCommentRevisionRepository;
 import com.securefindings.finding.application.FindingNotFoundException;
 import com.securefindings.finding.domain.Finding;
 import com.securefindings.finding.domain.FindingSeverity;
@@ -37,134 +38,137 @@ import com.securefindings.security.OrganizationContext;
 @ExtendWith(MockitoExtension.class)
 class FindingCommentServiceTest {
 
-    private static final UUID ORGANIZATION_ID = UUID.fromString(
-            "00000000-0000-0000-0000-000000000001");
+        private static final UUID ORGANIZATION_ID = UUID.fromString(
+                        "00000000-0000-0000-0000-000000000001");
 
-    @Mock
-    private FindingCommentRepository commentRepository;
+        @Mock
+        private FindingCommentRepository commentRepository;
 
-    @Mock
-    private FindingRepository findingRepository;
+        @Mock
+        private FindingRepository findingRepository;
 
-    @Mock
-    private OrganizationContext organizationContext;
+        @Mock
+        private OrganizationContext organizationContext;
 
-    @Mock
-    private AuditService auditService;
+        @Mock
+        private AuditService auditService;
 
-    @InjectMocks
-    private FindingCommentService commentService;
+        @Mock
+        private FindingCommentRevisionRepository revisionRepository;
 
-    @Test
-    void deberiaCrearUnComentarioConActorSystem() {
-        Finding finding = Finding.create(
-                "SQL Injection",
-                "Entrada sin validar",
-                FindingSeverity.HIGH);
+        @InjectMocks
+        private FindingCommentService commentService;
 
-        when(organizationContext.currentOrganizationId())
-                .thenReturn(ORGANIZATION_ID);
+        @Test
+        void deberiaCrearUnComentarioConActorSystem() {
+                Finding finding = Finding.create(
+                                "SQL Injection",
+                                "Entrada sin validar",
+                                FindingSeverity.HIGH);
 
-        when(findingRepository.findByIdAndOrganizationId(
-                finding.id(),
-                ORGANIZATION_ID))
-                .thenReturn(Optional.of(new FindingEntity(finding)));
+                when(organizationContext.currentOrganizationId())
+                                .thenReturn(ORGANIZATION_ID);
 
-        when(commentRepository.save(any(FindingCommentEntity.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+                when(findingRepository.findByIdAndOrganizationId(
+                                finding.id(),
+                                ORGANIZATION_ID))
+                                .thenReturn(Optional.of(new FindingEntity(finding)));
 
-        FindingComment createdComment = commentService.create(
-                finding.id(),
-                "Se ha revisado el hallazgo.");
+                when(commentRepository.save(any(FindingCommentEntity.class)))
+                                .thenAnswer(invocation -> invocation.getArgument(0));
 
-        assertEquals(finding.id(), createdComment.findingId());
-        assertEquals(ORGANIZATION_ID, createdComment.organizationId());
-        assertEquals("system", createdComment.author());
-        assertEquals(
-                "Se ha revisado el hallazgo.",
-                createdComment.content());
+                FindingComment createdComment = commentService.create(
+                                finding.id(),
+                                "Se ha revisado el hallazgo.");
 
-        verify(findingRepository).findByIdAndOrganizationId(
-                finding.id(),
-                ORGANIZATION_ID);
+                assertEquals(finding.id(), createdComment.findingId());
+                assertEquals(ORGANIZATION_ID, createdComment.organizationId());
+                assertEquals("system", createdComment.author());
+                assertEquals(
+                                "Se ha revisado el hallazgo.",
+                                createdComment.content());
 
-        verify(commentRepository)
-                .save(any(FindingCommentEntity.class));
-    }
+                verify(findingRepository).findByIdAndOrganizationId(
+                                finding.id(),
+                                ORGANIZATION_ID);
 
-    @Test
-    void deberiaDevolverLosComentariosPaginados() {
-        Finding finding = Finding.create(
-                "Cross-Site Scripting",
-                "Contenido sin escapar",
-                FindingSeverity.MEDIUM);
+                verify(commentRepository)
+                                .save(any(FindingCommentEntity.class));
+        }
 
-        FindingComment comment = new FindingComment(
-                UUID.randomUUID(),
-                finding.id(),
-                ORGANIZATION_ID,
-                "analista",
-                "Comentario de revisión",
-                Instant.parse("2026-09-08T10:00:00Z"));
+        @Test
+        void deberiaDevolverLosComentariosPaginados() {
+                Finding finding = Finding.create(
+                                "Cross-Site Scripting",
+                                "Contenido sin escapar",
+                                FindingSeverity.MEDIUM);
 
-        when(organizationContext.currentOrganizationId())
-                .thenReturn(ORGANIZATION_ID);
+                FindingComment comment = new FindingComment(
+                                UUID.randomUUID(),
+                                finding.id(),
+                                ORGANIZATION_ID,
+                                "analista",
+                                "Comentario de revisión",
+                                Instant.parse("2026-09-08T10:00:00Z"));
 
-        when(findingRepository.findByIdAndOrganizationId(
-                finding.id(),
-                ORGANIZATION_ID))
-                .thenReturn(Optional.of(new FindingEntity(finding)));
+                when(organizationContext.currentOrganizationId())
+                                .thenReturn(ORGANIZATION_ID);
 
-        Page<FindingCommentEntity> commentPage = new PageImpl<>(
-                List.of(new FindingCommentEntity(comment)),
-                PageRequest.of(0, 20),
-                1);
+                when(findingRepository.findByIdAndOrganizationId(
+                                finding.id(),
+                                ORGANIZATION_ID))
+                                .thenReturn(Optional.of(new FindingEntity(finding)));
 
-        when(commentRepository
-                .findByFindingIdAndOrganizationIdOrderByCreatedAtAscIdAsc(
-                        eq(finding.id()),
-                        eq(ORGANIZATION_ID),
-                        any(Pageable.class)))
-                .thenReturn(commentPage);
+                Page<FindingCommentEntity> commentPage = new PageImpl<>(
+                                List.of(new FindingCommentEntity(comment)),
+                                PageRequest.of(0, 20),
+                                1);
 
-        Page<FindingComment> result = commentService
-                .findPageByFindingId(finding.id(), 0, 20);
+                when(commentRepository
+                                .findByFindingIdAndOrganizationIdOrderByCreatedAtAscIdAsc(
+                                                eq(finding.id()),
+                                                eq(ORGANIZATION_ID),
+                                                any(Pageable.class)))
+                                .thenReturn(commentPage);
 
-        assertEquals(1, result.getContent().size());
-        assertEquals(1, result.getTotalElements());
-        assertEquals(1, result.getTotalPages());
-        assertEquals("analista",
-                result.getContent().get(0).author());
-        assertEquals(
-                "Comentario de revisión",
-                result.getContent().get(0).content());
+                Page<FindingComment> result = commentService
+                                .findPageByFindingId(finding.id(), 0, 20);
 
-        verify(commentRepository)
-                .findByFindingIdAndOrganizationIdOrderByCreatedAtAscIdAsc(
-                        eq(finding.id()),
-                        eq(ORGANIZATION_ID),
-                        any(Pageable.class));
-    }
+                assertEquals(1, result.getContent().size());
+                assertEquals(1, result.getTotalElements());
+                assertEquals(1, result.getTotalPages());
+                assertEquals("analista",
+                                result.getContent().get(0).author());
+                assertEquals(
+                                "Comentario de revisión",
+                                result.getContent().get(0).content());
 
-    @Test
-    void deberiaRechazarUnHallazgoDeOtraOrganizacion() {
-        UUID findingId = UUID.randomUUID();
+                verify(commentRepository)
+                                .findByFindingIdAndOrganizationIdOrderByCreatedAtAscIdAsc(
+                                                eq(finding.id()),
+                                                eq(ORGANIZATION_ID),
+                                                any(Pageable.class));
+        }
 
-        when(organizationContext.currentOrganizationId())
-                .thenReturn(ORGANIZATION_ID);
+        @Test
+        void deberiaRechazarUnHallazgoDeOtraOrganizacion() {
+                UUID findingId = UUID.randomUUID();
 
-        when(findingRepository.findByIdAndOrganizationId(
-                findingId,
-                ORGANIZATION_ID))
-                .thenReturn(Optional.empty());
+                when(organizationContext.currentOrganizationId())
+                                .thenReturn(ORGANIZATION_ID);
 
-        assertThrows(
-                FindingNotFoundException.class,
-                () -> commentService.create(
-                        findingId,
-                        "Comentario no autorizado"));
+                when(findingRepository.findByIdAndOrganizationId(
+                                findingId,
+                                ORGANIZATION_ID))
+                                .thenReturn(Optional.empty());
 
-        verify(commentRepository, never())
-                .save(any(FindingCommentEntity.class));
-    }
+                assertThrows(
+                                FindingNotFoundException.class,
+                                () -> commentService.create(
+                                                findingId,
+                                                "Comentario no autorizado"));
+
+                verify(commentRepository, never())
+                                .save(any(FindingCommentEntity.class));
+        }
 }

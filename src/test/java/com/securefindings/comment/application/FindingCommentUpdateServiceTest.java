@@ -29,6 +29,7 @@ import com.securefindings.audit.domain.AuditAction;
 import com.securefindings.comment.domain.FindingComment;
 import com.securefindings.comment.persistence.FindingCommentEntity;
 import com.securefindings.comment.persistence.FindingCommentRepository;
+import com.securefindings.comment.persistence.FindingCommentRevisionRepository;
 import com.securefindings.finding.persistence.FindingRepository;
 import com.securefindings.security.OrganizationContext;
 
@@ -49,6 +50,9 @@ class FindingCommentUpdateServiceTest {
 
         @Mock
         private AuditService auditService;
+
+        @Mock
+        private FindingCommentRevisionRepository revisionRepository;
 
         @InjectMocks
         private FindingCommentService commentService;
