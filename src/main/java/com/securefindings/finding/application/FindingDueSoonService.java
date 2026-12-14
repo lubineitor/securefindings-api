@@ -54,10 +54,29 @@ public class FindingDueSoonService {
                         int page,
                         int size,
                         int daysAhead) {
+                return findDueSoon(page, size, daysAhead, null, null);
+        }
 
+        public Page<Finding> findDueSoon(
+                        int page,
+                        int size,
+                        int daysAhead,
+                        FindingSeverity severity,
+                        UUID assetId) {
                 validateParameters(page, size, daysAhead);
 
-                Page<FindingEntity> findingPage = findPageByDueDate(page, size, daysAhead);
+                Page<FindingEntity> findingPage;
+
+                if (severity == null && assetId == null) {
+                        findingPage = findPageByDueDate(page, size, daysAhead);
+                } else {
+                        findingPage = findPageByDueDateAndFilters(
+                                        page,
+                                        size,
+                                        daysAhead,
+                                        severity,
+                                        assetId);
+                }
 
                 return findingPage.map(entity -> Objects.requireNonNull(
                                 entity,
@@ -162,7 +181,6 @@ public class FindingDueSoonService {
                         int page,
                         int size,
                         int daysAhead) {
-
                 UUID organizationId = organizationContext.currentOrganizationId();
                 Instant now = clock.instant();
                 Instant dueAtUntil = now.plus(Duration.ofDays(daysAhead));
@@ -174,20 +192,45 @@ public class FindingDueSoonService {
                                                                 now,
                                                                 dueAtUntil,
                                                                 OPEN_STATUSES,
-                                                                PageRequest.of(
-                                                                                page,
-                                                                                size,
-                                                                                Sort.by(
-                                                                                                Sort.Order.asc("dueAt"),
-                                                                                                Sort.Order.asc("id")))),
+                                                                createPageRequest(page, size)),
                                 "El repositorio devolvió una página nula");
+        }
+
+        private Page<FindingEntity> findPageByDueDateAndFilters(
+                        int page,
+                        int size,
+                        int daysAhead,
+                        FindingSeverity severity,
+                        UUID assetId) {
+                UUID organizationId = organizationContext.currentOrganizationId();
+                Instant now = clock.instant();
+                Instant dueAtUntil = now.plus(Duration.ofDays(daysAhead));
+
+                return Objects.requireNonNull(
+                                findingRepository.findPageDueSoonByOrganizationAndFilters(
+                                                organizationId,
+                                                now,
+                                                dueAtUntil,
+                                                OPEN_STATUSES,
+                                                severity,
+                                                assetId,
+                                                createPageRequest(page, size)),
+                                "El repositorio devolvió una página nula");
+        }
+
+        private PageRequest createPageRequest(int page, int size) {
+                return PageRequest.of(
+                                page,
+                                size,
+                                Sort.by(
+                                                Sort.Order.asc("dueAt"),
+                                                Sort.Order.asc("id")));
         }
 
         private void validateParameters(
                         int page,
                         int size,
                         int daysAhead) {
-
                 if (page < 0) {
                         throw new IllegalArgumentException(
                                         "page debe ser mayor o igual a 0");
