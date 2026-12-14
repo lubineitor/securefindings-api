@@ -1435,6 +1435,12 @@ Ejemplo de petición:
 Solo el autor o un usuario `ADMIN` pueden editarlo. Si el comentario no pertenece
 al hallazgo y organización actuales, la API responde `404 COMMENT_NOT_FOUND`
 
+Consultar el historial de ediciones:
+
+```text
+GET /api/v1/findings/{findingId}/comments/{commentId}/history?page=0&size=20
+```
+
 ## Respuestas de error
 
 Las respuestas de error utilizan un formato uniforme:
