@@ -1441,6 +1441,16 @@ Consultar el historial de ediciones:
 GET /api/v1/findings/{findingId}/comments/{commentId}/history?page=0&size=20
 ```
 
+El CSV incluye el contenido anterior y nuevo, el editor, la fecha y el `requestId`.
+La descarga se limita a 1.000 revisiones; si se supera el límite, la API responde
+`413 EXPORT_LIMIT_EXCEEDED`
+
+Exportar el historial a CSV:
+
+```text
+GET /api/v1/findings/{findingId}/comments/{commentId}/history/export
+```
+
 ## Respuestas de error
 
 Las respuestas de error utilizan un formato uniforme:

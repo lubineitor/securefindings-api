@@ -22,7 +22,7 @@ en este documento y en `SECURITY.md`.
 - Administración global de organizaciones para `ADMIN`: búsqueda y listado
   paginados, consulta individual, creación, actualización y eliminación segura
   de organizaciones vacías.
-- Comentarios asociados a hallazgos, con consulta paginada, edición limitada al autor o a `ADMIN`, auditoría y un historial paginado de revisiones conservado tras eliminar el comentario.
+- Comentarios asociados a hallazgos, con consulta paginada, edición limitada al autor o a `ADMIN`, auditoría, historial paginado de revisiones conservado tras eliminar el comentario y exportación CSV del historial limitada a 1.000 revisiones.
 - Identificador `X-Request-ID` para relacionar peticiones y logs.
 - Rate limiting distribuido mediante Redis, con respuestas `429` y `503` ante
   exceso de cuota o indisponibilidad de Redis.
