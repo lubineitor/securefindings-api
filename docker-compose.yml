@@ -54,48 +54,6 @@ services:
       timeout: 5s
       retries: 5
 
-  prometheus:
-    profiles: [ "monitoring" ]
-    image: prom/prometheus:v3.16.0
-    container_name: securefindings-prometheus
-    restart: unless-stopped
-    depends_on:
-      keycloak:
-        condition: service_started
-    command:
-      - --config.file=/etc/prometheus/prometheus.yml
-      - --storage.tsdb.path=/prometheus
-    ports:
-      - "127.0.0.1:9090:9090"
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    volumes:
-      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - ./monitoring/rules:/etc/prometheus/rules:ro
-      - securefindings_prometheus_data:/prometheus
-    secrets:
-      - prometheus_client_secret
-
-  grafana:
-    profiles: [ "monitoring" ]
-    image: grafana/grafana:13.3.1
-    container_name: securefindings-grafana
-    restart: unless-stopped
-    depends_on:
-      - prometheus
-    environment:
-      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USERNAME:-admin}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Define GRAFANA_ADMIN_PASSWORD en .env}
-      GF_USERS_ALLOW_SIGN_UP: "false"
-    ports:
-      - "127.0.0.1:3000:3000"
-    volumes:
-      - securefindings_grafana_data:/var/lib/grafana
-      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
-
 volumes:
   securefindings_postgres_data:
   securefindings_keycloak_data:
-  securefindings_prometheus_data:
-  securefindings_grafana_data:
