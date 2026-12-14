@@ -261,6 +261,243 @@ Consulta también la [política de seguridad](./SECURITY.md).
 
 ---
 
+## Inicio rápido
+
+Esta guía permite ejecutar SecureFindings en un entorno local y realizar las primeras operaciones sobre la API REST.
+
+### Requisitos
+
+- Java 21.
+- Git.
+- Docker con Docker Compose.
+- PowerShell.
+- Navegador web para la autenticación mediante Keycloak.
+
+No es necesario instalar Maven globalmente, ya que el proyecto incluye Maven Wrapper.
+
+### 1. Clonar el repositorio
+
+```powershell
+git clone https://github.com/lubineitor/securefindings-api.git
+cd securefindings-api
+```
+
+### 2. Configurar el entorno
+
+Crear el archivo de configuración local:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Editar `.env` y sustituir los valores de ejemplo por credenciales locales propias:
+
+| Variable | Descripción |
+| :--- | :--- |
+| POSTGRES_DB | Nombre de la base de datos. |
+| POSTGRES_USER | Usuario de PostgreSQL. |
+| POSTGRES_PASSWORD | Contraseña de PostgreSQL. |
+| KEYCLOAK_ADMIN_USERNAME | Administrador de Keycloak. |
+| KEYCLOAK_ADMIN_PASSWORD | Contraseña del administrador. |
+| PROMETHEUS_CLIENT_SECRET | Secreto del cliente de monitorización. |
+| GRAFANA_ADMIN_PASSWORD | Contraseña del administrador de Grafana. |
+
+Mantener los valores locales predeterminados del emisor y la audiencia JWT.
+
+> [!IMPORTANT]
+> El archivo `.env` contiene información sensible y nunca debe incorporarse al control de versiones.
+
+### 3. Iniciar la infraestructura
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d postgres redis keycloak
+```
+
+Comprobar el estado de los servicios:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.observability.yml ps
+```
+
+| Servicio | Dirección local |
+| :--- | :--- |
+| PostgreSQL | localhost:5432 |
+| Redis | localhost:6379 |
+| Keycloak | http://localhost:8081 |
+
+Esperar hasta que PostgreSQL, Redis y Keycloak estén disponibles.
+
+### 4. Configurar un usuario de pruebas
+
+Acceder a la consola de administración de Keycloak:
+
+http://localhost:8081/admin/
+
+El realm `securefindings` se importa automáticamente durante el primer arranque.
+
+Dentro del realm:
+
+1. Crear un usuario de pruebas.
+2. Configurar una contraseña.
+3. Asignar el rol `ANALYST` o `ADMIN`.
+4. Configurar el atributo `organization_id` con el identificador de la organización local.
+
+```text
+00000000-0000-0000-0000-000000000001
+```
+
+Para las operaciones administrativas se requiere el rol `ADMIN`.
+
+### 5. Ejecutar SecureFindings
+
+Desde la raíz del repositorio:
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+Flyway ejecutará las migraciones necesarias de la base de datos durante el arranque.
+
+La API estará disponible en:
+
+http://localhost:8080
+
+### 6. Comprobar la disponibilidad
+
+Abrir otra terminal PowerShell y ejecutar:
+
+```powershell
+Invoke-RestMethod -Uri "http://localhost:8080/api/v1/health"
+```
+
+Comprobar también la disponibilidad de las dependencias:
+
+```powershell
+Invoke-RestMethod -Uri "http://localhost:8080/readyz"
+```
+
+Resultado esperado de readiness:
+
+```json
+{
+  "status": "UP"
+}
+```
+
+### 7. Obtener un access token
+
+Ejecutar el script de autenticación incluido en el proyecto:
+
+```powershell
+.\scripts\obtener-token.ps1
+```
+
+El script:
+
+- Abre Keycloak en el navegador.
+- Utiliza Authorization Code con PKCE S256.
+- Intercambia el código de autorización por un access token.
+- Comprueba la audiencia del token.
+- Copia el access token al portapapeles.
+
+Iniciar sesión con el usuario de pruebas configurado anteriormente.
+
+### 8. Realizar la primera petición autenticada
+
+Recuperar el token del portapapeles:
+
+```powershell
+$token = Get-Clipboard
+
+$headers = @{
+    Authorization = "Bearer $token"
+}
+```
+
+Consultar la organización actual:
+
+```powershell
+Invoke-RestMethod `
+    -Uri "http://localhost:8080/api/v1/organizations/current" `
+    -Headers $headers
+```
+
+Consultar los hallazgos:
+
+```powershell
+Invoke-RestMethod `
+    -Uri "http://localhost:8080/api/v1/findings" `
+    -Headers $headers
+```
+
+En una instalación nueva, el listado de hallazgos puede estar vacío.
+
+### 9. Crear un hallazgo de prueba
+
+```powershell
+$body = @{
+    title = "Hallazgo de prueba"
+    description = "Hallazgo creado durante el inicio rápido."
+    severity = "HIGH"
+} | ConvertTo-Json
+
+Invoke-RestMethod `
+    -Uri "http://localhost:8080/api/v1/findings" `
+    -Method Post `
+    -Headers $headers `
+    -ContentType "application/json" `
+    -Body $body
+```
+
+Consultar nuevamente el listado para comprobar que el hallazgo se ha registrado correctamente.
+
+### 10. Explorar la API
+
+| Recurso | Dirección |
+| :--- | :--- |
+| API REST | http://localhost:8080 |
+| Swagger UI | http://localhost:8080/swagger-ui/index.html |
+| OpenAPI | http://localhost:8080/v3/api-docs |
+| Health check | http://localhost:8080/api/v1/health |
+| Liveness | http://localhost:8080/livez |
+| Readiness | http://localhost:8080/readyz |
+
+Las operaciones protegidas requieren un access token válido.
+
+### 11. Verificar la autenticación
+
+El repositorio incluye un smoke test para comprobar el comportamiento de los endpoints protegidos.
+
+Con la aplicación iniciada y un token válido en el portapapeles:
+
+```powershell
+.\scripts\verificar-autenticacion.ps1
+```
+
+### 12. Detener el entorno
+
+Detener la aplicación Spring Boot mediante Ctrl+C.
+
+Detener los contenedores:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.observability.yml down
+```
+
+Los volúmenes de datos se conservan.
+
+### Información adicional
+
+- [Instalación y configuración local](./docs/local-setup.md)
+- [Referencia de la API REST](./docs/api-reference.md)
+- [Guía de desarrollo y pruebas](./docs/development.md)
+- [Controles de seguridad](./docs/security-controls.md)
+
+> [!NOTE]
+> Este inicio rápido está destinado exclusivamente a un entorno de desarrollo local. La configuración de producción requiere medidas adicionales de seguridad y endurecimiento.
+
+---
+
 ## Documentación
 
 La documentación de SecureFindings se organiza por áreas para facilitar la instalación, el desarrollo, la integración y la revisión de sus controles de seguridad.
