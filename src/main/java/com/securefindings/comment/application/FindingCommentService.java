@@ -1,5 +1,6 @@
 package com.securefindings.comment.application;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -33,6 +34,7 @@ public class FindingCommentService {
 
         private static final String SYSTEM_ACTOR = "system";
         private static final String ADMIN_ROLE = "ROLE_ADMIN";
+        public static final int MAX_HISTORY_EXPORT_ROWS = 1_000;
 
         private final FindingCommentRepository commentRepository;
         private final FindingCommentRevisionRepository revisionRepository;
@@ -182,6 +184,24 @@ public class FindingCommentService {
                                                 organizationId,
                                                 pageable)
                                 .map(this::toRevisionDomain);
+        }
+
+        public List<FindingCommentRevision> findHistoryForExport(
+                        UUID findingId,
+                        UUID commentId) {
+                Page<FindingCommentRevision> history = findHistory(
+                                findingId,
+                                commentId,
+                                0,
+                                MAX_HISTORY_EXPORT_ROWS + 1);
+
+                if (history.getTotalElements() > MAX_HISTORY_EXPORT_ROWS
+                                || history.getContent().size() > MAX_HISTORY_EXPORT_ROWS) {
+                        throw new FindingCommentHistoryExportLimitExceededException(
+                                        MAX_HISTORY_EXPORT_ROWS);
+                }
+
+                return List.copyOf(history.getContent());
         }
 
         private void ensureFindingBelongsToOrganization(
