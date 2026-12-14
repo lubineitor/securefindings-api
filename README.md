@@ -18,6 +18,7 @@
 </p>
 
 <p align="center">
+  <a href="#arquitectura-general">Arquitectura</a> ·
   <a href="#funcionalidades-implementadas">Funcionalidades</a> ·
   <a href="#tecnologías">Tecnologías</a> ·
   <a href="#ejecución-de-la-aplicación">Ejecución</a> ·
@@ -73,6 +74,122 @@ Su objetivo es aplicar de forma práctica controles de seguridad durante todo el
     </td>
   </tr>
 </table>
+
+
+## Arquitectura general
+
+SecureFindings utiliza una arquitectura modular basada en Java y Spring Boot, separando las responsabilidades de seguridad, lógica de negocio, persistencia y observabilidad.
+
+```mermaid
+flowchart TD
+    CLIENT["Clientes API"]
+    KEYCLOAK["Keycloak - OAuth 2.0 / OIDC"]
+
+    subgraph API["SecureFindings API - Java 21 / Spring Boot"]
+        CORRELATION["Request Correlation"]
+        AUTH["Autenticación JWT"]
+        RATE["Rate Limiting"]
+        RBAC["Autorización RBAC"]
+        LIMIT["Request Body Limit"]
+        CONTROLLERS["REST Controllers"]
+        SERVICES["Application Services"]
+        DOMAIN["Dominio"]
+        REPOSITORIES["Repositorios JPA"]
+        METRICS["Actuator / Micrometer"]
+
+        CORRELATION --> AUTH
+        AUTH --> RATE
+        RATE --> RBAC
+        RBAC --> LIMIT
+        LIMIT --> CONTROLLERS
+        CONTROLLERS --> SERVICES
+        SERVICES --> DOMAIN
+        SERVICES --> REPOSITORIES
+    end
+
+    subgraph DATA["Persistencia e infraestructura"]
+        POSTGRES[("PostgreSQL")]
+        REDIS[("Redis")]
+        FLYWAY["Flyway"]
+    end
+
+    subgraph OBS["Observabilidad local"]
+        PROMETHEUS["Prometheus"]
+        GRAFANA["Grafana"]
+        ALERTMANAGER["Alertmanager"]
+        MAILPIT["Mailpit"]
+    end
+
+    CLIENT -->|"OAuth 2.0 / OIDC"| KEYCLOAK
+    CLIENT -->|"REST / Bearer JWT"| CORRELATION
+
+    AUTH -.->|"Validación JWT / JWKS"| KEYCLOAK
+    RATE -->|"Control de cuotas"| REDIS
+
+    REPOSITORIES -->|"JPA / Hibernate"| POSTGRES
+    FLYWAY -->|"Migraciones"| POSTGRES
+
+    PROMETHEUS -->|"OAuth 2.0"| KEYCLOAK
+    PROMETHEUS -->|"Scraping protegido"| METRICS
+    GRAFANA -->|"Consultas de métricas"| PROMETHEUS
+
+    PROMETHEUS -->|"Alertas"| ALERTMANAGER
+    ALERTMANAGER -->|"SMTP local"| MAILPIT
+
+    classDef client fill:#1e293b,stroke:#64748b,color:#ffffff
+    classDef security fill:#164e63,stroke:#22d3ee,color:#ffffff
+    classDef backend fill:#14532d,stroke:#4ade80,color:#ffffff
+    classDef database fill:#1e3a8a,stroke:#60a5fa,color:#ffffff
+    classDef redis fill:#7f1d1d,stroke:#f87171,color:#ffffff
+    classDef monitoring fill:#7c2d12,stroke:#fb923c,color:#ffffff
+
+    class CLIENT client
+    class KEYCLOAK,CORRELATION,AUTH,RATE,RBAC,LIMIT security
+    class CONTROLLERS,SERVICES,DOMAIN,REPOSITORIES,METRICS backend
+    class POSTGRES,FLYWAY database
+    class REDIS redis
+    class PROMETHEUS,GRAFANA,ALERTMANAGER,MAILPIT monitoring
+```
+
+*Representación simplificada de la arquitectura lógica y del entorno local de SecureFindings.*
+
+### Componentes de la arquitectura
+
+| Componente | Responsabilidad |
+| :--- | :--- |
+| Spring Boot | Ejecución y configuración de la aplicación. |
+| Spring Security | Autenticación JWT y autorización de operaciones. |
+| Keycloak | Gestión de identidades y emisión de tokens. |
+| Request Correlation | Correlación de peticiones mediante X-Request-ID. |
+| Rate Limiting | Protección frente al abuso de solicitudes. |
+| Request Body Limit | Limitación del tamaño de los cuerpos JSON. |
+| REST Controllers | Exposición de los endpoints de la API. |
+| Application Services | Coordinación de operaciones y reglas de aplicación. |
+| Dominio | Entidades y reglas de negocio. |
+| JPA / Hibernate | Acceso y persistencia de datos. |
+| PostgreSQL | Almacenamiento relacional. |
+| Redis | Almacenamiento de cuotas del rate limiter distribuido. |
+| Flyway | Gestión de migraciones de base de datos. |
+| Actuator / Micrometer | Health checks, probes y exposición de métricas. |
+| Prometheus | Recopilación de métricas y evaluación de reglas. |
+| Grafana | Visualización de métricas y monitorización. |
+| Alertmanager | Agrupación y envío de notificaciones de alertas. |
+| Mailpit | Recepción de notificaciones por correo en el entorno local. |
+
+### Principios arquitectónicos
+
+- Separación de responsabilidades.
+- Organización modular por funcionalidades.
+- Autenticación sin estado mediante JWT.
+- Autorización basada en roles (RBAC).
+- Aislamiento de datos entre organizaciones.
+- Validación de entradas y reglas de negocio.
+- Auditoría y trazabilidad de operaciones.
+- Protección frente al abuso de recursos.
+- Observabilidad y monitorización de la aplicación.
+- Integración de controles de seguridad durante el ciclo de desarrollo.
+
+---
 
 ## Stack tecnológico
 
