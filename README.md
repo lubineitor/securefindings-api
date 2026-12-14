@@ -542,7 +542,7 @@ Las pruebas públicas devuelven únicamente el estado, sin mostrar componentes n
 | `GET` | `/api/v1/findings/overdue/summary` | Resume hallazgos vencidos por estado y severidad | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/findings/import/template` | Descarga la plantilla CSV de importación | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/findings/trends` | Agrupa por severidad y periodo temporal | `ANALYST`, `ADMIN` |
-| `GET` | `/api/v1/findings/due-soon` | Lista hallazgos abiertos o en curso con vencimiento en los próximos 1 a 90 días | `ANALYST`, `ADMIN` |
+| `GET` | `/api/v1/findings/due-soon` | Lista hallazgos abiertos o en curso con vencimiento en los próximos 1 a 90 días, permite filtrar por severidad y activo | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/findings/due-soon/summary` | Resume próximos vencimientos por estado y severidad | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/findings/due-soon/export` | Exporta próximos vencimientos a CSV, con límite de 1.000 filas | `ANALYST`, `ADMIN` |
 | `POST` | `/api/v1/findings/import` | Importa hallazgos desde un CSV validado por fila | `ANALYST`, `ADMIN` |
@@ -626,6 +626,16 @@ La exportación admite hasta 1.000 hallazgos. Si se supera el límite, responde
 
 ```text
 GET /api/v1/findings/due-soon/export?days=7
+```
+
+Admite los filtros opcionales `severity` y `assetId`. Se pueden combinar con
+`days`, `page` y `size`. `severity` acepta los valores del enum de severidad y
+`assetId` debe ser un UUID. La consulta mantiene el aislamiento por organización;
+si el activo no pertenece a la organización actual, no se devuelven hallazgos
+asociados a ese activo.
+
+```text
+GET /api/v1/findings/due-soon?days=14&severity=HIGH&assetId=00000000-0000-0000-0000-000000000101
 ```
 
 ### Activos
