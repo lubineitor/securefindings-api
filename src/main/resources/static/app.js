@@ -14,6 +14,7 @@ let auditCurrentPage = 0;
 let auditTotalPages = 0;
 let commentsCurrentPage = 0;
 let commentsTotalPages = 0;
+let findingListNeedsRefresh = false;
 
 const elements = {
     loginPanel: document.querySelector("#login-panel"),
@@ -26,7 +27,17 @@ const elements = {
     organizationSlug: document.querySelector("#organization-slug"),
     organizationStatus: document.querySelector("#organization-status"),
     logoutButton: document.querySelector("#logout-button"),
+    createFindingButton: document.querySelector("#create-finding-button"),
     refreshButton: document.querySelector("#refresh-button"),
+    createFindingDialog: document.querySelector("#create-finding-dialog"),
+    createFindingForm: document.querySelector("#create-finding-form"),
+    createFindingTitle: document.querySelector("#create-finding-name"),
+    createFindingDescription: document.querySelector("#create-finding-description"),
+    createFindingSeverity: document.querySelector("#create-finding-severity"),
+    createFindingDueAt: document.querySelector("#create-finding-due-at"),
+    createFindingCancel: document.querySelector("#create-finding-cancel"),
+    createFindingMessage: document.querySelector("#create-finding-message"),
+    createFindingSubmitButton: document.querySelector("#create-finding-submit"),
     pageMessage: document.querySelector("#page-message"),
     totalFindings: document.querySelector("#total-findings"),
     openFindings: document.querySelector("#open-findings"),
@@ -63,7 +74,12 @@ const elements = {
     commentForm: document.querySelector("#comment-form"),
     commentInput: document.querySelector("#comment-input"),
     commentMessage: document.querySelector("#comment-message"),
-    commentSubmitButton: document.querySelector("#comment-submit-button")
+    commentSubmitButton: document.querySelector("#comment-submit-button"),
+    statusForm: document.querySelector("#status-form"),
+    statusSelect: document.querySelector("#status-select"),
+    statusReason: document.querySelector("#status-reason"),
+    statusMessage: document.querySelector("#status-message"),
+    statusSubmitButton: document.querySelector("#status-submit-button")
 };
 
 const numberFormatter = new Intl.NumberFormat("es-ES");
@@ -85,6 +101,13 @@ const statusLabels = {
     IN_PROGRESS: "En curso",
     RESOLVED: "Resuelto",
     FALSE_POSITIVE: "Falso positivo"
+};
+
+const allowedStatusTransitions = {
+    OPEN: ["IN_PROGRESS", "RESOLVED", "FALSE_POSITIVE"],
+    IN_PROGRESS: ["OPEN", "RESOLVED", "FALSE_POSITIVE"],
+    RESOLVED: ["OPEN"],
+    FALSE_POSITIVE: ["OPEN"]
 };
 
 const auditActionLabels = {
@@ -161,6 +184,11 @@ function clearLocalSession() {
     elements.dashboard.hidden = true;
     elements.connectedUser.hidden = true;
     elements.loginPanel.hidden = false;
+    if (elements.createFindingDialog.open) {
+        elements.createFindingDialog.close();
+    }
+    elements.createFindingForm.reset();
+    elements.createFindingMessage.textContent = "";
 
     elements.organizationName.textContent = "Organización";
     elements.organizationHeading.textContent = "—";
@@ -194,8 +222,13 @@ function clearLocalSession() {
     commentsTotalPages = 0;
     elements.commentsCount.textContent = "0 comentarios";
     elements.commentInput.value = "";
+    elements.statusSelect.replaceChildren();
+    elements.statusReason.value = "";
+    elements.statusMessage.textContent = "";
+    elements.statusSubmitButton.disabled = true;
     elements.detailMessage.textContent = "";
     elements.commentMessage.textContent = "";
+    findingListNeedsRefresh = false;
 
     overviewSections.forEach((section) => {
         if (section) {
@@ -363,6 +396,79 @@ function apiGet(path) {
 
 function apiPost(path, body) {
     return apiRequest(path, { method: "POST", body });
+}
+
+function openCreateFindingDialog() {
+    elements.createFindingForm.reset();
+    elements.createFindingMessage.textContent = "";
+    elements.createFindingMessage.classList.remove("error");
+    elements.createFindingSubmitButton.disabled = false;
+    elements.createFindingDialog.showModal();
+    elements.createFindingTitle.focus();
+}
+
+async function submitFindingCreation(event) {
+    event.preventDefault();
+
+    const title = elements.createFindingTitle.value.trim();
+    const description = elements.createFindingDescription.value.trim();
+    const severity = elements.createFindingSeverity.value;
+    const dueAtValue = elements.createFindingDueAt.value;
+
+    if (!title || !description) {
+        setMessage(elements.createFindingMessage, "El título y la descripción son obligatorios.", true);
+        return;
+    }
+
+    let dueAt = null;
+    if (dueAtValue) {
+        const dueDate = new Date(dueAtValue);
+        if (Number.isNaN(dueDate.getTime())) {
+            setMessage(elements.createFindingMessage, "La fecha límite no es válida.", true);
+            return;
+        }
+        dueAt = dueDate.toISOString();
+    }
+
+    elements.createFindingSubmitButton.disabled = true;
+    elements.createFindingCancel.disabled = true;
+    setMessage(elements.createFindingMessage, "Creando hallazgo…");
+
+    try {
+        const finding = await apiPost("/api/v1/findings", {
+            title,
+            description,
+            severity,
+            assetId: null,
+            dueAt
+        });
+
+        if (!finding?.id) {
+            throw new Error("La API creó el hallazgo pero no devolvió su identificador.");
+        }
+
+        elements.createFindingDialog.close();
+        elements.createFindingForm.reset();
+        elements.filtersForm.reset();
+        currentPage = 0;
+
+        await loadDashboard();
+        await openFindingDetail(finding.id);
+        setMessage(elements.detailMessage, "Hallazgo creado correctamente.");
+    } catch (error) {
+        setMessage(
+            elements.createFindingMessage,
+            error.message || "No se pudo crear el hallazgo.",
+            true
+        );
+    } finally {
+        elements.createFindingSubmitButton.disabled = false;
+        elements.createFindingCancel.disabled = false;
+    }
+}
+
+function apiPatch(path, body) {
+    return apiRequest(path, { method: "PATCH", body });
 }
 
 function formatNumber(value) {
@@ -552,6 +658,86 @@ function setFindingDetailView(visible) {
     elements.findingDetail.hidden = !visible;
 }
 
+function configureStatusOptions(currentStatus) {
+    const availableStatuses = allowedStatusTransitions[currentStatus] || [];
+    const placeholder = document.createElement("option");
+
+    placeholder.value = "";
+    placeholder.disabled = true;
+    placeholder.selected = true;
+    placeholder.textContent = availableStatuses.length
+        ? "Selecciona un estado"
+        : "No hay transiciones disponibles";
+
+    elements.statusSelect.replaceChildren(placeholder);
+
+    availableStatuses.forEach((status) => {
+        const option = document.createElement("option");
+        option.value = status;
+        option.textContent = statusLabels[status] || status;
+        elements.statusSelect.append(option);
+    });
+
+    elements.statusSelect.disabled = availableStatuses.length === 0;
+    elements.statusReason.disabled = availableStatuses.length === 0;
+    elements.statusSubmitButton.disabled = true;
+    elements.statusMessage.textContent = "";
+    elements.statusMessage.classList.remove("error");
+}
+
+async function submitFindingStatus(event) {
+    event.preventDefault();
+
+    const findingId = selectedFindingId;
+    const status = elements.statusSelect.value;
+    const reason = elements.statusReason.value.trim();
+    const reasonLength = Array.from(reason).length;
+
+    if (!findingId || !status) {
+        setMessage(elements.statusMessage, "Selecciona el nuevo estado.", true);
+        return;
+    }
+
+    if (reason && (reasonLength < 10 || reasonLength > 500)) {
+        setMessage(
+            elements.statusMessage,
+            "El motivo debe tener entre 10 y 500 caracteres.",
+            true
+        );
+        return;
+    }
+
+    elements.statusSelect.disabled = true;
+    elements.statusReason.disabled = true;
+    elements.statusSubmitButton.disabled = true;
+    elements.detailBackButton.disabled = true;
+    setMessage(elements.statusMessage, "Actualizando estado…");
+
+    try {
+        await apiPatch(
+            `/api/v1/findings/${encodeURIComponent(findingId)}/status`,
+            { status, reason: reason || null }
+        );
+
+        findingListNeedsRefresh = true;
+        await openFindingDetail(findingId);
+        setMessage(elements.statusMessage, "Estado actualizado y registrado en la auditoría.");
+    } catch (error) {
+        setMessage(
+            elements.statusMessage,
+            error.message || "No se pudo actualizar el estado.",
+            true
+        );
+    } finally {
+        elements.detailBackButton.disabled = false;
+        if (selectedFindingId === findingId) {
+            elements.statusSelect.disabled = false;
+            elements.statusReason.disabled = false;
+            elements.statusSubmitButton.disabled = !elements.statusSelect.value;
+        }
+    }
+}
+
 function updateDetailPaginationControls() {
     elements.auditPreviousPage.disabled = auditCurrentPage <= 0;
     elements.auditNextPage.disabled =
@@ -690,6 +876,7 @@ function renderFindingDetail(finding, auditPage, commentsPage) {
         createBadge(finding.severity, severityLabels, ""),
         createBadge(finding.status, statusLabels, "")
     );
+    configureStatusOptions(finding.status);
 
     renderAuditPage(auditPage);
     renderCommentsPage(commentsPage);
@@ -720,6 +907,13 @@ async function openFindingDetail(findingId) {
     elements.auditList.replaceChildren();
     elements.commentsList.replaceChildren();
     elements.commentsCount.textContent = "Cargando comentarios…";
+    elements.statusSelect.replaceChildren();
+    elements.statusSelect.disabled = true;
+    elements.statusReason.value = "";
+    elements.statusReason.disabled = true;
+    elements.statusMessage.textContent = "";
+    elements.statusSubmitButton.disabled = true;
+    elements.detailBackButton.disabled = false;
     updateDetailPaginationControls();
 
     const basePath = `/api/v1/findings/${encodeURIComponent(findingId)}`;
@@ -811,10 +1005,17 @@ async function changeDetailPage(listName, direction) {
 }
 
 function closeFindingDetail() {
+    const shouldRefreshOverview = findingListNeedsRefresh;
+    findingListNeedsRefresh = false;
     selectedFindingId = null;
     elements.detailMessage.textContent = "";
     elements.commentMessage.textContent = "";
+    elements.statusMessage.textContent = "";
     setFindingDetailView(false);
+
+    if (shouldRefreshOverview) {
+        loadDashboard();
+    }
 }
 
 async function submitFindingComment(event) {
@@ -948,6 +1149,14 @@ elements.loginButton.addEventListener("click", beginLogin);
 
 elements.logoutButton.addEventListener("click", beginLogout);
 
+elements.createFindingButton.addEventListener("click", openCreateFindingDialog);
+
+elements.createFindingCancel.addEventListener("click", () => {
+    elements.createFindingDialog.close();
+});
+
+elements.createFindingForm.addEventListener("submit", submitFindingCreation);
+
 elements.refreshButton.addEventListener("click", loadDashboard);
 
 elements.filtersForm.addEventListener("submit", async (event) => {
@@ -995,6 +1204,12 @@ elements.commentsPreviousPage.addEventListener("click", () => changeDetailPage("
 elements.commentsNextPage.addEventListener("click", () => changeDetailPage("comments", 1));
 
 elements.commentForm.addEventListener("submit", submitFindingComment);
+
+elements.statusSelect.addEventListener("change", () => {
+    elements.statusSubmitButton.disabled = !elements.statusSelect.value;
+});
+
+elements.statusForm.addEventListener("submit", submitFindingStatus);
 
 elements.nextPage.addEventListener("click", async () => {
     if (currentPage + 1 >= totalPages) {
