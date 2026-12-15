@@ -44,9 +44,11 @@ import com.securefindings.finding.domain.FindingSummary;
 import com.securefindings.finding.domain.FindingTrend;
 import com.securefindings.finding.domain.FindingTrendInterval;
 import com.securefindings.security.RequestCorrelationFilter;
+import com.securefindings.security.WithSystemOrganization;
 
 @Testcontainers
 @SpringBootTest
+@WithSystemOrganization
 class FindingPersistenceIntegrationTest {
 
         private static final UUID ORGANIZATION_ID = UUID.fromString(

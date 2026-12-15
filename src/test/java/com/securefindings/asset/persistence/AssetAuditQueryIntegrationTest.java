@@ -30,9 +30,11 @@ import com.securefindings.asset.domain.AssetStatus;
 import com.securefindings.organization.domain.Organization;
 import com.securefindings.organization.persistence.OrganizationEntity;
 import com.securefindings.organization.persistence.OrganizationRepository;
+import com.securefindings.security.WithSystemOrganization;
 
 @Testcontainers
 @SpringBootTest
+@WithSystemOrganization
 class AssetAuditQueryIntegrationTest {
 
         private static final UUID OTHER_ORGANIZATION_ID = UUID.fromString(

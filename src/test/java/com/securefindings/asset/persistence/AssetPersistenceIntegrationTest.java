@@ -45,9 +45,11 @@ import com.securefindings.organization.domain.Organization;
 import com.securefindings.organization.persistence.OrganizationEntity;
 import com.securefindings.organization.persistence.OrganizationRepository;
 import com.securefindings.security.RequestCorrelationFilter;
+import com.securefindings.security.WithSystemOrganization;
 
 @Testcontainers
 @SpringBootTest
+@WithSystemOrganization
 class AssetPersistenceIntegrationTest {
 
         private static final UUID SYSTEM_ORGANIZATION_ID = UUID.fromString(

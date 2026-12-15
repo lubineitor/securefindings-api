@@ -2,6 +2,7 @@ package com.securefindings.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -29,7 +30,7 @@ import com.securefindings.organization.persistence.OrganizationRepository;
 class OrganizationContextTest {
 
         private static final UUID ORGANIZATION_ID = UUID.fromString(
-                        "00000000-0000-0000-0000-000000000001");
+                        "11111111-1111-1111-1111-111111111111");
 
         @Mock
         private OrganizationRepository organizationRepository;
@@ -120,12 +121,26 @@ class OrganizationContextTest {
         }
 
         @Test
-        void deberiaUsarLaOrganizacionDelSistemaSinAutenticacion() {
+        void deberiaRechazarLaFaltaDeAutenticacion() {
                 SecurityContextHolder.clearContext();
 
-                UUID organizationId = organizationContext.currentOrganizationId();
+                assertThrows(
+                                AccessDeniedException.class,
+                                () -> organizationContext.currentOrganizationId());
 
-                assertEquals(ORGANIZATION_ID, organizationId);
+                verifyNoInteractions(organizationRepository);
+        }
+
+        @Test
+        void deberiaRechazarUnaAutenticacionNoValidada() {
+                Authentication authentication = mock(Authentication.class);
+                when(authentication.isAuthenticated()).thenReturn(false);
+                establecerAutenticacion(authentication);
+
+                assertThrows(
+                                AccessDeniedException.class,
+                                () -> organizationContext.currentOrganizationId());
+
                 verifyNoInteractions(organizationRepository);
         }
 
