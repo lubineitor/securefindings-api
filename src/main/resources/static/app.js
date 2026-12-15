@@ -2,12 +2,18 @@ const OIDC_ISSUER = "http://localhost:8081/realms/securefindings";
 const OIDC_CLIENT_ID = "securefindings-web";
 const REDIRECT_URI = `${window.location.origin}/`;
 const PAGE_SIZE = 10;
+const DETAIL_PAGE_SIZE = 20;
 
 let accessToken = null;
 let idToken = null;
 let tokenExpiresAt = 0;
 let currentPage = 0;
 let totalPages = 0;
+let selectedFindingId = null;
+let auditCurrentPage = 0;
+let auditTotalPages = 0;
+let commentsCurrentPage = 0;
+let commentsTotalPages = 0;
 
 const elements = {
     loginPanel: document.querySelector("#login-panel"),
@@ -34,7 +40,30 @@ const elements = {
     findingsTableBody: document.querySelector("#findings-table-body"),
     paginationLabel: document.querySelector("#pagination-label"),
     previousPage: document.querySelector("#previous-page"),
-    nextPage: document.querySelector("#next-page")
+    nextPage: document.querySelector("#next-page"),
+    findingDetail: document.querySelector("#finding-detail"),
+    detailBackButton: document.querySelector("#detail-back-button"),
+    detailMessage: document.querySelector("#detail-message"),
+    detailTitle: document.querySelector("#detail-title"),
+    detailBadges: document.querySelector("#detail-badges"),
+    detailCreatedAt: document.querySelector("#detail-created-at"),
+    detailUpdatedAt: document.querySelector("#detail-updated-at"),
+    detailDueAt: document.querySelector("#detail-due-at"),
+    detailAssetId: document.querySelector("#detail-asset-id"),
+    detailDescription: document.querySelector("#detail-description"),
+    auditList: document.querySelector("#audit-list"),
+    auditPreviousPage: document.querySelector("#audit-previous-page"),
+    auditNextPage: document.querySelector("#audit-next-page"),
+    auditPageLabel: document.querySelector("#audit-page-label"),
+    commentsPreviousPage: document.querySelector("#comments-previous-page"),
+    commentsNextPage: document.querySelector("#comments-next-page"),
+    commentsPageLabel: document.querySelector("#comments-page-label"),
+    commentsCount: document.querySelector("#comments-count"),
+    commentsList: document.querySelector("#comments-list"),
+    commentForm: document.querySelector("#comment-form"),
+    commentInput: document.querySelector("#comment-input"),
+    commentMessage: document.querySelector("#comment-message"),
+    commentSubmitButton: document.querySelector("#comment-submit-button")
 };
 
 const numberFormatter = new Intl.NumberFormat("es-ES");
@@ -57,6 +86,23 @@ const statusLabels = {
     RESOLVED: "Resuelto",
     FALSE_POSITIVE: "Falso positivo"
 };
+
+const auditActionLabels = {
+    CREATED: "Hallazgo creado",
+    UPDATED: "Hallazgo actualizado",
+    STATUS_CHANGED: "Estado actualizado",
+    DELETED: "Hallazgo eliminado",
+    COMMENTED: "Comentario añadido",
+    COMMENT_EDITED: "Comentario editado"
+};
+
+const overviewSections = [
+    document.querySelector("#resumen"),
+    document.querySelector(".summary-grid"),
+    document.querySelector(".content-grid"),
+    document.querySelector("#hallazgos"),
+    document.querySelector(".page-footer")
+];
 
 function setMessage(element, message, isError = false) {
     element.textContent = message;
@@ -110,9 +156,52 @@ function clearLocalSession() {
     accessToken = null;
     idToken = null;
     tokenExpiresAt = 0;
+    selectedFindingId = null;
+
     elements.dashboard.hidden = true;
     elements.connectedUser.hidden = true;
     elements.loginPanel.hidden = false;
+
+    elements.organizationName.textContent = "Organización";
+    elements.organizationHeading.textContent = "—";
+    elements.organizationSlug.textContent = "—";
+    elements.organizationStatus.textContent = "—";
+    elements.totalFindings.textContent = "—";
+    elements.openFindings.textContent = "—";
+    elements.inProgressFindings.textContent = "—";
+    elements.resolvedFindings.textContent = "—";
+    elements.severityChart.replaceChildren();
+    elements.findingsTableBody.replaceChildren();
+    elements.findingDetail.hidden = true;
+    elements.detailTitle.textContent = "—";
+    elements.detailDescription.textContent = "";
+    elements.detailCreatedAt.textContent = "—";
+    elements.detailUpdatedAt.textContent = "—";
+    elements.detailDueAt.textContent = "—";
+    elements.detailAssetId.textContent = "—";
+    elements.detailBadges.replaceChildren();
+    elements.auditList.replaceChildren();
+    elements.commentsList.replaceChildren();
+    elements.auditPageLabel.textContent = "Página 1 de 1";
+    elements.commentsPageLabel.textContent = "Página 1 de 1";
+    elements.auditPreviousPage.disabled = true;
+    elements.auditNextPage.disabled = true;
+    elements.commentsPreviousPage.disabled = true;
+    elements.commentsNextPage.disabled = true;
+    auditCurrentPage = 0;
+    auditTotalPages = 0;
+    commentsCurrentPage = 0;
+    commentsTotalPages = 0;
+    elements.commentsCount.textContent = "0 comentarios";
+    elements.commentInput.value = "";
+    elements.detailMessage.textContent = "";
+    elements.commentMessage.textContent = "";
+
+    overviewSections.forEach((section) => {
+        if (section) {
+            section.hidden = false;
+        }
+    });
 }
 
 async function beginLogin() {
@@ -202,7 +291,7 @@ async function completeLoginIfRequired() {
     return true;
 }
 
-async function apiGet(path) {
+async function apiRequest(path, { method = "GET", body } = {}) {
     if (!accessToken) {
         throw new Error("La sesión ha terminado. Inicia sesión de nuevo.");
     }
@@ -212,14 +301,23 @@ async function apiGet(path) {
         throw new Error("El token ha caducado. Inicia sesión de nuevo.");
     }
 
-    const response = await fetch(path, {
-        method: "GET",
+    const headers = {
+        Accept: "application/json",
+        Authorization: `Bearer ${accessToken}`
+    };
+
+    const requestOptions = {
+        method,
         cache: "no-store",
-        headers: {
-            Accept: "application/json",
-            Authorization: `Bearer ${accessToken}`
-        }
-    });
+        headers
+    };
+
+    if (body !== undefined) {
+        headers["Content-Type"] = "application/json";
+        requestOptions.body = JSON.stringify(body);
+    }
+
+    const response = await fetch(path, requestOptions);
 
     if (response.status === 401) {
         clearLocalSession();
@@ -239,11 +337,32 @@ async function apiGet(path) {
         );
     }
 
-    if (!response.ok) {
-        throw new Error(`La API respondió con HTTP ${response.status}.`);
+    let responseBody = null;
+    const contentType = response.headers.get("Content-Type") || "";
+
+    if (response.status !== 204 && contentType.includes("json")) {
+        try {
+            responseBody = await response.json();
+        } catch {
+            responseBody = null;
+        }
     }
 
-    return response.json();
+    if (!response.ok) {
+        throw new Error(
+            responseBody?.message || `La API respondió con HTTP ${response.status}.`
+        );
+    }
+
+    return responseBody;
+}
+
+function apiGet(path) {
+    return apiRequest(path);
+}
+
+function apiPost(path, body) {
+    return apiRequest(path, { method: "POST", body });
 }
 
 function formatNumber(value) {
@@ -363,16 +482,27 @@ function renderFindings(pageResponse) {
             const row = document.createElement("tr");
 
             const titleCell = document.createElement("td");
-            const title = document.createElement("div");
+            const openButton = document.createElement("button");
+            openButton.type = "button";
+            openButton.className = "finding-open-button";
+            openButton.dataset.findingId = String(finding.id || "");
+            openButton.disabled = !finding.id;
+            openButton.setAttribute(
+                "aria-label",
+                `Abrir detalle del hallazgo: ${finding.title || "Sin título"}`
+            );
+
+            const title = document.createElement("span");
             title.className = "finding-title";
             title.textContent = finding.title || "Sin título";
+            openButton.append(title);
 
             const description = document.createElement("div");
             description.className = "finding-description";
             description.textContent = finding.description || "";
             description.title = finding.description || "";
 
-            titleCell.append(title, description);
+            titleCell.append(openButton, description);
 
             const severityCell = document.createElement("td");
             severityCell.append(
@@ -409,6 +539,316 @@ function renderFindings(pageResponse) {
     elements.previousPage.disabled = currentPage <= 0;
     elements.nextPage.disabled =
         totalPages === 0 || currentPage + 1 >= totalPages;
+}
+
+
+function setFindingDetailView(visible) {
+    overviewSections.forEach((section) => {
+        if (section) {
+            section.hidden = visible;
+        }
+    });
+
+    elements.findingDetail.hidden = !visible;
+}
+
+function updateDetailPaginationControls() {
+    elements.auditPreviousPage.disabled = auditCurrentPage <= 0;
+    elements.auditNextPage.disabled =
+        auditTotalPages === 0 || auditCurrentPage + 1 >= auditTotalPages;
+    elements.auditPageLabel.textContent =
+        `Página ${auditCurrentPage + 1} de ${Math.max(1, auditTotalPages)} · cronológico`;
+
+    elements.commentsPreviousPage.disabled = commentsCurrentPage <= 0;
+    elements.commentsNextPage.disabled =
+        commentsTotalPages === 0 || commentsCurrentPage + 1 >= commentsTotalPages;
+    elements.commentsPageLabel.textContent =
+        `Página ${commentsCurrentPage + 1} de ${Math.max(1, commentsTotalPages)} · cronológico`;
+}
+
+function renderAuditPage(auditPage) {
+    const auditEntries = Array.isArray(auditPage.content) ? auditPage.content : [];
+    auditCurrentPage = Number(auditPage.page) || 0;
+    auditTotalPages = Number(auditPage.totalPages) || 0;
+    elements.auditList.replaceChildren();
+
+    if (auditEntries.length === 0) {
+        const empty = document.createElement("li");
+        empty.className = "activity-empty";
+        empty.textContent = "Este hallazgo todavía no tiene actividad registrada.";
+        elements.auditList.append(empty);
+    } else {
+        auditEntries.forEach((entry) => {
+            const item = document.createElement("li");
+            item.className = "activity-item";
+
+            const marker = document.createElement("span");
+            marker.className = "activity-marker";
+            marker.setAttribute("aria-hidden", "true");
+
+            const content = document.createElement("div");
+            content.className = "activity-content";
+
+            const heading = document.createElement("strong");
+            heading.textContent = auditActionLabels[entry.action] || entry.action || "Actividad";
+
+            const metadata = document.createElement("p");
+            metadata.className = "muted";
+            const actor = entry.actor || "Sistema";
+            metadata.textContent = `${actor} · ${formatDate(entry.occurredAt)}`;
+
+            content.append(heading, metadata);
+
+            if (entry.previousStatus || entry.newStatus) {
+                const transition = document.createElement("p");
+                transition.className = "activity-detail";
+                const previous = statusLabels[entry.previousStatus] || entry.previousStatus || "—";
+                const next = statusLabels[entry.newStatus] || entry.newStatus || "—";
+                transition.textContent = `Estado: ${previous} → ${next}`;
+                content.append(transition);
+            }
+
+            if (entry.reason) {
+                const reason = document.createElement("p");
+                reason.className = "activity-detail";
+                reason.textContent = `Motivo: ${entry.reason}`;
+                content.append(reason);
+            }
+
+            item.append(marker, content);
+            elements.auditList.append(item);
+        });
+    }
+
+    updateDetailPaginationControls();
+}
+
+function renderCommentsPage(commentsPage) {
+    const comments = Array.isArray(commentsPage.content) ? commentsPage.content : [];
+    commentsCurrentPage = Number(commentsPage.page) || 0;
+    commentsTotalPages = Number(commentsPage.totalPages) || 0;
+
+    const totalComments = Number(commentsPage.totalElements) || 0;
+    elements.commentsCount.textContent =
+        `${formatNumber(totalComments)} ${totalComments === 1 ? "comentario" : "comentarios"}`;
+    elements.commentsList.replaceChildren();
+
+    if (comments.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "comments-empty muted";
+        empty.textContent = "Todavía no hay comentarios para este hallazgo.";
+        elements.commentsList.append(empty);
+    } else {
+        comments.forEach((comment) => {
+            const item = document.createElement("article");
+            item.className = "comment-item";
+
+            const heading = document.createElement("div");
+            heading.className = "comment-item-heading";
+
+            const author = document.createElement("strong");
+            author.textContent = comment.author || "Usuario";
+
+            const createdAt = document.createElement("time");
+            createdAt.className = "muted";
+            createdAt.textContent = formatDate(comment.createdAt);
+            if (comment.createdAt) {
+                createdAt.dateTime = comment.createdAt;
+            }
+
+            heading.append(author, createdAt);
+
+            const content = document.createElement("p");
+            content.className = "comment-text";
+            content.textContent = comment.content || "";
+
+            item.append(heading, content);
+
+            if (comment.updatedAt && comment.updatedAt !== comment.createdAt) {
+                const updated = document.createElement("span");
+                updated.className = "comment-edited muted";
+                updated.textContent = `Editado: ${formatDate(comment.updatedAt)}`;
+                item.append(updated);
+            }
+
+            elements.commentsList.append(item);
+        });
+    }
+
+    updateDetailPaginationControls();
+}
+
+function renderFindingDetail(finding, auditPage, commentsPage) {
+    elements.detailTitle.textContent = finding.title || "Sin título";
+    elements.detailDescription.textContent = finding.description || "Sin descripción.";
+    elements.detailCreatedAt.textContent = formatDate(finding.createdAt);
+    elements.detailUpdatedAt.textContent = formatDate(finding.updatedAt);
+    elements.detailDueAt.textContent = formatDate(finding.dueAt);
+    elements.detailAssetId.textContent = finding.assetId || "Sin activo asociado";
+
+    elements.detailBadges.replaceChildren(
+        createBadge(finding.severity, severityLabels, ""),
+        createBadge(finding.status, statusLabels, "")
+    );
+
+    renderAuditPage(auditPage);
+    renderCommentsPage(commentsPage);
+}
+
+async function openFindingDetail(findingId) {
+    if (!findingId) {
+        return;
+    }
+
+    selectedFindingId = findingId;
+    auditCurrentPage = 0;
+    auditTotalPages = 0;
+    commentsCurrentPage = 0;
+    commentsTotalPages = 0;
+
+    setFindingDetailView(true);
+    elements.detailTitle.textContent = "Cargando hallazgo…";
+    elements.detailDescription.textContent = "";
+    elements.detailCreatedAt.textContent = "—";
+    elements.detailUpdatedAt.textContent = "—";
+    elements.detailDueAt.textContent = "—";
+    elements.detailAssetId.textContent = "—";
+    elements.detailBadges.replaceChildren();
+    elements.detailMessage.textContent = "";
+    elements.detailMessage.classList.remove("error");
+    elements.commentMessage.textContent = "";
+    elements.auditList.replaceChildren();
+    elements.commentsList.replaceChildren();
+    elements.commentsCount.textContent = "Cargando comentarios…";
+    updateDetailPaginationControls();
+
+    const basePath = `/api/v1/findings/${encodeURIComponent(findingId)}`;
+
+    try {
+        const [finding, firstAuditPage, firstCommentsPage] = await Promise.all([
+            apiGet(basePath),
+            apiGet(`${basePath}/audit?page=0&size=${DETAIL_PAGE_SIZE}`),
+            apiGet(`${basePath}/comments?page=0&size=${DETAIL_PAGE_SIZE}`)
+        ]);
+
+        const auditLastPage = Math.max(0, (Number(firstAuditPage.totalPages) || 1) - 1);
+        const commentsLastPage = Math.max(0, (Number(firstCommentsPage.totalPages) || 1) - 1);
+
+        const [auditPage, commentsPage] = await Promise.all([
+            auditLastPage === 0
+                ? Promise.resolve(firstAuditPage)
+                : apiGet(`${basePath}/audit?page=${auditLastPage}&size=${DETAIL_PAGE_SIZE}`),
+            commentsLastPage === 0
+                ? Promise.resolve(firstCommentsPage)
+                : apiGet(`${basePath}/comments?page=${commentsLastPage}&size=${DETAIL_PAGE_SIZE}`)
+        ]);
+
+        if (selectedFindingId !== findingId) {
+            return;
+        }
+
+        renderFindingDetail(finding, auditPage, commentsPage);
+    } catch (error) {
+        if (selectedFindingId === findingId) {
+            setMessage(
+                elements.detailMessage,
+                error.message || "No se pudo cargar el detalle del hallazgo.",
+                true
+            );
+        }
+    }
+}
+
+async function changeDetailPage(listName, direction) {
+    if (!selectedFindingId) {
+        return;
+    }
+
+    const isAudit = listName === "audit";
+    const currentPage = isAudit ? auditCurrentPage : commentsCurrentPage;
+    const totalPages = isAudit ? auditTotalPages : commentsTotalPages;
+    const nextPage = currentPage + direction;
+
+    if (nextPage < 0 || nextPage >= totalPages) {
+        return;
+    }
+
+    const findingId = selectedFindingId;
+    const pageUrl = `/api/v1/findings/${encodeURIComponent(findingId)}/${isAudit ? "audit" : "comments"}?page=${nextPage}&size=${DETAIL_PAGE_SIZE}`;
+    const previousButton = isAudit ? elements.auditPreviousPage : elements.commentsPreviousPage;
+    const nextButton = isAudit ? elements.auditNextPage : elements.commentsNextPage;
+
+    previousButton.disabled = true;
+    nextButton.disabled = true;
+    elements.detailMessage.textContent = "";
+    elements.detailMessage.classList.remove("error");
+
+    try {
+        const pageResponse = await apiGet(pageUrl);
+
+        if (selectedFindingId !== findingId) {
+            return;
+        }
+
+        if (isAudit) {
+            renderAuditPage(pageResponse);
+        } else {
+            renderCommentsPage(pageResponse);
+        }
+    } catch (error) {
+        if (selectedFindingId === findingId) {
+            setMessage(
+                elements.detailMessage,
+                error.message || "No se pudo cambiar de página.",
+                true
+            );
+        }
+    } finally {
+        if (selectedFindingId === findingId) {
+            updateDetailPaginationControls();
+        }
+    }
+}
+
+function closeFindingDetail() {
+    selectedFindingId = null;
+    elements.detailMessage.textContent = "";
+    elements.commentMessage.textContent = "";
+    setFindingDetailView(false);
+}
+
+async function submitFindingComment(event) {
+    event.preventDefault();
+
+    const findingId = selectedFindingId;
+    const content = elements.commentInput.value.trim();
+
+    if (!findingId || !content) {
+        setMessage(elements.commentMessage, "Escribe un comentario antes de publicarlo.", true);
+        return;
+    }
+
+    elements.commentSubmitButton.disabled = true;
+    setMessage(elements.commentMessage, "Publicando comentario…");
+
+    try {
+        await apiPost(
+            `/api/v1/findings/${encodeURIComponent(findingId)}/comments`,
+            { content }
+        );
+
+        elements.commentInput.value = "";
+        await openFindingDetail(findingId);
+        setMessage(elements.commentMessage, "Comentario publicado correctamente.");
+    } catch (error) {
+        setMessage(
+            elements.commentMessage,
+            error.message || "No se pudo publicar el comentario.",
+            true
+        );
+    } finally {
+        elements.commentSubmitButton.disabled = false;
+    }
 }
 
 function currentFindingFilters() {
@@ -536,6 +976,25 @@ elements.previousPage.addEventListener("click", async () => {
         setPageMessage(error.message || "No se pudo cambiar de página.", true);
     }
 });
+
+elements.findingsTableBody.addEventListener("click", (event) => {
+    const target = event.target instanceof Element
+        ? event.target.closest("[data-finding-id]")
+        : null;
+
+    if (target?.dataset.findingId) {
+        openFindingDetail(target.dataset.findingId);
+    }
+});
+
+elements.detailBackButton.addEventListener("click", closeFindingDetail);
+
+elements.auditPreviousPage.addEventListener("click", () => changeDetailPage("audit", -1));
+elements.auditNextPage.addEventListener("click", () => changeDetailPage("audit", 1));
+elements.commentsPreviousPage.addEventListener("click", () => changeDetailPage("comments", -1));
+elements.commentsNextPage.addEventListener("click", () => changeDetailPage("comments", 1));
+
+elements.commentForm.addEventListener("submit", submitFindingComment);
 
 elements.nextPage.addEventListener("click", async () => {
     if (currentPage + 1 >= totalPages) {
