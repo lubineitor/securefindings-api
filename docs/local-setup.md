@@ -111,28 +111,30 @@ La configuración incluye:
 - Audiencia `securefindings-api`.
 - Mapper del atributo `organization_id`.
 
-Keycloak omite la importación si el realm ya existe.
+Keycloak omite la importación si el realm ya existe. Para aplicar o actualizar el perfil de usuario en una instalación existente, utiliza el script descrito a continuación.
 
-Por tanto, este mecanismo no actualiza ni reemplaza la configuración de una instalación existente. En ese caso, revisar o modificar el realm desde la consola de administración.
+### Perfil protegido de `organization_id`
 
-Si el atributo `organization_id` no está disponible en la configuración del usuario, acceder a:
+La configuración del perfil se mantiene en:
 
-Realm settings → User profile → Create attribute
+```text
+keycloak/organization-id-user-profile.json
+```
 
-Configurar el atributo con los siguientes valores:
+Después de iniciar Keycloak, desde la raíz del proyecto ejecuta:
 
-| Propiedad | Valor |
-| :--- | :--- |
-| Attribute name | organization_id |
-| Display name | Organization ID |
-| Multivalued | No |
-| Required | No |
-| Who can edit | Admin |
-| Who can view | Admin |
+```powershell
+.\scripts\configure-keycloak-user-profile.ps1
+```
 
-El atributo debe poder ser administrado únicamente por usuarios con permisos administrativos en Keycloak.
+El script solicita las credenciales de un administrador de Keycloak con acceso al realm `master`. Lee el perfil actual y conserva sus otros atributos. Después crea o actualiza `organization_id` y comprueba que:
 
-No debe permitirse que los usuarios modifiquen su propia organización mediante la configuración de su perfil.
+- Sea un atributo de un solo valor.
+- Solo puedan verlo los administradores.
+- Solo puedan editarlo los administradores.
+- El valor tenga formato UUID.
+
+El script puede volver a ejecutarse para aplicar cambios del archivo de configuración a un realm que ya exista.
 
 ### Configuración de usuarios de prueba
 
@@ -147,7 +149,7 @@ Dentro del realm `securefindings`:
 3. Asignar el rol `ANALYST` o `ADMIN`.
 4. Añadir el atributo `organization_id`.
 
-Para utilizar la organización de desarrollo, asignar el siguiente UUID:
+Para utilizar la organización de desarrollo, asignar este UUID:
 
 ```text
 00000000-0000-0000-0000-000000000001

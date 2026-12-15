@@ -347,33 +347,20 @@ Acceder a la consola de administración de Keycloak:
 
 http://localhost:8081/admin/
 
-El realm `securefindings` se importa automáticamente durante el primer arranque.
+El realm `securefindings` se importa durante el primer arranque. Después de iniciar Keycloak, configura el perfil protegido de `organization_id` ejecutando:
 
-Si el atributo `organization_id` no está disponible en la configuración del usuario, acceder a:
+```powershell
+.\scripts\configure-keycloak-user-profile.ps1
+```
 
-Realm settings → User profile → Create attribute
+El script solicita las credenciales de un administrador de Keycloak y comprueba que `organization_id` solo pueda verlo y editarlo un administrador.
 
-Configurar el atributo con los siguientes valores:
-
-| Propiedad | Valor |
-| :--- | :--- |
-| Attribute name | organization_id |
-| Display name | Organization ID |
-| Multivalued | No |
-| Required | No |
-| Who can edit | Admin |
-| Who can view | Admin |
-
-El atributo debe poder ser administrado únicamente por usuarios con permisos administrativos en Keycloak.
-
-No debe permitirse que los usuarios modifiquen su propia organización mediante la configuración de su perfil.
-
-Dentro del realm:
+Dentro del realm `securefindings`:
 
 1. Crear un usuario de pruebas.
 2. Configurar una contraseña.
 3. Asignar el rol `ANALYST` o `ADMIN`.
-4. Configurar el atributo `organization_id` con el identificador de la organización local.
+4. Configurar el atributo `organization_id` con el UUID de la organización local:
 
 ```text
 00000000-0000-0000-0000-000000000001
