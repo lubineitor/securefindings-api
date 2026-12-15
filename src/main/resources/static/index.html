@@ -83,12 +83,70 @@
                                 Seguimiento de los hallazgos de tu organización.
                             </p>
                         </div>
-                        <button id="refresh-button" class="button button-secondary" type="button">
-                            Actualizar
-                        </button>
+                        <div class="page-heading-actions">
+                            <button id="create-finding-button" class="button button-primary" type="button">
+                                Nuevo hallazgo
+                            </button>
+                            <button id="refresh-button" class="button button-secondary" type="button">
+                                Actualizar
+                            </button>
+                        </div>
                     </section>
 
                     <div id="page-message" class="message page-message" role="status" aria-live="polite"></div>
+
+                    <dialog id="create-finding-dialog" class="create-finding-dialog"
+                        aria-labelledby="create-finding-title">
+                        <form id="create-finding-form" class="create-finding-form">
+                            <div>
+                                <p class="eyebrow">NUEVO REGISTRO</p>
+                                <h2 id="create-finding-title">Crear hallazgo</h2>
+                                <p class="muted">El hallazgo se creará en la organización de tu sesión.</p>
+                            </div>
+
+                            <label for="create-finding-name">
+                                Título
+                                <input id="create-finding-name" name="title" type="text" maxlength="200"
+                                    autocomplete="off" required>
+                            </label>
+
+                            <label for="create-finding-description">
+                                Descripción
+                                <textarea id="create-finding-description" name="description" rows="6"
+                                    maxlength="5000" required></textarea>
+                            </label>
+
+                            <div class="create-finding-fields">
+                                <label for="create-finding-severity">
+                                    Severidad
+                                    <select id="create-finding-severity" name="severity" required>
+                                        <option value="CRITICAL">Crítica</option>
+                                        <option value="HIGH">Alta</option>
+                                        <option value="MEDIUM" selected>Media</option>
+                                        <option value="LOW">Baja</option>
+                                        <option value="INFO">Informativa</option>
+                                    </select>
+                                </label>
+
+                                <label for="create-finding-due-at">
+                                    Fecha límite <span class="muted">(opcional)</span>
+                                    <input id="create-finding-due-at" name="dueAt" type="datetime-local">
+                                </label>
+                            </div>
+
+                            <div class="create-finding-actions">
+                                <p id="create-finding-message" class="message" role="status" aria-live="polite"></p>
+                                <div>
+                                    <button id="create-finding-cancel" class="button button-secondary" type="button">
+                                        Cancelar
+                                    </button>
+                                    <button id="create-finding-submit" class="button button-primary" type="submit">
+                                        Crear hallazgo
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </dialog>
 
                     <section id="finding-detail" class="finding-detail-view" hidden aria-labelledby="detail-title">
                         <div class="detail-toolbar">
@@ -126,6 +184,38 @@
                                     <strong id="detail-asset-id">—</strong>
                                 </div>
                             </div>
+
+                            <section class="detail-status-section" aria-labelledby="status-form-heading">
+                                <div>
+                                    <h3 id="status-form-heading">Actualizar estado</h3>
+                                    <p class="muted">
+                                        El cambio quedará registrado en la auditoría del hallazgo.
+                                    </p>
+                                </div>
+
+                                <form id="status-form" class="status-form">
+                                    <label for="status-select">
+                                        Nuevo estado
+                                        <select id="status-select" name="status" required>
+                                            <option value="" selected disabled>Selecciona un estado</option>
+                                        </select>
+                                    </label>
+
+                                    <label for="status-reason">
+                                        Motivo <span class="muted">(opcional; entre 10 y 500 caracteres)</span>
+                                        <textarea id="status-reason" name="reason" rows="3" maxlength="500"
+                                            placeholder="Explica el cambio de estado si quieres añadir contexto."></textarea>
+                                    </label>
+
+                                    <div class="status-form-actions">
+                                        <p id="status-message" class="message" role="status" aria-live="polite"></p>
+                                        <button id="status-submit-button" class="button button-primary" type="submit"
+                                            disabled>
+                                            Actualizar estado
+                                        </button>
+                                    </div>
+                                </form>
+                            </section>
 
                             <section class="detail-description-section" aria-labelledby="detail-description-heading">
                                 <h3 id="detail-description-heading">Descripción</h3>
