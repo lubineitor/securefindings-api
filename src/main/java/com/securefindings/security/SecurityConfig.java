@@ -109,6 +109,14 @@ public class SecurityConfig {
                                 .authorizeHttpRequests(authorize -> authorize
 
                                                 .requestMatchers(
+                                                                HttpMethod.GET,
+                                                                "/",
+                                                                "/index.html",
+                                                                "/app.js",
+                                                                "/styles.css")
+                                                .permitAll()
+
+                                                .requestMatchers(
                                                                 "/api/v1/health",
                                                                 "/actuator/health/liveness",
                                                                 "/actuator/health/readiness",
