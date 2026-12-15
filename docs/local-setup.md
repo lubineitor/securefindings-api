@@ -136,6 +136,16 @@ El script solicita las credenciales de un administrador de Keycloak con acceso a
 
 El script puede volver a ejecutarse para aplicar cambios del archivo de configuración a un realm que ya exista.
 
+### Cliente OIDC del panel web
+
+Después de importar el realm y configurar el perfil protegido de `organization_id`, registra el cliente OIDC del panel:
+
+```powershell
+.\scripts\configure-keycloak-web-client.ps1
+```
+
+El script configura el cliente público `securefindings-web` con PKCE S256 y la URI de redirección `http://localhost:8080/`.
+
 ### Configuración de usuarios de prueba
 
 Acceder a la consola de administración:
@@ -402,6 +412,8 @@ Desde PowerShell, en la raíz del repositorio:
 ```powershell
 .\mvnw.cmd spring-boot:run
 ```
+
+El panel web está disponible en [http://localhost:8080/](http://localhost:8080/). La página es pública; las llamadas a la API requieren autenticación.
 
 Durante el arranque, Flyway ejecuta las migraciones necesarias de PostgreSQL.
 

@@ -355,6 +355,16 @@ El realm `securefindings` se importa durante el primer arranque. Después de ini
 
 El script solicita las credenciales de un administrador de Keycloak y comprueba que `organization_id` solo pueda verlo y editarlo un administrador.
 
+#### Preparar el inicio de sesión del panel web
+
+Configura el cliente OIDC `securefindings-web` en Keycloak:
+
+```powershell
+.\scripts\configure-keycloak-web-client.ps1
+```
+
+El cliente utiliza Authorization Code con PKCE y redirige a `http://localhost:8080/`. Después, crea el usuario de pruebas y asígnale su `organization_id` y los roles necesarios.
+
 Dentro del realm `securefindings`:
 
 1. Crear un usuario de pruebas.
@@ -489,6 +499,7 @@ Consultar nuevamente el listado para comprobar que el hallazgo se ha registrado 
 | Health check | http://localhost:8080/api/v1/health |
 | Liveness | http://localhost:8080/livez |
 | Readiness | http://localhost:8080/readyz |
+| Panel web | http://localhost:8080/ |
 
 Las operaciones protegidas requieren un access token válido.
 

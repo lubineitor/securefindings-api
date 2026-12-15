@@ -352,6 +352,16 @@ The `securefindings` realm is imported automatically on the first startup. After
 
 The script prompts for Keycloak administrator credentials and verifies that only administrators can view or edit `organization_id`.
 
+#### Configure web dashboard sign-in
+
+Configure the `securefindings-web` OIDC client in Keycloak:
+
+```powershell
+.\scripts\configure-keycloak-web-client.ps1
+```
+
+The client uses Authorization Code with PKCE and redirects to `http://localhost:8080/`. Then create the test user and assign the required `organization_id` and roles.
+
 Within the `securefindings` realm:
 
 1. Create a test user.
@@ -483,6 +493,7 @@ Retrieve the list again to verify that the finding has been recorded successfull
 | Health check | http://localhost:8080/api/v1/health |
 | Liveness | http://localhost:8080/livez |
 | Readiness | http://localhost:8080/readyz |
+| Web dashboard | http://localhost:8080/ |
 
 Protected operations require a valid access token.
 
