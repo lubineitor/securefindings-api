@@ -90,6 +90,105 @@
 
                     <div id="page-message" class="message page-message" role="status" aria-live="polite"></div>
 
+                    <section id="finding-detail" class="finding-detail-view" hidden aria-labelledby="detail-title">
+                        <div class="detail-toolbar">
+                            <button id="detail-back-button" class="button button-secondary" type="button">
+                                ← Volver a hallazgos
+                            </button>
+                        </div>
+
+                        <p id="detail-message" class="message detail-message" role="status" aria-live="polite"></p>
+
+                        <article class="panel detail-main-panel">
+                            <div class="panel-heading detail-main-heading">
+                                <div>
+                                    <p class="eyebrow">DETALLE DEL HALLAZGO</p>
+                                    <h2 id="detail-title">Cargando hallazgo…</h2>
+                                </div>
+                                <div id="detail-badges" class="detail-badges"></div>
+                            </div>
+
+                            <div class="detail-metadata">
+                                <div>
+                                    <span>Creado</span>
+                                    <strong id="detail-created-at">—</strong>
+                                </div>
+                                <div>
+                                    <span>Actualizado</span>
+                                    <strong id="detail-updated-at">—</strong>
+                                </div>
+                                <div>
+                                    <span>Fecha límite</span>
+                                    <strong id="detail-due-at">—</strong>
+                                </div>
+                                <div>
+                                    <span>Activo asociado</span>
+                                    <strong id="detail-asset-id">—</strong>
+                                </div>
+                            </div>
+
+                            <section class="detail-description-section" aria-labelledby="detail-description-heading">
+                                <h3 id="detail-description-heading">Descripción</h3>
+                                <p id="detail-description" class="detail-description"></p>
+                            </section>
+                        </article>
+
+                        <div class="detail-columns">
+                            <section class="panel detail-panel" aria-labelledby="audit-heading">
+                                <div class="panel-heading">
+                                    <div>
+                                        <p class="eyebrow">TRAZABILIDAD</p>
+                                        <h2 id="audit-heading">Actividad</h2>
+                                    </div>
+                                </div>
+                                <ol id="audit-list" class="activity-list"></ol>
+                                <div class="detail-list-pagination">
+                                    <button id="audit-previous-page" class="button button-secondary" type="button">
+                                        Más antiguos
+                                    </button>
+                                    <span id="audit-page-label" class="muted">Página 1 de 1</span>
+                                    <button id="audit-next-page" class="button button-secondary" type="button">
+                                        Más recientes
+                                    </button>
+                                </div>
+                            </section>
+
+                            <section class="panel detail-panel" aria-labelledby="comments-heading">
+                                <div class="panel-heading comments-heading">
+                                    <div>
+                                        <p class="eyebrow">COLABORACIÓN</p>
+                                        <h2 id="comments-heading">Comentarios</h2>
+                                    </div>
+                                    <span id="comments-count" class="muted">0 comentarios</span>
+                                </div>
+
+                                <form id="comment-form" class="comment-form">
+                                    <label for="comment-input">Añadir comentario</label>
+                                    <textarea id="comment-input" name="content" rows="4" maxlength="5000"
+                                        placeholder="Comparte una actualización o una nota para tu equipo."
+                                        required></textarea>
+                                    <div class="comment-form-actions">
+                                        <p id="comment-message" class="message" role="status" aria-live="polite"></p>
+                                        <button id="comment-submit-button" class="button button-primary" type="submit">
+                                            Publicar
+                                        </button>
+                                    </div>
+                                </form>
+
+                                <div id="comments-list" class="comments-list" aria-live="polite"></div>
+                                <div class="detail-list-pagination">
+                                    <button id="comments-previous-page" class="button button-secondary" type="button">
+                                        Más antiguos
+                                    </button>
+                                    <span id="comments-page-label" class="muted">Página 1 de 1</span>
+                                    <button id="comments-next-page" class="button button-secondary" type="button">
+                                        Más recientes
+                                    </button>
+                                </div>
+                            </section>
+                        </div>
+                    </section>
+
                     <section class="summary-grid" aria-label="Resumen de hallazgos">
                         <article class="summary-card summary-card-total">
                             <div class="summary-card-label">Total de hallazgos</div>
