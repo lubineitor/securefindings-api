@@ -70,6 +70,59 @@
             ]
         },
         {
+            "clientId": "securefindings-web",
+            "name": "SecureFindings Web",
+            "enabled": true,
+            "protocol": "openid-connect",
+            "publicClient": true,
+            "standardFlowEnabled": true,
+            "implicitFlowEnabled": false,
+            "directAccessGrantsEnabled": false,
+            "serviceAccountsEnabled": false,
+            "redirectUris": [
+                "http://localhost:8080/"
+            ],
+            "webOrigins": [
+                "http://localhost:8080"
+            ],
+            "attributes": {
+                "pkce.code.challenge.method": "S256",
+                "post.logout.redirect.uris": "http://localhost:8080/"
+            },
+            "defaultClientScopes": [
+                "profile",
+                "roles"
+            ],
+            "protocolMappers": [
+                {
+                    "name": "securefindings-api audience",
+                    "protocol": "openid-connect",
+                    "protocolMapper": "oidc-audience-mapper",
+                    "consentRequired": false,
+                    "config": {
+                        "included.custom.audience": "securefindings-api",
+                        "id.token.claim": "false",
+                        "access.token.claim": "true",
+                        "lightweight.claim": "false"
+                    }
+                },
+                {
+                    "name": "organization_id",
+                    "protocol": "openid-connect",
+                    "protocolMapper": "oidc-usermodel-attribute-mapper",
+                    "consentRequired": false,
+                    "config": {
+                        "user.attribute": "organization_id",
+                        "claim.name": "organization_id",
+                        "jsonType.label": "String",
+                        "id.token.claim": "false",
+                        "access.token.claim": "true",
+                        "userinfo.token.claim": "false"
+                    }
+                }
+            ]
+        },
+        {
             "clientId": "securefindings-prometheus",
             "name": "Prometheus metrics scraper",
             "enabled": true,
