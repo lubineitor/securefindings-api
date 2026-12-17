@@ -15,6 +15,9 @@ let dueSoonTotalPages = 0;
 let assetsCurrentPage = 0;
 let assetsTotalPages = 0;
 let assetRequestSequence = 0;
+let riskRankingPage = 0;
+let riskRankingTotalPages = 0;
+let riskRankingRequestSequence = 0;
 let selectedFindingId = null;
 let auditCurrentPage = 0;
 let auditTotalPages = 0;
@@ -110,6 +113,15 @@ const elements = {
     assetsActive: document.querySelector("#assets-active"),
     assetsArchived: document.querySelector("#assets-archived"),
     assetsMessage: document.querySelector("#assets-message"),
+    riskRankingFiltersForm: document.querySelector("#risk-ranking-filters-form"),
+    riskRankingEnvironment: document.querySelector("#risk-ranking-environment"),
+    riskRankingCriticality: document.querySelector("#risk-ranking-criticality"),
+    riskRankingTableBody: document.querySelector("#risk-ranking-table-body"),
+    riskRankingPageLabel: document.querySelector("#risk-ranking-page-label"),
+    riskRankingPreviousPage: document.querySelector("#risk-ranking-previous-page"),
+    riskRankingNextPage: document.querySelector("#risk-ranking-next-page"),
+    riskRankingExportButton: document.querySelector("#risk-ranking-export-button"),
+    riskRankingMessage: document.querySelector("#risk-ranking-message"),
     findingAssetFilter: document.querySelector("#finding-asset-filter"),
     findingAssetFilterName: document.querySelector("#finding-asset-filter-name"),
     clearFindingAssetFilter: document.querySelector("#clear-finding-asset-filter"),
@@ -370,6 +382,17 @@ function clearLocalSession() {
     elements.assetsEnvironmentFilter.value = "";
     elements.assetsCriticalityFilter.value = "";
     elements.assetsStatusFilter.value = "";
+    riskRankingRequestSequence += 1;
+    riskRankingPage = 0;
+    riskRankingTotalPages = 0;
+    elements.riskRankingEnvironment.value = "";
+    elements.riskRankingCriticality.value = "";
+    elements.riskRankingTableBody.replaceChildren();
+    elements.riskRankingPageLabel.textContent = "Página 1 de 1";
+    elements.riskRankingPreviousPage.disabled = true;
+    elements.riskRankingNextPage.disabled = true;
+    elements.riskRankingExportButton.disabled = false;
+    elements.riskRankingMessage.textContent = "";
     elements.createAssetButton.hidden = true;
     elements.assetsReadOnlyNote.hidden = true;
     elements.findingAssetFilter.hidden = true;
@@ -863,7 +886,11 @@ function normalizedClass(value) {
 
 function createBadge(value, labels, prefix) {
     const badge = document.createElement("span");
-    badge.className = `badge badge-${prefix}-${normalizedClass(value)}`;
+    const classSuffix = normalizedClass(value);
+    const variantClass = prefix
+        ? `badge-${prefix}-${classSuffix}`
+        : `badge-${classSuffix}`;
+    badge.className = `badge ${variantClass}`;
     badge.textContent = labels[value] || value || "—";
     return badge;
 }
@@ -1213,6 +1240,261 @@ async function loadAssets() {
     }
 }
 
+function currentRiskRankingFilters(includePage = true) {
+    const query = new URLSearchParams();
+
+    if (includePage) {
+        query.set("page", String(riskRankingPage));
+        query.set("size", String(PAGE_SIZE));
+    }
+
+    if (elements.riskRankingEnvironment.value) {
+        query.set("environment", elements.riskRankingEnvironment.value);
+    }
+
+    if (elements.riskRankingCriticality.value) {
+        query.set("criticality", elements.riskRankingCriticality.value);
+    }
+
+    return query;
+}
+
+function renderRiskRanking(pageResponse) {
+    const items = Array.isArray(pageResponse.content) ? pageResponse.content : [];
+    elements.riskRankingTableBody.replaceChildren();
+
+    if (items.length === 0) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = 9;
+        cell.className = "table-empty";
+        cell.textContent = "No hay activos con hallazgos abiertos para estos filtros.";
+        row.append(cell);
+        elements.riskRankingTableBody.append(row);
+    } else {
+        items.forEach((item) => {
+            if (item?.assetId) {
+                assetsById.set(item.assetId, {
+                    id: item.assetId,
+                    name: item.assetName,
+                    identifier: item.assetIdentifier
+                });
+            }
+
+            const row = document.createElement("tr");
+            row.className = "risk-ranking-row";
+
+            const position = createTextCell("#" + item.position, "risk-ranking-position");
+            const assetCell = document.createElement("td");
+            const assetName = document.createElement("strong");
+            assetName.className = "asset-name";
+            assetName.textContent = item.assetName || "Sin nombre";
+            const identifier = document.createElement("div");
+            identifier.className = "asset-identifier muted";
+            identifier.textContent = item.assetIdentifier || "Sin identificador";
+            assetCell.append(assetName, identifier);
+
+            const criticalityCell = document.createElement("td");
+            criticalityCell.append(
+                createBadge(item.criticality, assetCriticalityLabels, "")
+            );
+
+            const findingsButton = document.createElement("button");
+            findingsButton.type = "button";
+            findingsButton.className = "button button-quiet risk-ranking-count";
+            findingsButton.dataset.riskAction = "findings";
+            findingsButton.dataset.assetId = String(item.assetId || "");
+            findingsButton.textContent = formatNumber(item.openFindingCount);
+            findingsButton.disabled = !item.assetId || Number(item.openFindingCount) === 0;
+            findingsButton.setAttribute(
+                "aria-label",
+                "Ver " + formatNumber(item.openFindingCount)
+                    + " hallazgos abiertos de " + (item.assetName || "este activo")
+            );
+
+            const openCountCell = document.createElement("td");
+            openCountCell.append(findingsButton);
+
+            const criticalCountCell = createTextCell(formatNumber(item.criticalFindingCount));
+            criticalCountCell.className = "risk-count-critical";
+            const highCountCell = createTextCell(formatNumber(item.highFindingCount));
+            const mediumCountCell = createTextCell(formatNumber(item.mediumFindingCount));
+            const lowCountCell = createTextCell(formatNumber(item.lowFindingCount));
+
+            const actionCell = document.createElement("td");
+            const viewButton = document.createElement("button");
+            viewButton.type = "button";
+            viewButton.className = "button button-quiet asset-action-button";
+            viewButton.dataset.riskAction = "findings";
+            viewButton.dataset.assetId = String(item.assetId || "");
+            viewButton.disabled = !item.assetId;
+            viewButton.textContent = "Ver";
+            viewButton.setAttribute(
+                "aria-label",
+                "Ver hallazgos asociados a " + (item.assetName || "este activo")
+            );
+            actionCell.append(viewButton);
+
+            row.append(
+                position,
+                assetCell,
+                criticalityCell,
+                openCountCell,
+                criticalCountCell,
+                highCountCell,
+                mediumCountCell,
+                lowCountCell,
+                actionCell
+            );
+            elements.riskRankingTableBody.append(row);
+        });
+    }
+
+    riskRankingPage = Number(pageResponse.page) || 0;
+    riskRankingTotalPages = Number(pageResponse.totalPages) || 0;
+    elements.riskRankingPageLabel.textContent =
+        "Página " + (riskRankingPage + 1) + " de "
+        + Math.max(1, riskRankingTotalPages) + " · "
+        + formatNumber(pageResponse.totalElements) + " activos";
+    elements.riskRankingPreviousPage.disabled = riskRankingPage <= 0;
+    elements.riskRankingNextPage.disabled =
+        riskRankingTotalPages === 0 || riskRankingPage + 1 >= riskRankingTotalPages;
+    elements.riskRankingMessage.textContent = "";
+    elements.riskRankingMessage.classList.remove("error");
+}
+
+async function loadAssetRiskRanking() {
+    const requestSequence = ++riskRankingRequestSequence;
+    const query = currentRiskRankingFilters();
+
+    elements.riskRankingExportButton.disabled = true;
+    elements.riskRankingPreviousPage.disabled = true;
+    elements.riskRankingNextPage.disabled = true;
+
+    const loadingRow = document.createElement("tr");
+    const loadingCell = document.createElement("td");
+    loadingCell.colSpan = 9;
+    loadingCell.className = "table-empty";
+    loadingCell.textContent = "Calculando ranking…";
+    loadingRow.append(loadingCell);
+    elements.riskRankingTableBody.replaceChildren(loadingRow);
+    elements.riskRankingMessage.textContent = "";
+
+    try {
+        const response = await apiGet("/api/v1/assets/risk-ranking?" + query);
+
+        if (requestSequence !== riskRankingRequestSequence) {
+            return;
+        }
+
+        renderRiskRanking(response);
+    } catch (error) {
+        if (requestSequence === riskRankingRequestSequence) {
+            const errorRow = document.createElement("tr");
+            const errorCell = document.createElement("td");
+            errorCell.colSpan = 9;
+            errorCell.className = "table-empty";
+            errorCell.textContent = "No se pudo cargar el ranking de riesgo.";
+            errorRow.append(errorCell);
+            elements.riskRankingTableBody.replaceChildren(errorRow);
+            elements.riskRankingPageLabel.textContent = "Página 1 de 1";
+            riskRankingPage = 0;
+            riskRankingTotalPages = 0;
+            setMessage(
+                elements.riskRankingMessage,
+                error.message || "No se pudo cargar el ranking de riesgo.",
+                true
+            );
+        }
+    } finally {
+        if (requestSequence === riskRankingRequestSequence) {
+            elements.riskRankingExportButton.disabled = false;
+            elements.riskRankingPreviousPage.disabled = riskRankingPage <= 0;
+            elements.riskRankingNextPage.disabled =
+                riskRankingTotalPages === 0 || riskRankingPage + 1 >= riskRankingTotalPages;
+        }
+    }
+}
+
+async function exportAssetRiskRanking() {
+    const query = currentRiskRankingFilters(false);
+    const path = "/api/v1/assets/risk-ranking/export?" + query;
+
+    elements.riskRankingExportButton.disabled = true;
+    setMessage(elements.riskRankingMessage, "Preparando el CSV…");
+
+    try {
+        if (!accessToken) {
+            throw new Error("La sesión ha terminado. Inicia sesión de nuevo.");
+        }
+
+        if (tokenExpiresAt > 0 && Date.now() >= tokenExpiresAt - 5000) {
+            clearLocalSession();
+            throw new Error("El token ha caducado. Inicia sesión de nuevo.");
+        }
+
+        const response = await fetch(path, {
+            method: "GET",
+            cache: "no-store",
+            headers: {
+                Accept: "text/csv",
+                Authorization: "Bearer " + accessToken
+            }
+        });
+
+        if (response.status === 401) {
+            clearLocalSession();
+            throw new Error("La sesión ha caducado. Inicia sesión de nuevo.");
+        }
+
+        if (response.status === 403) {
+            throw new Error("Tu usuario no tiene permisos para exportar este recurso.");
+        }
+
+        if (response.status === 429) {
+            const retryAfter = response.headers.get("Retry-After");
+            throw new Error(
+                retryAfter
+                    ? "Se ha alcanzado el límite de peticiones. Espera "
+                        + retryAfter + " segundos."
+                    : "Se ha alcanzado el límite de peticiones. Inténtalo más tarde."
+            );
+        }
+
+        if (!response.ok) {
+            let responseBody = null;
+            try {
+                responseBody = await response.json();
+            } catch {
+                responseBody = null;
+            }
+            throw new Error(
+                responseBody?.message || "La API respondió con HTTP " + response.status + "."
+            );
+        }
+
+        const blob = await response.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = objectUrl;
+        link.download = "securefindings-asset-risk-ranking.csv";
+        link.hidden = true;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+        setMessage(elements.riskRankingMessage, "CSV descargado.");
+    } catch (error) {
+        setMessage(
+            elements.riskRankingMessage,
+            error.message || "No se pudo exportar el ranking.",
+            true
+        );
+    } finally {
+        elements.riskRankingExportButton.disabled = false;
+    }
+}
+
 function openCreateAssetDialog() {
     if (!hasRealmRole("ADMIN")) {
         return;
@@ -1321,7 +1603,7 @@ async function submitAssetForm(event) {
             assetsCurrentPage = 0;
         }
 
-        await loadAssets();
+        await Promise.all([loadAssets(), loadAssetRiskRanking()]);
         setMessage(
             elements.assetsMessage,
             editingAssetId ? "Activo actualizado." : "Activo creado."
@@ -2165,6 +2447,7 @@ elements.navigation.addEventListener("click", (event) => {
 
     if (link.hash === "#activos") {
         loadAssets();
+        loadAssetRiskRanking();
     }
 });
 
@@ -2181,6 +2464,37 @@ elements.assetsFiltersForm.addEventListener("submit", (event) => {
     event.preventDefault();
     assetsCurrentPage = 0;
     loadAssets();
+});
+
+elements.riskRankingFiltersForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    riskRankingPage = 0;
+    loadAssetRiskRanking();
+});
+
+elements.riskRankingExportButton.addEventListener("click", exportAssetRiskRanking);
+
+elements.riskRankingPreviousPage.addEventListener("click", () => {
+    if (riskRankingPage > 0) {
+        riskRankingPage -= 1;
+        loadAssetRiskRanking();
+    }
+});
+
+elements.riskRankingNextPage.addEventListener("click", () => {
+    if (riskRankingPage + 1 < riskRankingTotalPages) {
+        riskRankingPage += 1;
+        loadAssetRiskRanking();
+    }
+});
+
+elements.riskRankingTableBody.addEventListener("click", (event) => {
+    const button = event.target instanceof Element
+        ? event.target.closest("[data-risk-action]")
+        : null;
+    if (button?.dataset.assetId) {
+        showFindingsForAsset(button.dataset.assetId);
+    }
 });
 
 elements.assetsPreviousPage.addEventListener("click", () => {
