@@ -88,6 +88,9 @@
                             </p>
                         </div>
                         <div class="page-heading-actions">
+                            <button id="import-findings-button" class="button button-secondary" type="button">
+                                Importar hallazgos CSV
+                            </button>
                             <button id="create-finding-button" class="button button-primary" type="button">
                                 Nuevo hallazgo
                             </button>
@@ -206,6 +209,56 @@
                                     </button>
                                     <button id="edit-finding-submit" class="button button-primary" type="submit">
                                         Guardar cambios
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </dialog>
+
+                    <dialog id="csv-import-dialog" class="create-finding-dialog csv-import-dialog"
+                        aria-labelledby="csv-import-heading">
+                        <form id="csv-import-form" class="create-finding-form">
+                            <div>
+                                <p class="eyebrow">IMPORTACIÓN CSV</p>
+                                <h2 id="csv-import-heading">Importar datos</h2>
+                                <p id="csv-import-description" class="muted"></p>
+                            </div>
+
+                            <label for="csv-import-file">
+                                Archivo CSV UTF-8
+                                <input id="csv-import-file" name="file" type="file" accept=".csv,text/csv"
+                                    required>
+                            </label>
+
+                            <div class="csv-import-template">
+                                <p class="muted">
+                                    Máximo 5 MiB y 1.000 filas. La validación previa no guarda cambios.
+                                </p>
+                                <button id="csv-import-template-button" class="button button-quiet" type="button">
+                                    Descargar plantilla
+                                </button>
+                            </div>
+
+                            <div id="csv-import-summary" class="csv-import-summary" role="status"
+                                aria-live="polite" hidden></div>
+
+                            <section id="csv-import-errors" class="csv-import-errors" aria-labelledby="csv-import-errors-heading"
+                                hidden>
+                                <h3 id="csv-import-errors-heading">Errores de validación</h3>
+                                <ul id="csv-import-errors-list"></ul>
+                            </section>
+
+                            <div class="create-finding-actions csv-import-actions">
+                                <p id="csv-import-message" class="message" role="status" aria-live="polite"></p>
+                                <div>
+                                    <button id="csv-import-cancel" class="button button-secondary" type="button">
+                                        Cerrar
+                                    </button>
+                                    <button id="csv-import-validate" class="button button-secondary" type="submit">
+                                        Validar archivo
+                                    </button>
+                                    <button id="csv-import-commit" class="button button-primary" type="button" hidden>
+                                        Importar filas
                                     </button>
                                 </div>
                             </div>
@@ -646,13 +699,18 @@
                                 <h2 id="assets-heading">Activos de la organización</h2>
                                 <p class="muted">Consulta los sistemas y recursos asociados a los hallazgos.</p>
                             </div>
-                            <button id="create-asset-button" class="button button-primary" type="button" hidden>
-                                Nuevo activo
-                            </button>
+                            <div class="page-heading-actions">
+                                <button id="import-assets-button" class="button button-secondary" type="button" hidden>
+                                    Importar activos CSV
+                                </button>
+                                <button id="create-asset-button" class="button button-primary" type="button" hidden>
+                                    Nuevo activo
+                                </button>
+                            </div>
                         </div>
 
                         <p id="assets-read-only-note" class="assets-read-only-note muted" hidden>
-                            Puedes consultar el inventario; la creación y edición están disponibles para el rol ADMIN.
+                            Puedes consultar el inventario; la creación, edición e importación están disponibles para el rol ADMIN.
                         </p>
 
                         <div class="asset-summary-grid" aria-label="Resumen del inventario">

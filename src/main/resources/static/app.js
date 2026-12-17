@@ -31,6 +31,12 @@ let assetCatalogVersion = 0;
 let currentFinding = null;
 let currentEditingAssetId = null;
 let findingAssetFilterId = null;
+let csvImportType = null;
+let csvImportValidatedFile = null;
+let csvImportRequestSequence = 0;
+let csvImportBusy = false;
+
+const CSV_IMPORT_MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 
 const elements = {
     loginPanel: document.querySelector("#login-panel"),
@@ -45,6 +51,7 @@ const elements = {
     organizationStatus: document.querySelector("#organization-status"),
     logoutButton: document.querySelector("#logout-button"),
     createFindingButton: document.querySelector("#create-finding-button"),
+    importFindingsButton: document.querySelector("#import-findings-button"),
     refreshButton: document.querySelector("#refresh-button"),
     createFindingDialog: document.querySelector("#create-finding-dialog"),
     createFindingForm: document.querySelector("#create-finding-form"),
@@ -97,7 +104,21 @@ const elements = {
     assetFormMessage: document.querySelector("#asset-form-message"),
     assetFormCancel: document.querySelector("#asset-form-cancel"),
     assetFormSubmit: document.querySelector("#asset-form-submit"),
+    csvImportDialog: document.querySelector("#csv-import-dialog"),
+    csvImportForm: document.querySelector("#csv-import-form"),
+    csvImportHeading: document.querySelector("#csv-import-heading"),
+    csvImportDescription: document.querySelector("#csv-import-description"),
+    csvImportFile: document.querySelector("#csv-import-file"),
+    csvImportTemplateButton: document.querySelector("#csv-import-template-button"),
+    csvImportSummary: document.querySelector("#csv-import-summary"),
+    csvImportErrors: document.querySelector("#csv-import-errors"),
+    csvImportErrorsList: document.querySelector("#csv-import-errors-list"),
+    csvImportMessage: document.querySelector("#csv-import-message"),
+    csvImportCancelButton: document.querySelector("#csv-import-cancel"),
+    csvImportValidateButton: document.querySelector("#csv-import-validate"),
+    csvImportCommitButton: document.querySelector("#csv-import-commit"),
     createAssetButton: document.querySelector("#create-asset-button"),
+    importAssetsButton: document.querySelector("#import-assets-button"),
     assetsReadOnlyNote: document.querySelector("#assets-read-only-note"),
     assetsFiltersForm: document.querySelector("#assets-filters-form"),
     assetsSearch: document.querySelector("#assets-search"),
@@ -312,6 +333,10 @@ function clearLocalSession() {
     accessToken = null;
     idToken = null;
     tokenExpiresAt = 0;
+    csvImportRequestSequence += 1;
+    csvImportType = null;
+    csvImportValidatedFile = null;
+    csvImportBusy = false;
     selectedFindingId = null;
     assetCatalogVersion += 1;
     assetCatalogLoading = null;
@@ -336,6 +361,9 @@ function clearLocalSession() {
     if (elements.assetDialog.open) {
         elements.assetDialog.close();
     }
+    if (elements.csvImportDialog.open) {
+        elements.csvImportDialog.close();
+    }
     elements.createFindingForm.reset();
     elements.createFindingMessage.textContent = "";
     elements.editFindingForm.reset();
@@ -343,6 +371,18 @@ function clearLocalSession() {
     elements.editFindingButton.disabled = true;
     elements.assetForm.reset();
     elements.assetFormMessage.textContent = "";
+    elements.csvImportForm.reset();
+    elements.csvImportSummary.hidden = true;
+    elements.csvImportErrors.hidden = true;
+    elements.csvImportErrorsList.replaceChildren();
+    elements.csvImportMessage.textContent = "";
+    elements.csvImportMessage.classList.remove("error");
+    elements.csvImportCommitButton.hidden = true;
+    elements.csvImportCommitButton.disabled = false;
+    elements.csvImportFile.disabled = false;
+    elements.csvImportTemplateButton.disabled = false;
+    elements.csvImportValidateButton.disabled = false;
+    elements.csvImportCancelButton.disabled = false;
 
     elements.organizationName.textContent = "Organización";
     elements.organizationHeading.textContent = "—";
@@ -394,6 +434,8 @@ function clearLocalSession() {
     elements.riskRankingExportButton.disabled = false;
     elements.riskRankingMessage.textContent = "";
     elements.createAssetButton.hidden = true;
+    elements.importFindingsButton.hidden = true;
+    elements.importAssetsButton.hidden = true;
     elements.assetsReadOnlyNote.hidden = true;
     elements.findingAssetFilter.hidden = true;
     elements.findingAssetFilterName.textContent = "";
@@ -525,7 +567,10 @@ async function completeLoginIfRequired() {
     return true;
 }
 
-async function apiRequest(path, { method = "GET", body } = {}) {
+async function apiRequest(
+    path,
+    { method = "GET", body, acceptedErrorStatuses = [] } = {}
+) {
     if (!accessToken) {
         throw new Error("La sesión ha terminado. Inicia sesión de nuevo.");
     }
@@ -547,8 +592,12 @@ async function apiRequest(path, { method = "GET", body } = {}) {
     };
 
     if (body !== undefined) {
-        headers["Content-Type"] = "application/json";
-        requestOptions.body = JSON.stringify(body);
+        if (body instanceof FormData) {
+            requestOptions.body = body;
+        } else {
+            headers["Content-Type"] = "application/json";
+            requestOptions.body = JSON.stringify(body);
+        }
     }
 
     const response = await fetch(path, requestOptions);
@@ -582,7 +631,7 @@ async function apiRequest(path, { method = "GET", body } = {}) {
         }
     }
 
-    if (!response.ok) {
+    if (!response.ok && !acceptedErrorStatuses.includes(response.status)) {
         throw new Error(
             responseBody?.message || `La API respondió con HTTP ${response.status}.`
         );
@@ -605,6 +654,406 @@ function apiPut(path, body) {
 
 function apiDelete(path) {
     return apiRequest(path, { method: "DELETE" });
+}
+
+function csvImportConfig(type = csvImportType) {
+    if (type === "findings") {
+        return {
+            type,
+            label: "hallazgos",
+            apiPath: "/api/v1/findings",
+            templatePath: "/api/v1/findings/import/template",
+            templateName: "findings-import-template.csv",
+            description: "Carga hallazgos nuevos. Descarga la plantilla para consultar las columnas y valores aceptados."
+        };
+    }
+
+    if (type === "assets") {
+        return {
+            type,
+            label: "activos",
+            apiPath: "/api/v1/assets",
+            templatePath: "/api/v1/assets/import/template",
+            templateName: "assets-import-template.csv",
+            description: "Carga activos en el inventario de tu organización. Descarga la plantilla para consultar las columnas y valores aceptados."
+        };
+    }
+
+    return null;
+}
+
+function canImportCsv(config) {
+    if (!config) {
+        return false;
+    }
+
+    if (config.type === "assets") {
+        return hasRealmRole("ADMIN");
+    }
+
+    return hasRealmRole("ANALYST") || hasRealmRole("ADMIN");
+}
+
+function openCsvImportDialog(type) {
+    const config = csvImportConfig(type);
+
+    if (!canImportCsv(config)) {
+        setPageMessage("Tu usuario no tiene permisos para importar este recurso.", true);
+        return;
+    }
+
+    csvImportRequestSequence += 1;
+    csvImportType = type;
+    csvImportValidatedFile = null;
+    elements.csvImportForm.reset();
+    elements.csvImportHeading.textContent = `Importar ${config.label} desde CSV`;
+    elements.csvImportDescription.textContent = config.description;
+    elements.csvImportSummary.hidden = true;
+    elements.csvImportErrors.hidden = true;
+    elements.csvImportErrorsList.replaceChildren();
+    elements.csvImportCommitButton.hidden = true;
+    elements.csvImportCommitButton.disabled = false;
+    elements.csvImportValidateButton.hidden = false;
+    elements.csvImportValidateButton.disabled = false;
+    elements.csvImportFile.disabled = false;
+    elements.csvImportTemplateButton.disabled = false;
+    elements.csvImportCancelButton.disabled = false;
+    setMessage(elements.csvImportMessage, "");
+    csvImportBusy = false;
+    elements.csvImportDialog.showModal();
+    elements.csvImportFile.focus();
+}
+
+function resetCsvImportValidation() {
+    csvImportRequestSequence += 1;
+    csvImportValidatedFile = null;
+    elements.csvImportSummary.hidden = true;
+    elements.csvImportErrors.hidden = true;
+    elements.csvImportErrorsList.replaceChildren();
+    elements.csvImportCommitButton.hidden = true;
+    setMessage(elements.csvImportMessage, "");
+}
+
+function setCsvImportBusy(isBusy) {
+    csvImportBusy = isBusy;
+    elements.csvImportFile.disabled = isBusy;
+    elements.csvImportTemplateButton.disabled = isBusy;
+    elements.csvImportValidateButton.disabled = isBusy;
+    elements.csvImportCancelButton.disabled = isBusy;
+    elements.csvImportCommitButton.disabled = isBusy;
+}
+
+function csvImportErrorFieldLabel(field) {
+    const labels = {
+        file: "archivo",
+        header: "cabecera",
+        columns: "columnas",
+        title: "título",
+        description: "descripción",
+        severity: "severidad",
+        assetId: "activo",
+        dueAt: "fecha límite",
+        name: "nombre",
+        identifier: "identificador",
+        type: "tipo",
+        environment: "entorno",
+        criticality: "criticidad"
+    };
+
+    return labels[field] || field || "archivo";
+}
+
+function renderCsvImportResponse(response) {
+    const errors = Array.isArray(response?.errors) ? response.errors : [];
+    elements.csvImportErrorsList.replaceChildren();
+    elements.csvImportCommitButton.hidden = true;
+    csvImportValidatedFile = null;
+
+    if (errors.length > 0) {
+        errors.forEach((error) => {
+            const item = document.createElement("li");
+            const rowNumber = Number(error?.rowNumber);
+            const rowLabel = Number.isInteger(rowNumber) && rowNumber > 0
+                ? `Fila ${rowNumber}`
+                : "Archivo";
+            const fieldLabel = csvImportErrorFieldLabel(error?.field);
+            item.textContent = `${rowLabel} · ${fieldLabel}: ${error?.message || "Error de validación"}`;
+            elements.csvImportErrorsList.append(item);
+        });
+
+        elements.csvImportSummary.hidden = true;
+        elements.csvImportErrors.hidden = false;
+        setMessage(
+            elements.csvImportMessage,
+            `Se han encontrado ${formatNumber(errors.length)} errores. Corrige el CSV y vuelve a validarlo.`,
+            true
+        );
+        return false;
+    }
+
+    const validatedCount = Number(response?.validatedCount) || 0;
+    const importedCount = Number(response?.importedCount) || 0;
+    elements.csvImportSummary.textContent = response?.dryRun
+        ? `Validación correcta. ${formatNumber(validatedCount)} filas listas para importar. Todavía no se ha guardado ningún registro.`
+        : `Importación completada. Se han creado ${formatNumber(importedCount)} registros.`;
+    elements.csvImportSummary.hidden = false;
+    elements.csvImportErrors.hidden = true;
+    setMessage(elements.csvImportMessage, "");
+
+    return response?.dryRun === true && validatedCount > 0;
+}
+
+function createCsvImportFormData(file) {
+    const formData = new FormData();
+    formData.append("file", file, file.name);
+    return formData;
+}
+
+async function submitCsvImport(file, dryRun) {
+    const config = csvImportConfig();
+
+    if (!canImportCsv(config)) {
+        throw new Error("Tu usuario no tiene permisos para importar este recurso.");
+    }
+
+    const query = new URLSearchParams({ dryRun: String(dryRun) });
+    const response = await apiRequest(
+        `${config.apiPath}/import?${query}`,
+        {
+            method: "POST",
+            body: createCsvImportFormData(file),
+            acceptedErrorStatuses: [422]
+        }
+    );
+
+    if (!response || !Array.isArray(response.errors)) {
+        throw new Error("La API devolvió una respuesta de importación no válida.");
+    }
+
+    return response;
+}
+
+async function validateCsvImport(event) {
+    event.preventDefault();
+
+    const config = csvImportConfig();
+    const file = elements.csvImportFile.files?.[0];
+
+    if (!canImportCsv(config)) {
+        setMessage(elements.csvImportMessage, "Tu usuario no tiene permisos para importar este recurso.", true);
+        return;
+    }
+
+    if (!file) {
+        setMessage(elements.csvImportMessage, "Selecciona un fichero CSV.", true);
+        return;
+    }
+
+    if (file.size > CSV_IMPORT_MAX_FILE_SIZE_BYTES) {
+        setMessage(elements.csvImportMessage, "El fichero supera el límite de 5 MiB.", true);
+        return;
+    }
+
+    csvImportValidatedFile = null;
+    elements.csvImportCommitButton.hidden = true;
+    elements.csvImportSummary.hidden = true;
+    elements.csvImportErrors.hidden = true;
+    elements.csvImportErrorsList.replaceChildren();
+
+    const requestSequence = ++csvImportRequestSequence;
+    setCsvImportBusy(true);
+    setMessage(elements.csvImportMessage, "Validando el archivo sin guardar cambios…");
+
+    try {
+        const response = await submitCsvImport(file, true);
+
+        if (requestSequence !== csvImportRequestSequence || !elements.csvImportDialog.open) {
+            return;
+        }
+
+        if (response.dryRun !== true) {
+            throw new Error("La API no confirmó la validación previa.");
+        }
+
+        if (renderCsvImportResponse(response)) {
+            csvImportValidatedFile = file;
+            elements.csvImportCommitButton.hidden = false;
+        } else if (response.errors.length === 0) {
+            setMessage(elements.csvImportMessage, "El archivo no contiene filas para importar.", true);
+        }
+    } catch (error) {
+        if (requestSequence === csvImportRequestSequence && elements.csvImportDialog.open) {
+            setMessage(
+                elements.csvImportMessage,
+                error.message || "No se pudo validar el fichero CSV.",
+                true
+            );
+        } else if (!accessToken) {
+            setLoginMessage(error.message || "La sesión ha caducado. Inicia sesión de nuevo.", true);
+        }
+    } finally {
+        if (requestSequence === csvImportRequestSequence) {
+            setCsvImportBusy(false);
+        }
+    }
+}
+
+async function commitCsvImport() {
+    const config = csvImportConfig();
+    const file = elements.csvImportFile.files?.[0];
+
+    if (!canImportCsv(config)) {
+        setMessage(elements.csvImportMessage, "Tu usuario no tiene permisos para importar este recurso.", true);
+        return;
+    }
+
+    if (!file || file !== csvImportValidatedFile) {
+        setMessage(elements.csvImportMessage, "Vuelve a validar el fichero antes de importarlo.", true);
+        elements.csvImportCommitButton.hidden = true;
+        return;
+    }
+
+    const requestSequence = ++csvImportRequestSequence;
+    setCsvImportBusy(true);
+    setMessage(elements.csvImportMessage, "Importando filas validadas…");
+
+    try {
+        const response = await submitCsvImport(file, false);
+
+        if (requestSequence !== csvImportRequestSequence || !elements.csvImportDialog.open) {
+            return;
+        }
+
+        if (response.errors.length > 0) {
+            renderCsvImportResponse(response);
+            return;
+        }
+
+        if (response.dryRun !== false || Number(response.importedCount) < 1) {
+            throw new Error("La API no confirmó la creación de registros.");
+        }
+
+        const importedCount = Number(response.importedCount) || 0;
+        const importedType = config.type;
+        elements.csvImportDialog.close();
+
+        if (importedType === "findings") {
+            currentPage = 0;
+            await loadDashboard();
+            const refreshFailed = elements.pageMessage.classList.contains("error");
+            const refreshDetail = refreshFailed
+                ? ` El panel no se ha podido actualizar. ${elements.pageMessage.textContent}`
+                : "";
+            setPageMessage(
+                `Se han importado ${formatNumber(importedCount)} hallazgos.${refreshDetail}`,
+                refreshFailed
+            );
+        } else {
+            assetsCurrentPage = 0;
+            riskRankingPage = 0;
+            invalidateAssetCatalog();
+            await Promise.all([loadAssets(), loadAssetRiskRanking()]);
+            setPageMessage(`Se han importado ${formatNumber(importedCount)} activos.`);
+        }
+    } catch (error) {
+        if (requestSequence === csvImportRequestSequence && elements.csvImportDialog.open) {
+            setMessage(
+                elements.csvImportMessage,
+                error.message || "No se pudo completar la importación.",
+                true
+            );
+        } else if (!accessToken) {
+            setLoginMessage(error.message || "La sesión ha caducado. Inicia sesión de nuevo.", true);
+        }
+    } finally {
+        if (requestSequence === csvImportRequestSequence) {
+            setCsvImportBusy(false);
+        }
+    }
+}
+
+async function downloadCsvImportTemplate() {
+    const config = csvImportConfig();
+
+    if (!canImportCsv(config)) {
+        setMessage(elements.csvImportMessage, "Tu usuario no tiene permisos para descargar esta plantilla.", true);
+        return;
+    }
+
+    if (!accessToken) {
+        setMessage(elements.csvImportMessage, "La sesión ha terminado. Inicia sesión de nuevo.", true);
+        return;
+    }
+
+    if (tokenExpiresAt > 0 && Date.now() >= tokenExpiresAt - 5000) {
+        clearLocalSession();
+        setLoginMessage("El token ha caducado. Inicia sesión de nuevo.", true);
+        return;
+    }
+
+    const requestSequence = ++csvImportRequestSequence;
+    elements.csvImportTemplateButton.disabled = true;
+    setMessage(elements.csvImportMessage, "Preparando la plantilla…");
+
+    try {
+        const response = await fetch(config.templatePath, {
+            method: "GET",
+            cache: "no-store",
+            headers: {
+                Accept: "text/csv",
+                Authorization: `Bearer ${accessToken}`
+            }
+        });
+
+        if (response.status === 401) {
+            clearLocalSession();
+            throw new Error("La sesión ha caducado. Inicia sesión de nuevo.");
+        }
+
+        if (response.status === 403) {
+            throw new Error("Tu usuario no tiene permisos para descargar esta plantilla.");
+        }
+
+        if (response.status === 429) {
+            const retryAfter = response.headers.get("Retry-After");
+            throw new Error(
+                retryAfter
+                    ? `Se ha alcanzado el límite de peticiones. Espera ${retryAfter} segundos.`
+                    : "Se ha alcanzado el límite de peticiones. Inténtalo más tarde."
+            );
+        }
+
+        if (!response.ok) {
+            throw new Error(`La API respondió con HTTP ${response.status}.`);
+        }
+
+        const blob = await response.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = objectUrl;
+        link.download = config.templateName;
+        link.hidden = true;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+
+        if (requestSequence === csvImportRequestSequence && elements.csvImportDialog.open) {
+            setMessage(elements.csvImportMessage, "Plantilla descargada.");
+        }
+    } catch (error) {
+        if (elements.csvImportDialog.open) {
+            setMessage(
+                elements.csvImportMessage,
+                error.message || "No se pudo descargar la plantilla CSV.",
+                true
+            );
+        } else if (!accessToken) {
+            setLoginMessage(error.message || "La sesión ha caducado. Inicia sesión de nuevo.", true);
+        }
+    } finally {
+        elements.csvImportTemplateButton.disabled = false;
+    }
 }
 
 function renderCreateFindingAssetOptions() {
@@ -661,6 +1110,12 @@ async function loadAssetCatalog() {
 
     assetsById = loadedAssets;
     assetCatalogLoaded = true;
+}
+
+function invalidateAssetCatalog() {
+    assetCatalogVersion += 1;
+    assetCatalogLoading = null;
+    assetCatalogLoaded = false;
 }
 
 async function ensureAssetCatalogLoaded() {
@@ -1067,6 +1522,7 @@ function renderAssets(pageResponse, summary) {
     const isAdmin = hasRealmRole("ADMIN");
 
     elements.createAssetButton.hidden = !isAdmin;
+    elements.importAssetsButton.hidden = !isAdmin;
     elements.assetsReadOnlyNote.hidden = isAdmin;
     elements.assetsTotal.textContent = formatNumber(summary.total);
     elements.assetsActive.textContent = formatNumber(byStatus.ACTIVE);
@@ -2388,6 +2844,9 @@ function showDashboard() {
     elements.loginPanel.hidden = true;
     elements.dashboard.hidden = false;
     elements.connectedUser.hidden = false;
+    elements.importFindingsButton.hidden =
+        !hasRealmRole("ANALYST") && !hasRealmRole("ADMIN");
+    elements.importAssetsButton.hidden = !hasRealmRole("ADMIN");
 }
 
 function beginLogout() {
@@ -2412,6 +2871,43 @@ elements.loginButton.addEventListener("click", beginLogin);
 elements.logoutButton.addEventListener("click", beginLogout);
 
 elements.createFindingButton.addEventListener("click", openCreateFindingDialog);
+
+elements.importFindingsButton.addEventListener("click", () => openCsvImportDialog("findings"));
+
+elements.importAssetsButton.addEventListener("click", () => openCsvImportDialog("assets"));
+
+elements.csvImportFile.addEventListener("change", resetCsvImportValidation);
+
+elements.csvImportForm.addEventListener("submit", validateCsvImport);
+
+elements.csvImportTemplateButton.addEventListener("click", downloadCsvImportTemplate);
+
+elements.csvImportCommitButton.addEventListener("click", commitCsvImport);
+
+elements.csvImportCancelButton.addEventListener("click", () => {
+    if (!csvImportBusy) {
+        elements.csvImportDialog.close();
+    }
+});
+
+elements.csvImportDialog.addEventListener("cancel", (event) => {
+    if (csvImportBusy) {
+        event.preventDefault();
+    }
+});
+
+elements.csvImportDialog.addEventListener("close", () => {
+    csvImportRequestSequence += 1;
+    csvImportType = null;
+    csvImportValidatedFile = null;
+    setCsvImportBusy(false);
+    elements.csvImportForm.reset();
+    elements.csvImportSummary.hidden = true;
+    elements.csvImportErrors.hidden = true;
+    elements.csvImportErrorsList.replaceChildren();
+    setMessage(elements.csvImportMessage, "");
+    elements.csvImportCommitButton.hidden = true;
+});
 
 elements.createFindingCancel.addEventListener("click", () => {
     elements.createFindingDialog.close();

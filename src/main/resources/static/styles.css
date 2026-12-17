@@ -249,6 +249,10 @@ h2 {
     box-shadow: 0 24px 80px rgba(0, 0, 0, 0.48);
 }
 
+.csv-import-dialog {
+    width: min(720px, calc(100vw - 32px));
+}
+
 .create-finding-dialog::backdrop {
     background: rgba(3, 8, 15, 0.76);
     backdrop-filter: blur(4px);
@@ -332,6 +336,66 @@ h2 {
     gap: 8px;
 }
 
+.csv-import-template {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px;
+    border: 1px solid rgba(145, 160, 183, 0.16);
+    border-radius: 8px;
+    background: rgba(8, 17, 29, 0.58);
+}
+
+.csv-import-template .muted {
+    margin: 0;
+}
+
+.csv-import-summary {
+    padding: 12px;
+    border: 1px solid rgba(68, 209, 161, 0.24);
+    border-radius: 8px;
+    background: rgba(68, 209, 161, 0.08);
+    color: #a4ead1;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.csv-import-errors {
+    padding: 14px;
+    border: 1px solid rgba(255, 111, 125, 0.26);
+    border-radius: 8px;
+    background: rgba(255, 111, 125, 0.06);
+}
+
+.csv-import-errors h3 {
+    margin: 0 0 9px;
+    color: #ff9aa4;
+    font-size: 12px;
+}
+
+.csv-import-errors ul {
+    display: grid;
+    max-height: 220px;
+    gap: 7px;
+    margin: 0;
+    padding-left: 18px;
+    overflow: auto;
+    color: #e7b6bc;
+    font-size: 11px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+
+.csv-import-errors li::marker {
+    color: #ff818d;
+}
+
+.csv-import-actions > div {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
 .create-finding-form :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 3px;
@@ -353,6 +417,11 @@ h2 {
 
     .create-finding-actions > div {
         justify-content: flex-end;
+    }
+
+    .csv-import-template {
+        align-items: stretch;
+        flex-direction: column;
     }
 }
 
