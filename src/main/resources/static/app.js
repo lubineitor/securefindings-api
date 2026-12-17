@@ -9,6 +9,9 @@ let idToken = null;
 let tokenExpiresAt = 0;
 let currentPage = 0;
 let totalPages = 0;
+let dueSoonRequestSequence = 0;
+let dueSoonPage = 0;
+let dueSoonTotalPages = 0;
 let selectedFindingId = null;
 let auditCurrentPage = 0;
 let auditTotalPages = 0;
@@ -60,6 +63,17 @@ const elements = {
     inProgressFindings: document.querySelector("#in-progress-findings"),
     resolvedFindings: document.querySelector("#resolved-findings"),
     severityChart: document.querySelector("#severity-chart"),
+    dueSoonDays: document.querySelector("#due-soon-days"),
+    dueSoonRefresh: document.querySelector("#due-soon-refresh"),
+    dueSoonTotal: document.querySelector("#due-soon-total"),
+    dueSoonOpen: document.querySelector("#due-soon-open"),
+    dueSoonInProgress: document.querySelector("#due-soon-in-progress"),
+    dueSoonList: document.querySelector("#due-soon-list"),
+    dueSoonMessage: document.querySelector("#due-soon-message"),
+    dueSoonCaption: document.querySelector("#due-soon-caption"),
+    dueSoonPageLabel: document.querySelector("#due-soon-page-label"),
+    dueSoonPreviousPage: document.querySelector("#due-soon-previous-page"),
+    dueSoonNextPage: document.querySelector("#due-soon-next-page"),
     filtersForm: document.querySelector("#filters-form"),
     searchInput: document.querySelector("#search-input"),
     severityFilter: document.querySelector("#severity-filter"),
@@ -142,6 +156,7 @@ const auditActionLabels = {
 const overviewSections = [
     document.querySelector("#resumen"),
     document.querySelector(".summary-grid"),
+    document.querySelector("#due-soon-panel"),
     document.querySelector(".content-grid"),
     document.querySelector("#hallazgos"),
     document.querySelector(".page-footer")
@@ -230,6 +245,21 @@ function clearLocalSession() {
     elements.inProgressFindings.textContent = "—";
     elements.resolvedFindings.textContent = "—";
     elements.severityChart.replaceChildren();
+    dueSoonRequestSequence += 1;
+    dueSoonPage = 0;
+    dueSoonTotalPages = 0;
+    elements.dueSoonDays.value = "7";
+    elements.dueSoonDays.disabled = false;
+    elements.dueSoonRefresh.disabled = false;
+    elements.dueSoonTotal.textContent = "—";
+    elements.dueSoonOpen.textContent = "Abiertos: —";
+    elements.dueSoonInProgress.textContent = "En curso: —";
+    elements.dueSoonCaption.textContent = "Hallazgos abiertos o en curso con fecha límite durante los próximos 7 días.";
+    elements.dueSoonList.replaceChildren();
+    elements.dueSoonMessage.textContent = "";
+    elements.dueSoonPageLabel.textContent = "Página 1 de 1";
+    elements.dueSoonPreviousPage.disabled = true;
+    elements.dueSoonNextPage.disabled = true;
     elements.findingsTableBody.replaceChildren();
     elements.findingDetail.hidden = true;
     elements.detailTitle.textContent = "—";
@@ -781,6 +811,103 @@ function renderOrganization(organization) {
     elements.organizationHeading.textContent = name;
     elements.organizationSlug.textContent = organization.slug || "—";
     elements.organizationStatus.textContent = organization.status || "—";
+}
+
+function formatDueSoonDate(value) {
+    const parsedDate = new Date(value);
+    if (Number.isNaN(parsedDate.getTime())) {
+        return formatDate(value);
+    }
+
+    const today = new Date();
+    const todayUtc = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+    const dueDayUtc = Date.UTC(
+        parsedDate.getFullYear(),
+        parsedDate.getMonth(),
+        parsedDate.getDate()
+    );
+    const daysUntil = Math.round((dueDayUtc - todayUtc) / 86_400_000);
+
+    if (daysUntil <= 0) {
+        return `Vence hoy · ${formatDate(value)}`;
+    }
+    if (daysUntil === 1) {
+        return `Mañana · ${formatDate(value)}`;
+    }
+    return `En ${daysUntil} días · ${formatDate(value)}`;
+}
+
+function renderDueSoon(summary, pageResponse, days) {
+    const byStatus = summary.byStatus || {};
+    const findings = Array.isArray(pageResponse.content) ? pageResponse.content : [];
+    dueSoonPage = Number(pageResponse.page) || 0;
+    dueSoonTotalPages = Number(pageResponse.totalPages) || 0;
+
+    elements.dueSoonTotal.textContent = formatNumber(summary.total);
+    elements.dueSoonOpen.textContent = `Abiertos: ${formatNumber(byStatus.OPEN)}`;
+    elements.dueSoonInProgress.textContent = `En curso: ${formatNumber(byStatus.IN_PROGRESS)}`;
+    elements.dueSoonCaption.textContent =
+        `Hallazgos abiertos o en curso con fecha límite durante los próximos ${days} días.`;
+    elements.dueSoonPageLabel.textContent =
+        `Página ${dueSoonPage + 1} de ${Math.max(1, dueSoonTotalPages)}`;
+    elements.dueSoonPreviousPage.disabled = dueSoonPage <= 0;
+    elements.dueSoonNextPage.disabled =
+        dueSoonTotalPages === 0 || dueSoonPage + 1 >= dueSoonTotalPages;
+    elements.dueSoonMessage.textContent = "";
+    elements.dueSoonMessage.classList.remove("error");
+    elements.dueSoonList.replaceChildren();
+
+    if (findings.length === 0) {
+        const empty = document.createElement("li");
+        empty.className = "due-soon-empty";
+        empty.textContent = "No hay hallazgos próximos a vencer en este periodo.";
+        elements.dueSoonList.append(empty);
+        return;
+    }
+
+    findings.forEach((finding) => {
+        const item = document.createElement("li");
+        item.className = "due-soon-item";
+
+        const openButton = document.createElement("button");
+        openButton.type = "button";
+        openButton.className = "due-soon-open-button";
+        openButton.dataset.dueFindingId = String(finding.id || "");
+        openButton.disabled = !finding.id;
+        openButton.setAttribute(
+            "aria-label",
+            `Abrir ${finding.title || "hallazgo"}, con fecha límite ${formatDate(finding.dueAt)}`
+        );
+
+        const title = document.createElement("strong");
+        title.textContent = finding.title || "Sin título";
+        const dueDate = document.createElement("span");
+        dueDate.className = "due-soon-date";
+        dueDate.textContent = formatDueSoonDate(finding.dueAt);
+        openButton.append(title, dueDate);
+
+        const linkedAsset = finding.assetId ? assetsById.get(finding.assetId) : null;
+        const asset = document.createElement("span");
+        asset.className = "due-soon-asset muted";
+        asset.textContent = linkedAsset?.name || (finding.assetId ? "Activo asociado" : "Sin activo asociado");
+
+        const badges = document.createElement("div");
+        badges.className = "due-soon-badges";
+        badges.append(
+            createBadge(finding.severity, severityLabels, ""),
+            createBadge(finding.status, statusLabels, "")
+        );
+
+        item.append(openButton, asset, badges);
+        elements.dueSoonList.append(item);
+    });
+
+    if (Number(pageResponse.totalElements) > findings.length) {
+        const more = document.createElement("li");
+        more.className = "due-soon-more muted";
+        more.textContent = `${formatNumber(pageResponse.totalElements)} hallazgos en total · 5 por página.`;
+        elements.dueSoonList.append(more);
+    }
 }
 
 function createTextCell(value, className = "") {
@@ -1415,9 +1542,75 @@ async function loadFindings() {
     renderFindings(response);
 }
 
+async function loadDueSoon() {
+    const requestSequence = ++dueSoonRequestSequence;
+    const days = Number(elements.dueSoonDays.value);
+    if (!Number.isInteger(days) || days < 1 || days > 90) {
+        setMessage(elements.dueSoonMessage, "El periodo seleccionado no es válido.", true);
+        return;
+    }
+
+    elements.dueSoonDays.disabled = true;
+    elements.dueSoonRefresh.disabled = true;
+    elements.dueSoonPreviousPage.disabled = true;
+    elements.dueSoonNextPage.disabled = true;
+    elements.dueSoonTotal.textContent = "—";
+    elements.dueSoonOpen.textContent = "Abiertos: —";
+    elements.dueSoonInProgress.textContent = "En curso: —";
+    elements.dueSoonPageLabel.textContent = "Actualizando…";
+    elements.dueSoonCaption.textContent =
+        `Hallazgos abiertos o en curso con fecha límite durante los próximos ${days} días.`;
+    elements.dueSoonMessage.textContent = "Cargando vencimientos…";
+    elements.dueSoonMessage.classList.remove("error");
+    elements.dueSoonList.replaceChildren();
+    const loading = document.createElement("li");
+    loading.className = "due-soon-empty";
+    loading.textContent = "Consultando hallazgos próximos a vencer…";
+    elements.dueSoonList.append(loading);
+
+    const query = new URLSearchParams({ days: String(days) });
+
+    try {
+        const [summary, pageResponse] = await Promise.all([
+            apiGet(`/api/v1/findings/due-soon/summary?${query}`),
+            apiGet(`/api/v1/findings/due-soon?${query}&page=${dueSoonPage}&size=5`)
+        ]);
+
+        if (requestSequence !== dueSoonRequestSequence) {
+            return;
+        }
+
+        renderDueSoon(summary, pageResponse, days);
+    } catch (error) {
+        if (requestSequence === dueSoonRequestSequence) {
+            dueSoonPage = 0;
+            dueSoonTotalPages = 0;
+            elements.dueSoonPageLabel.textContent = "Página 1 de 1";
+            const empty = document.createElement("li");
+            empty.className = "due-soon-empty";
+            empty.textContent = "No se pudieron cargar los vencimientos.";
+            elements.dueSoonList.replaceChildren(empty);
+            setMessage(
+                elements.dueSoonMessage,
+                error.message || "No se pudieron cargar los vencimientos.",
+                true
+            );
+        }
+    } finally {
+        if (requestSequence === dueSoonRequestSequence) {
+            elements.dueSoonDays.disabled = false;
+            elements.dueSoonRefresh.disabled = false;
+            elements.dueSoonPreviousPage.disabled = dueSoonPage <= 0;
+            elements.dueSoonNextPage.disabled =
+                dueSoonTotalPages === 0 || dueSoonPage + 1 >= dueSoonTotalPages;
+        }
+    }
+}
+
 async function loadDashboard() {
     setPageMessage("Cargando datos…");
     elements.refreshButton.disabled = true;
+    dueSoonPage = 0;
 
     try {
         const [organization, summary] = await Promise.all([
@@ -1433,6 +1626,7 @@ async function loadDashboard() {
 
         renderOrganization(organization);
         renderSummary(summary);
+        await loadDueSoon();
         await loadFindings();
         setPageMessage("");
     } catch (error) {
@@ -1492,6 +1686,37 @@ elements.editFindingCancel.addEventListener("click", () => {
 elements.editFindingForm.addEventListener("submit", submitFindingEdit);
 
 elements.refreshButton.addEventListener("click", loadDashboard);
+
+elements.dueSoonRefresh.addEventListener("click", loadDueSoon);
+
+elements.dueSoonDays.addEventListener("change", () => {
+    dueSoonPage = 0;
+    loadDueSoon();
+});
+
+elements.dueSoonPreviousPage.addEventListener("click", () => {
+    if (dueSoonPage > 0) {
+        dueSoonPage -= 1;
+        loadDueSoon();
+    }
+});
+
+elements.dueSoonNextPage.addEventListener("click", () => {
+    if (dueSoonPage + 1 < dueSoonTotalPages) {
+        dueSoonPage += 1;
+        loadDueSoon();
+    }
+});
+
+elements.dueSoonList.addEventListener("click", (event) => {
+    const target = event.target instanceof Element
+        ? event.target.closest("[data-due-finding-id]")
+        : null;
+
+    if (target?.dataset.dueFindingId) {
+        openFindingDetail(target.dataset.dueFindingId);
+    }
+});
 
 elements.filtersForm.addEventListener("submit", async (event) => {
     event.preventDefault();
