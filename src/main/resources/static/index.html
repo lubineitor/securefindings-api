@@ -670,6 +670,83 @@
                             </article>
                         </div>
 
+                        <section class="risk-ranking-section" aria-labelledby="risk-ranking-heading">
+                            <div class="risk-ranking-heading">
+                                <div>
+                                    <p class="eyebrow">PRIORIZACIÓN</p>
+                                    <h3 id="risk-ranking-heading">Ranking de riesgo</h3>
+                                    <p class="muted">
+                                        Recursos activos ordenados por número de hallazgos abiertos y severidad.
+                                    </p>
+                                </div>
+                                <button id="risk-ranking-export-button" class="button button-secondary" type="button">
+                                    Exportar CSV
+                                </button>
+                            </div>
+
+                            <form id="risk-ranking-filters-form" class="risk-ranking-filters">
+                                <label for="risk-ranking-environment">
+                                    Entorno
+                                    <select id="risk-ranking-environment" name="environment">
+                                        <option value="">Todos</option>
+                                        <option value="PRODUCTION">Producción</option>
+                                        <option value="STAGING">Preproducción</option>
+                                        <option value="TEST">Pruebas</option>
+                                        <option value="DEVELOPMENT">Desarrollo</option>
+                                        <option value="OTHER">Otro</option>
+                                    </select>
+                                </label>
+                                <label for="risk-ranking-criticality">
+                                    Criticidad del activo
+                                    <select id="risk-ranking-criticality" name="criticality">
+                                        <option value="">Todas</option>
+                                        <option value="CRITICAL">Crítica</option>
+                                        <option value="HIGH">Alta</option>
+                                        <option value="MEDIUM">Media</option>
+                                        <option value="LOW">Baja</option>
+                                    </select>
+                                </label>
+                                <button class="button button-primary" type="submit">Aplicar</button>
+                            </form>
+
+                            <div class="table-wrap">
+                                <table class="risk-ranking-table">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Posición</th>
+                                            <th scope="col">Activo</th>
+                                            <th scope="col">Criticidad</th>
+                                            <th scope="col">Abiertos</th>
+                                            <th scope="col">Críticos</th>
+                                            <th scope="col">Altos</th>
+                                            <th scope="col">Medios</th>
+                                            <th scope="col">Bajos</th>
+                                            <th scope="col">Acción</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="risk-ranking-table-body">
+                                        <tr>
+                                            <td colspan="9" class="table-empty">
+                                                Abre Activos para calcular el ranking.
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="pagination risk-ranking-pagination">
+                                <span id="risk-ranking-page-label" class="muted">Página 1 de 1</span>
+                                <div class="pagination-actions">
+                                    <button id="risk-ranking-previous-page" class="button button-secondary"
+                                        type="button" disabled>Anterior</button>
+                                    <button id="risk-ranking-next-page" class="button button-secondary"
+                                        type="button" disabled>Siguiente</button>
+                                </div>
+                            </div>
+                            <p id="risk-ranking-message" class="message risk-ranking-message"
+                                role="status" aria-live="polite"></p>
+                        </section>
+
                         <form id="assets-filters-form" class="asset-filters">
                             <label class="asset-filter-search">
                                 <span>Buscar</span>
