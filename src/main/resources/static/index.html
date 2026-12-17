@@ -251,6 +251,32 @@
                                 </div>
                             </div>
 
+                            <section class="detail-status-section" aria-labelledby="asset-link-heading">
+                                <div>
+                                    <h3 id="asset-link-heading">Gestionar activo vinculado</h3>
+                                    <p class="muted">
+                                        Selecciona un activo disponible o elige «Sin activo asociado» para quitarlo.
+                                    </p>
+                                </div>
+
+                                <form id="asset-link-form" class="status-form">
+                                    <label for="asset-link-select">
+                                        Activo
+                                        <select id="asset-link-select" name="assetId" disabled>
+                                            <option value="">Sin activo asociado</option>
+                                        </select>
+                                    </label>
+
+                                    <div class="status-form-actions">
+                                        <p id="asset-link-message" class="message" role="status" aria-live="polite"></p>
+                                        <button id="asset-link-submit" class="button button-primary" type="submit"
+                                            disabled>
+                                            Guardar asociación
+                                        </button>
+                                    </div>
+                                </form>
+                            </section>
+
                             <section class="detail-status-section" aria-labelledby="status-form-heading">
                                 <div>
                                     <h3 id="status-form-heading">Actualizar estado</h3>
