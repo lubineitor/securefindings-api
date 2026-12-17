@@ -15,6 +15,10 @@ let auditTotalPages = 0;
 let commentsCurrentPage = 0;
 let commentsTotalPages = 0;
 let findingListNeedsRefresh = false;
+let assetsById = new Map();
+let assetCatalogLoaded = false;
+let assetCatalogLoading = null;
+let assetCatalogVersion = 0;
 
 const elements = {
     loginPanel: document.querySelector("#login-panel"),
@@ -33,6 +37,7 @@ const elements = {
     createFindingForm: document.querySelector("#create-finding-form"),
     createFindingTitle: document.querySelector("#create-finding-name"),
     createFindingDescription: document.querySelector("#create-finding-description"),
+    createFindingAsset: document.querySelector("#create-finding-asset"),
     createFindingSeverity: document.querySelector("#create-finding-severity"),
     createFindingDueAt: document.querySelector("#create-finding-due-at"),
     createFindingCancel: document.querySelector("#create-finding-cancel"),
@@ -180,6 +185,10 @@ function clearLocalSession() {
     idToken = null;
     tokenExpiresAt = 0;
     selectedFindingId = null;
+    assetCatalogVersion += 1;
+    assetCatalogLoading = null;
+    assetCatalogLoaded = false;
+    assetsById = new Map();
 
     elements.dashboard.hidden = true;
     elements.connectedUser.hidden = true;
@@ -398,13 +407,104 @@ function apiPost(path, body) {
     return apiRequest(path, { method: "POST", body });
 }
 
-function openCreateFindingDialog() {
+function renderCreateFindingAssetOptions() {
+    const noAssetOption = document.createElement("option");
+    noAssetOption.value = "";
+    noAssetOption.textContent = "Sin activo asociado";
+
+    const activeAssets = [...assetsById.values()]
+        .filter((asset) => asset.status === "ACTIVE")
+        .sort((left, right) => left.name.localeCompare(right.name, "es"));
+
+    if (activeAssets.length === 0) {
+        noAssetOption.textContent = "No hay activos activos disponibles";
+    }
+
+    const options = [noAssetOption];
+    activeAssets.forEach((asset) => {
+        const option = document.createElement("option");
+        option.value = asset.id;
+        option.textContent = asset.identifier
+            ? `${asset.name} · ${asset.identifier}`
+            : asset.name;
+        options.push(option);
+    });
+
+    elements.createFindingAsset.replaceChildren(...options);
+}
+
+async function loadAssetCatalog() {
+    const requestVersion = assetCatalogVersion;
+    const loadedAssets = new Map();
+    let page = 0;
+    let totalPages = 1;
+
+    while (page < totalPages) {
+        const response = await apiGet(`/api/v1/assets?page=${page}&size=100`);
+        if (!Array.isArray(response.content)) {
+            throw new Error("La API devolvió un formato de activos no válido.");
+        }
+
+        response.content.forEach((asset) => {
+            if (asset?.id) {
+                loadedAssets.set(asset.id, asset);
+            }
+        });
+
+        totalPages = Number(response.totalPages) || 0;
+        page += 1;
+    }
+
+    if (requestVersion !== assetCatalogVersion) {
+        return;
+    }
+
+    assetsById = loadedAssets;
+    assetCatalogLoaded = true;
+}
+
+async function ensureAssetCatalogLoaded() {
+    if (assetCatalogLoaded) {
+        return;
+    }
+
+    if (!assetCatalogLoading) {
+        assetCatalogLoading = loadAssetCatalog();
+    }
+
+    const loading = assetCatalogLoading;
+    try {
+        await loading;
+    } finally {
+        if (assetCatalogLoading === loading) {
+            assetCatalogLoading = null;
+        }
+    }
+}
+
+async function openCreateFindingDialog() {
     elements.createFindingForm.reset();
     elements.createFindingMessage.textContent = "";
     elements.createFindingMessage.classList.remove("error");
     elements.createFindingSubmitButton.disabled = false;
+    elements.createFindingAsset.disabled = true;
+    elements.createFindingAsset.replaceChildren(new Option("Cargando activos…", ""));
     elements.createFindingDialog.showModal();
     elements.createFindingTitle.focus();
+
+    try {
+        await ensureAssetCatalogLoaded();
+        renderCreateFindingAssetOptions();
+    } catch (error) {
+        renderCreateFindingAssetOptions();
+        setMessage(
+            elements.createFindingMessage,
+            error.message || "No se pudieron cargar los activos; puedes continuar sin asociar uno.",
+            true
+        );
+    } finally {
+        elements.createFindingAsset.disabled = false;
+    }
 }
 
 async function submitFindingCreation(event) {
@@ -412,6 +512,7 @@ async function submitFindingCreation(event) {
 
     const title = elements.createFindingTitle.value.trim();
     const description = elements.createFindingDescription.value.trim();
+    const assetId = elements.createFindingAsset.value || null;
     const severity = elements.createFindingSeverity.value;
     const dueAtValue = elements.createFindingDueAt.value;
 
@@ -439,7 +540,7 @@ async function submitFindingCreation(event) {
             title,
             description,
             severity,
-            assetId: null,
+            assetId,
             dueAt
         });
 
@@ -621,12 +722,14 @@ function renderFindings(pageResponse) {
             );
 
             const createdCell = createTextCell(formatDate(finding.createdAt));
-
+            const linkedAsset = finding.assetId ? assetsById.get(finding.assetId) : null;
             const assetCell = createTextCell(
-                finding.assetId ? String(finding.assetId).slice(0, 8) : "Sin activo"
+                linkedAsset?.name || (finding.assetId ? String(finding.assetId).slice(0, 8) : "Sin activo")
             );
             if (finding.assetId) {
-                assetCell.title = finding.assetId;
+                assetCell.title = linkedAsset?.identifier
+                    ? `${linkedAsset.name} · ${linkedAsset.identifier} · ${finding.assetId}`
+                    : finding.assetId;
             }
 
             row.append(titleCell, severityCell, statusCell, createdCell, assetCell);
@@ -870,7 +973,11 @@ function renderFindingDetail(finding, auditPage, commentsPage) {
     elements.detailCreatedAt.textContent = formatDate(finding.createdAt);
     elements.detailUpdatedAt.textContent = formatDate(finding.updatedAt);
     elements.detailDueAt.textContent = formatDate(finding.dueAt);
-    elements.detailAssetId.textContent = finding.assetId || "Sin activo asociado";
+    const linkedAsset = finding.assetId ? assetsById.get(finding.assetId) : null;
+    elements.detailAssetId.textContent = linkedAsset
+        ? `${linkedAsset.name} · ${linkedAsset.identifier}`
+        : finding.assetId || "Sin activo asociado";
+    elements.detailAssetId.title = finding.assetId || "";
 
     elements.detailBadges.replaceChildren(
         createBadge(finding.severity, severityLabels, ""),
@@ -1104,6 +1211,12 @@ async function loadDashboard() {
             apiGet("/api/v1/organizations/current"),
             apiGet("/api/v1/findings/summary")
         ]);
+
+        try {
+            await ensureAssetCatalogLoaded();
+        } catch {
+            // El panel sigue siendo útil aunque no se pueda resolver el nombre de los activos.
+        }
 
         renderOrganization(organization);
         renderSummary(summary);
