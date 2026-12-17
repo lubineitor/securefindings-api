@@ -29,6 +29,10 @@
                     <span class="nav-icon" aria-hidden="true">⌕</span>
                     Hallazgos
                 </a>
+                <a id="assets-navigation-link" class="navigation-link" href="#activos">
+                    <span class="nav-icon" aria-hidden="true">▣</span>
+                    Activos
+                </a>
             </nav>
 
             <div class="sidebar-bottom">
@@ -202,6 +206,82 @@
                                     </button>
                                     <button id="edit-finding-submit" class="button button-primary" type="submit">
                                         Guardar cambios
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </dialog>
+
+                    <dialog id="asset-dialog" class="create-finding-dialog" aria-labelledby="asset-dialog-heading">
+                        <form id="asset-form" class="create-finding-form">
+                            <div>
+                                <p id="asset-dialog-eyebrow" class="eyebrow">INVENTARIO</p>
+                                <h2 id="asset-dialog-heading">Crear activo</h2>
+                                <p class="muted">El activo quedará asociado a la organización de tu sesión.</p>
+                            </div>
+
+                            <label for="asset-name">
+                                Nombre
+                                <input id="asset-name" name="name" type="text" maxlength="150" required>
+                            </label>
+
+                            <label for="asset-identifier">
+                                Identificador
+                                <input id="asset-identifier" name="identifier" type="text" maxlength="255"
+                                    placeholder="Dominio, hostname o referencia interna" required>
+                            </label>
+
+                            <div class="create-finding-fields">
+                                <label for="asset-type">
+                                    Tipo
+                                    <select id="asset-type" name="type" required>
+                                        <option value="APPLICATION">Aplicación</option>
+                                        <option value="API">API</option>
+                                        <option value="SERVER">Servidor</option>
+                                        <option value="DATABASE">Base de datos</option>
+                                        <option value="REPOSITORY">Repositorio</option>
+                                        <option value="OTHER">Otro</option>
+                                    </select>
+                                </label>
+
+                                <label for="asset-environment">
+                                    Entorno
+                                    <select id="asset-environment" name="environment" required>
+                                        <option value="PRODUCTION">Producción</option>
+                                        <option value="STAGING">Preproducción</option>
+                                        <option value="TEST">Pruebas</option>
+                                        <option value="DEVELOPMENT">Desarrollo</option>
+                                        <option value="OTHER">Otro</option>
+                                    </select>
+                                </label>
+
+                                <label for="asset-criticality">
+                                    Criticidad
+                                    <select id="asset-criticality" name="criticality" required>
+                                        <option value="CRITICAL">Crítica</option>
+                                        <option value="HIGH">Alta</option>
+                                        <option value="MEDIUM" selected>Media</option>
+                                        <option value="LOW">Baja</option>
+                                    </select>
+                                </label>
+
+                                <label id="asset-status-field" for="asset-status" hidden>
+                                    Estado
+                                    <select id="asset-status" name="status">
+                                        <option value="ACTIVE">Activo</option>
+                                        <option value="ARCHIVED">Archivado</option>
+                                    </select>
+                                </label>
+                            </div>
+
+                            <div class="create-finding-actions">
+                                <p id="asset-form-message" class="message" role="status" aria-live="polite"></p>
+                                <div>
+                                    <button id="asset-form-cancel" class="button button-secondary" type="button">
+                                        Cancelar
+                                    </button>
+                                    <button id="asset-form-submit" class="button button-primary" type="submit">
+                                        Crear activo
                                     </button>
                                 </div>
                             </div>
@@ -481,6 +561,12 @@
                             <div>
                                 <p class="eyebrow">SEGUIMIENTO</p>
                                 <h2>Hallazgos recientes</h2>
+                                <p id="finding-asset-filter" class="finding-asset-filter" hidden>
+                                    Activo: <strong id="finding-asset-filter-name"></strong>
+                                    <button id="clear-finding-asset-filter" class="button button-quiet" type="button">
+                                        Quitar filtro
+                                    </button>
+                                </p>
                             </div>
                         </div>
 
@@ -551,6 +637,120 @@
                                 </button>
                             </div>
                         </div>
+                    </section>
+
+                    <section id="activos" class="panel assets-panel" aria-labelledby="assets-heading">
+                        <div class="panel-heading assets-heading">
+                            <div>
+                                <p class="eyebrow">INVENTARIO</p>
+                                <h2 id="assets-heading">Activos de la organización</h2>
+                                <p class="muted">Consulta los sistemas y recursos asociados a los hallazgos.</p>
+                            </div>
+                            <button id="create-asset-button" class="button button-primary" type="button" hidden>
+                                Nuevo activo
+                            </button>
+                        </div>
+
+                        <p id="assets-read-only-note" class="assets-read-only-note muted" hidden>
+                            Puedes consultar el inventario; la creación y edición están disponibles para el rol ADMIN.
+                        </p>
+
+                        <div class="asset-summary-grid" aria-label="Resumen del inventario">
+                            <article class="asset-summary-card">
+                                <span>Total</span>
+                                <strong id="assets-total">—</strong>
+                            </article>
+                            <article class="asset-summary-card">
+                                <span>Activos</span>
+                                <strong id="assets-active">—</strong>
+                            </article>
+                            <article class="asset-summary-card">
+                                <span>Archivados</span>
+                                <strong id="assets-archived">—</strong>
+                            </article>
+                        </div>
+
+                        <form id="assets-filters-form" class="asset-filters">
+                            <label class="asset-filter-search">
+                                <span>Buscar</span>
+                                <input id="assets-search" name="q" type="search" maxlength="100"
+                                    placeholder="Nombre o identificador">
+                            </label>
+                            <label>
+                                <span>Tipo</span>
+                                <select id="assets-type-filter" name="type">
+                                    <option value="">Todos</option>
+                                    <option value="APPLICATION">Aplicación</option>
+                                    <option value="API">API</option>
+                                    <option value="SERVER">Servidor</option>
+                                    <option value="DATABASE">Base de datos</option>
+                                    <option value="REPOSITORY">Repositorio</option>
+                                    <option value="OTHER">Otro</option>
+                                </select>
+                            </label>
+                            <label>
+                                <span>Entorno</span>
+                                <select id="assets-environment-filter" name="environment">
+                                    <option value="">Todos</option>
+                                    <option value="PRODUCTION">Producción</option>
+                                    <option value="STAGING">Preproducción</option>
+                                    <option value="TEST">Pruebas</option>
+                                    <option value="DEVELOPMENT">Desarrollo</option>
+                                    <option value="OTHER">Otro</option>
+                                </select>
+                            </label>
+                            <label>
+                                <span>Criticidad</span>
+                                <select id="assets-criticality-filter" name="criticality">
+                                    <option value="">Todas</option>
+                                    <option value="CRITICAL">Crítica</option>
+                                    <option value="HIGH">Alta</option>
+                                    <option value="MEDIUM">Media</option>
+                                    <option value="LOW">Baja</option>
+                                </select>
+                            </label>
+                            <label>
+                                <span>Estado</span>
+                                <select id="assets-status-filter" name="status">
+                                    <option value="">Todos</option>
+                                    <option value="ACTIVE">Activo</option>
+                                    <option value="ARCHIVED">Archivado</option>
+                                </select>
+                            </label>
+                            <button class="button button-primary" type="submit">Filtrar</button>
+                        </form>
+
+                        <div class="table-wrap">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Activo</th>
+                                        <th scope="col">Tipo</th>
+                                        <th scope="col">Entorno</th>
+                                        <th scope="col">Criticidad</th>
+                                        <th scope="col">Estado</th>
+                                        <th scope="col">Actualizado</th>
+                                        <th scope="col">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="assets-table-body">
+                                    <tr>
+                                        <td colspan="7" class="table-empty">Abre Activos para cargar el inventario.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="pagination">
+                            <span id="assets-pagination-label" class="muted">Página 1 de 1</span>
+                            <div class="pagination-actions">
+                                <button id="assets-previous-page" class="button button-secondary" type="button"
+                                    disabled>Anterior</button>
+                                <button id="assets-next-page" class="button button-secondary" type="button"
+                                    disabled>Siguiente</button>
+                            </div>
+                        </div>
+                        <p id="assets-message" class="message assets-message" role="status" aria-live="polite"></p>
                     </section>
 
                     <footer class="page-footer">
