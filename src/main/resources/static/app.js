@@ -78,6 +78,10 @@ const elements = {
     detailDueAt: document.querySelector("#detail-due-at"),
     detailAssetId: document.querySelector("#detail-asset-id"),
     detailDescription: document.querySelector("#detail-description"),
+    assetLinkForm: document.querySelector("#asset-link-form"),
+    assetLinkSelect: document.querySelector("#asset-link-select"),
+    assetLinkMessage: document.querySelector("#asset-link-message"),
+    assetLinkSubmitButton: document.querySelector("#asset-link-submit"),
     auditList: document.querySelector("#audit-list"),
     auditPreviousPage: document.querySelector("#audit-previous-page"),
     auditNextPage: document.querySelector("#audit-next-page"),
@@ -253,6 +257,10 @@ function clearLocalSession() {
     elements.statusReason.value = "";
     elements.statusMessage.textContent = "";
     elements.statusSubmitButton.disabled = true;
+    elements.assetLinkSelect.replaceChildren(new Option("Sin activo asociado", ""));
+    elements.assetLinkSelect.disabled = true;
+    elements.assetLinkMessage.textContent = "";
+    elements.assetLinkSubmitButton.disabled = true;
     elements.detailMessage.textContent = "";
     elements.commentMessage.textContent = "";
     findingListNeedsRefresh = false;
@@ -427,6 +435,10 @@ function apiPost(path, body) {
 
 function apiPut(path, body) {
     return apiRequest(path, { method: "PUT", body });
+}
+
+function apiDelete(path) {
+    return apiRequest(path, { method: "DELETE" });
 }
 
 function renderCreateFindingAssetOptions() {
@@ -898,6 +910,86 @@ function configureStatusOptions(currentStatus) {
     elements.statusMessage.classList.remove("error");
 }
 
+function updateAssetLinkButton() {
+    const currentAssetId = currentFinding?.assetId || "";
+    elements.assetLinkSubmitButton.disabled =
+        !currentFinding || elements.assetLinkSelect.value === currentAssetId;
+}
+
+function configureAssetLinkOptions(finding) {
+    const noAssetOption = new Option("Sin activo asociado", "");
+    const availableAssets = [...assetsById.values()]
+        .filter((asset) => asset.status === "ACTIVE" || asset.id === finding.assetId)
+        .sort((left, right) => left.name.localeCompare(right.name, "es"));
+    const options = [noAssetOption];
+
+    availableAssets.forEach((asset) => {
+        const archivedLabel = asset.status === "ACTIVE" ? "" : " (archivado)";
+        const label = asset.identifier
+            ? `${asset.name} · ${asset.identifier}${archivedLabel}`
+            : `${asset.name}${archivedLabel}`;
+        options.push(new Option(label, asset.id));
+    });
+
+    if (finding.assetId && !assetsById.has(finding.assetId)) {
+        options.push(new Option(`Activo actual · ${finding.assetId}`, finding.assetId));
+    }
+
+    elements.assetLinkSelect.replaceChildren(...options);
+    elements.assetLinkSelect.value = finding.assetId || "";
+    elements.assetLinkSelect.disabled = false;
+    elements.assetLinkMessage.textContent = "";
+    elements.assetLinkMessage.classList.remove("error");
+    updateAssetLinkButton();
+}
+
+async function submitFindingAssetChange(event) {
+    event.preventDefault();
+
+    const findingId = selectedFindingId;
+    const assetId = elements.assetLinkSelect.value || null;
+    const currentAssetId = currentFinding?.assetId || null;
+
+    if (!findingId || !currentFinding || assetId === currentAssetId) {
+        return;
+    }
+
+    elements.assetLinkSelect.disabled = true;
+    elements.assetLinkSubmitButton.disabled = true;
+    elements.detailBackButton.disabled = true;
+    setMessage(elements.assetLinkMessage, "Actualizando activo asociado…");
+
+    try {
+        const path = `/api/v1/findings/${encodeURIComponent(findingId)}/asset`;
+        if (assetId) {
+            await apiPatch(path, { assetId });
+        } else {
+            await apiDelete(path);
+        }
+
+        findingListNeedsRefresh = true;
+        await openFindingDetail(findingId);
+        setMessage(
+            elements.assetLinkMessage,
+            assetId
+                ? "Activo asociado y cambio registrado en la auditoría."
+                : "Activo desvinculado y cambio registrado en la auditoría."
+        );
+    } catch (error) {
+        setMessage(
+            elements.assetLinkMessage,
+            error.message || "No se pudo actualizar el activo asociado.",
+            true
+        );
+    } finally {
+        elements.detailBackButton.disabled = false;
+        if (selectedFindingId === findingId) {
+            elements.assetLinkSelect.disabled = false;
+            updateAssetLinkButton();
+        }
+    }
+}
+
 async function submitFindingStatus(event) {
     event.preventDefault();
 
@@ -1096,6 +1188,7 @@ function renderFindingDetail(finding, auditPage, commentsPage) {
         createBadge(finding.status, statusLabels, "")
     );
     configureStatusOptions(finding.status);
+    configureAssetLinkOptions(finding);
 
     renderAuditPage(auditPage);
     renderCommentsPage(commentsPage);
@@ -1121,6 +1214,10 @@ async function openFindingDetail(findingId) {
     elements.detailUpdatedAt.textContent = "—";
     elements.detailDueAt.textContent = "—";
     elements.detailAssetId.textContent = "—";
+    elements.assetLinkSelect.replaceChildren(new Option("Cargando activos…", ""));
+    elements.assetLinkSelect.disabled = true;
+    elements.assetLinkSubmitButton.disabled = true;
+    elements.assetLinkMessage.textContent = "";
     elements.detailBadges.replaceChildren();
     elements.detailMessage.textContent = "";
     elements.detailMessage.classList.remove("error");
@@ -1233,6 +1330,7 @@ function closeFindingDetail() {
     elements.detailMessage.textContent = "";
     elements.commentMessage.textContent = "";
     elements.statusMessage.textContent = "";
+    elements.assetLinkMessage.textContent = "";
     setFindingDetailView(false);
 
     if (shouldRefreshOverview) {
@@ -1446,6 +1544,10 @@ elements.statusSelect.addEventListener("change", () => {
 });
 
 elements.statusForm.addEventListener("submit", submitFindingStatus);
+
+elements.assetLinkSelect.addEventListener("change", updateAssetLinkButton);
+
+elements.assetLinkForm.addEventListener("submit", submitFindingAssetChange);
 
 elements.nextPage.addEventListener("click", async () => {
     if (currentPage + 1 >= totalPages) {
