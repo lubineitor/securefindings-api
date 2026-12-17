@@ -19,6 +19,7 @@ let assetsById = new Map();
 let assetCatalogLoaded = false;
 let assetCatalogLoading = null;
 let assetCatalogVersion = 0;
+let currentFinding = null;
 
 const elements = {
     loginPanel: document.querySelector("#login-panel"),
@@ -43,6 +44,16 @@ const elements = {
     createFindingCancel: document.querySelector("#create-finding-cancel"),
     createFindingMessage: document.querySelector("#create-finding-message"),
     createFindingSubmitButton: document.querySelector("#create-finding-submit"),
+    editFindingButton: document.querySelector("#edit-finding-button"),
+    editFindingDialog: document.querySelector("#edit-finding-dialog"),
+    editFindingForm: document.querySelector("#edit-finding-form"),
+    editFindingTitle: document.querySelector("#edit-finding-title"),
+    editFindingDescription: document.querySelector("#edit-finding-description"),
+    editFindingSeverity: document.querySelector("#edit-finding-severity"),
+    editFindingDueAt: document.querySelector("#edit-finding-due-at"),
+    editFindingCancel: document.querySelector("#edit-finding-cancel"),
+    editFindingMessage: document.querySelector("#edit-finding-message"),
+    editFindingSubmitButton: document.querySelector("#edit-finding-submit"),
     pageMessage: document.querySelector("#page-message"),
     totalFindings: document.querySelector("#total-findings"),
     openFindings: document.querySelector("#open-findings"),
@@ -189,6 +200,7 @@ function clearLocalSession() {
     assetCatalogLoading = null;
     assetCatalogLoaded = false;
     assetsById = new Map();
+    currentFinding = null;
 
     elements.dashboard.hidden = true;
     elements.connectedUser.hidden = true;
@@ -196,8 +208,14 @@ function clearLocalSession() {
     if (elements.createFindingDialog.open) {
         elements.createFindingDialog.close();
     }
+    if (elements.editFindingDialog.open) {
+        elements.editFindingDialog.close();
+    }
     elements.createFindingForm.reset();
     elements.createFindingMessage.textContent = "";
+    elements.editFindingForm.reset();
+    elements.editFindingMessage.textContent = "";
+    elements.editFindingButton.disabled = true;
 
     elements.organizationName.textContent = "Organización";
     elements.organizationHeading.textContent = "—";
@@ -407,6 +425,10 @@ function apiPost(path, body) {
     return apiRequest(path, { method: "POST", body });
 }
 
+function apiPut(path, body) {
+    return apiRequest(path, { method: "PUT", body });
+}
+
 function renderCreateFindingAssetOptions() {
     const noAssetOption = document.createElement("option");
     noAssetOption.value = "";
@@ -568,6 +590,78 @@ async function submitFindingCreation(event) {
     }
 }
 
+function openEditFindingDialog() {
+    if (!currentFinding) {
+        return;
+    }
+
+    elements.editFindingForm.reset();
+    elements.editFindingTitle.value = currentFinding.title || "";
+    elements.editFindingDescription.value = currentFinding.description || "";
+    elements.editFindingSeverity.value = currentFinding.severity || "MEDIUM";
+    elements.editFindingDueAt.value = toLocalDateTimeInput(currentFinding.dueAt);
+    elements.editFindingMessage.textContent = "";
+    elements.editFindingMessage.classList.remove("error");
+    elements.editFindingSubmitButton.disabled = false;
+    elements.editFindingDialog.showModal();
+    elements.editFindingTitle.focus();
+}
+
+async function submitFindingEdit(event) {
+    event.preventDefault();
+
+    const findingId = selectedFindingId;
+    const title = elements.editFindingTitle.value.trim();
+    const description = elements.editFindingDescription.value.trim();
+    const severity = elements.editFindingSeverity.value;
+    const dueAtValue = elements.editFindingDueAt.value;
+
+    if (!findingId || !title || !description) {
+        setMessage(elements.editFindingMessage, "El título y la descripción son obligatorios.", true);
+        return;
+    }
+
+    let dueAt = null;
+    if (dueAtValue) {
+        const dueDate = new Date(dueAtValue);
+        if (Number.isNaN(dueDate.getTime())) {
+            setMessage(elements.editFindingMessage, "La fecha límite no es válida.", true);
+            return;
+        }
+        dueAt = dueDate.toISOString();
+    }
+
+    elements.editFindingSubmitButton.disabled = true;
+    elements.editFindingCancel.disabled = true;
+    setMessage(elements.editFindingMessage, "Guardando cambios…");
+
+    try {
+        const updatedFinding = await apiPut(
+            `/api/v1/findings/${encodeURIComponent(findingId)}`,
+            { title, description, severity, dueAt }
+        );
+
+        if (!updatedFinding?.id) {
+            throw new Error("La API actualizó el hallazgo pero no devolvió su identificador.");
+        }
+
+        findingListNeedsRefresh = true;
+        elements.editFindingDialog.close();
+        elements.editFindingForm.reset();
+        await openFindingDetail(updatedFinding.id);
+        setMessage(elements.detailMessage, "Hallazgo actualizado y registrado en la auditoría.");
+    } catch (error) {
+        setMessage(
+            elements.editFindingMessage,
+            error.message || "No se pudo actualizar el hallazgo.",
+            true
+        );
+    } finally {
+        elements.editFindingSubmitButton.disabled = false;
+        elements.editFindingCancel.disabled = false;
+    }
+}
+
 function apiPatch(path, body) {
     return apiRequest(path, { method: "PATCH", body });
 }
@@ -588,6 +682,22 @@ function formatDate(value) {
     }
 
     return dateFormatter.format(parsedDate);
+}
+
+function toLocalDateTimeInput(value) {
+    if (!value) {
+        return "";
+    }
+
+    const parsedDate = new Date(value);
+    if (Number.isNaN(parsedDate.getTime())) {
+        return "";
+    }
+
+    const localDate = new Date(
+        parsedDate.getTime() - parsedDate.getTimezoneOffset() * 60_000
+    );
+    return localDate.toISOString().slice(0, 16);
 }
 
 function normalizedClass(value) {
@@ -968,6 +1078,8 @@ function renderCommentsPage(commentsPage) {
 }
 
 function renderFindingDetail(finding, auditPage, commentsPage) {
+    currentFinding = finding;
+    elements.editFindingButton.disabled = false;
     elements.detailTitle.textContent = finding.title || "Sin título";
     elements.detailDescription.textContent = finding.description || "Sin descripción.";
     elements.detailCreatedAt.textContent = formatDate(finding.createdAt);
@@ -995,6 +1107,7 @@ async function openFindingDetail(findingId) {
     }
 
     selectedFindingId = findingId;
+    currentFinding = null;
     auditCurrentPage = 0;
     auditTotalPages = 0;
     commentsCurrentPage = 0;
@@ -1002,6 +1115,7 @@ async function openFindingDetail(findingId) {
 
     setFindingDetailView(true);
     elements.detailTitle.textContent = "Cargando hallazgo…";
+    elements.editFindingButton.disabled = true;
     elements.detailDescription.textContent = "";
     elements.detailCreatedAt.textContent = "—";
     elements.detailUpdatedAt.textContent = "—";
@@ -1115,6 +1229,7 @@ function closeFindingDetail() {
     const shouldRefreshOverview = findingListNeedsRefresh;
     findingListNeedsRefresh = false;
     selectedFindingId = null;
+    currentFinding = null;
     elements.detailMessage.textContent = "";
     elements.commentMessage.textContent = "";
     elements.statusMessage.textContent = "";
@@ -1269,6 +1384,14 @@ elements.createFindingCancel.addEventListener("click", () => {
 });
 
 elements.createFindingForm.addEventListener("submit", submitFindingCreation);
+
+elements.editFindingButton.addEventListener("click", openEditFindingDialog);
+
+elements.editFindingCancel.addEventListener("click", () => {
+    elements.editFindingDialog.close();
+});
+
+elements.editFindingForm.addEventListener("submit", submitFindingEdit);
 
 elements.refreshButton.addEventListener("click", loadDashboard);
 
