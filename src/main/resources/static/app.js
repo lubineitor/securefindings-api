@@ -12,6 +12,9 @@ let totalPages = 0;
 let dueSoonRequestSequence = 0;
 let dueSoonPage = 0;
 let dueSoonTotalPages = 0;
+let assetsCurrentPage = 0;
+let assetsTotalPages = 0;
+let assetRequestSequence = 0;
 let selectedFindingId = null;
 let auditCurrentPage = 0;
 let auditTotalPages = 0;
@@ -23,12 +26,15 @@ let assetCatalogLoaded = false;
 let assetCatalogLoading = null;
 let assetCatalogVersion = 0;
 let currentFinding = null;
+let currentEditingAssetId = null;
+let findingAssetFilterId = null;
 
 const elements = {
     loginPanel: document.querySelector("#login-panel"),
     loginButton: document.querySelector("#login-button"),
     loginMessage: document.querySelector("#login-message"),
     dashboard: document.querySelector("#dashboard"),
+    navigation: document.querySelector(".navigation"),
     connectedUser: document.querySelector("#connected-user"),
     organizationName: document.querySelector("#organization-name"),
     organizationHeading: document.querySelector("#organization-heading"),
@@ -74,6 +80,39 @@ const elements = {
     dueSoonPageLabel: document.querySelector("#due-soon-page-label"),
     dueSoonPreviousPage: document.querySelector("#due-soon-previous-page"),
     dueSoonNextPage: document.querySelector("#due-soon-next-page"),
+    assetDialog: document.querySelector("#asset-dialog"),
+    assetForm: document.querySelector("#asset-form"),
+    assetDialogEyebrow: document.querySelector("#asset-dialog-eyebrow"),
+    assetDialogHeading: document.querySelector("#asset-dialog-heading"),
+    assetName: document.querySelector("#asset-name"),
+    assetIdentifier: document.querySelector("#asset-identifier"),
+    assetType: document.querySelector("#asset-type"),
+    assetEnvironment: document.querySelector("#asset-environment"),
+    assetCriticality: document.querySelector("#asset-criticality"),
+    assetStatus: document.querySelector("#asset-status"),
+    assetStatusField: document.querySelector("#asset-status-field"),
+    assetFormMessage: document.querySelector("#asset-form-message"),
+    assetFormCancel: document.querySelector("#asset-form-cancel"),
+    assetFormSubmit: document.querySelector("#asset-form-submit"),
+    createAssetButton: document.querySelector("#create-asset-button"),
+    assetsReadOnlyNote: document.querySelector("#assets-read-only-note"),
+    assetsFiltersForm: document.querySelector("#assets-filters-form"),
+    assetsSearch: document.querySelector("#assets-search"),
+    assetsTypeFilter: document.querySelector("#assets-type-filter"),
+    assetsEnvironmentFilter: document.querySelector("#assets-environment-filter"),
+    assetsCriticalityFilter: document.querySelector("#assets-criticality-filter"),
+    assetsStatusFilter: document.querySelector("#assets-status-filter"),
+    assetsTableBody: document.querySelector("#assets-table-body"),
+    assetsPaginationLabel: document.querySelector("#assets-pagination-label"),
+    assetsPreviousPage: document.querySelector("#assets-previous-page"),
+    assetsNextPage: document.querySelector("#assets-next-page"),
+    assetsTotal: document.querySelector("#assets-total"),
+    assetsActive: document.querySelector("#assets-active"),
+    assetsArchived: document.querySelector("#assets-archived"),
+    assetsMessage: document.querySelector("#assets-message"),
+    findingAssetFilter: document.querySelector("#finding-asset-filter"),
+    findingAssetFilterName: document.querySelector("#finding-asset-filter-name"),
+    clearFindingAssetFilter: document.querySelector("#clear-finding-asset-filter"),
     filtersForm: document.querySelector("#filters-form"),
     searchInput: document.querySelector("#search-input"),
     severityFilter: document.querySelector("#severity-filter"),
@@ -137,6 +176,35 @@ const statusLabels = {
     FALSE_POSITIVE: "Falso positivo"
 };
 
+const assetTypeLabels = {
+    APPLICATION: "Aplicación",
+    API: "API",
+    SERVER: "Servidor",
+    DATABASE: "Base de datos",
+    REPOSITORY: "Repositorio",
+    OTHER: "Otro"
+};
+
+const assetEnvironmentLabels = {
+    PRODUCTION: "Producción",
+    STAGING: "Preproducción",
+    TEST: "Pruebas",
+    DEVELOPMENT: "Desarrollo",
+    OTHER: "Otro"
+};
+
+const assetCriticalityLabels = {
+    CRITICAL: "Crítica",
+    HIGH: "Alta",
+    MEDIUM: "Media",
+    LOW: "Baja"
+};
+
+const assetStatusLabels = {
+    ACTIVE: "Activo",
+    ARCHIVED: "Archivado"
+};
+
 const allowedStatusTransitions = {
     OPEN: ["IN_PROGRESS", "RESOLVED", "FALSE_POSITIVE"],
     IN_PROGRESS: ["OPEN", "RESOLVED", "FALSE_POSITIVE"],
@@ -159,6 +227,7 @@ const overviewSections = [
     document.querySelector("#due-soon-panel"),
     document.querySelector(".content-grid"),
     document.querySelector("#hallazgos"),
+    document.querySelector("#activos"),
     document.querySelector(".page-footer")
 ];
 
@@ -173,6 +242,23 @@ function setLoginMessage(message, isError = false) {
 
 function setPageMessage(message, isError = false) {
     setMessage(elements.pageMessage, message, isError);
+}
+
+function hasRealmRole(role) {
+    if (!accessToken) {
+        return false;
+    }
+
+    try {
+        const payloadPart = accessToken.split(".")[1];
+        const base64 = payloadPart.replaceAll("-", "+").replaceAll("_", "/");
+        const paddedBase64 = base64 + "=".repeat((4 - base64.length % 4) % 4);
+        const payload = JSON.parse(atob(paddedBase64));
+        return Array.isArray(payload.realm_access?.roles)
+            && payload.realm_access.roles.includes(role);
+    } catch {
+        return false;
+    }
 }
 
 function randomBase64Url(byteLength = 32) {
@@ -220,6 +306,11 @@ function clearLocalSession() {
     assetCatalogLoaded = false;
     assetsById = new Map();
     currentFinding = null;
+    currentEditingAssetId = null;
+    findingAssetFilterId = null;
+    assetRequestSequence += 1;
+    assetsCurrentPage = 0;
+    assetsTotalPages = 0;
 
     elements.dashboard.hidden = true;
     elements.connectedUser.hidden = true;
@@ -230,11 +321,16 @@ function clearLocalSession() {
     if (elements.editFindingDialog.open) {
         elements.editFindingDialog.close();
     }
+    if (elements.assetDialog.open) {
+        elements.assetDialog.close();
+    }
     elements.createFindingForm.reset();
     elements.createFindingMessage.textContent = "";
     elements.editFindingForm.reset();
     elements.editFindingMessage.textContent = "";
     elements.editFindingButton.disabled = true;
+    elements.assetForm.reset();
+    elements.assetFormMessage.textContent = "";
 
     elements.organizationName.textContent = "Organización";
     elements.organizationHeading.textContent = "—";
@@ -261,6 +357,23 @@ function clearLocalSession() {
     elements.dueSoonPreviousPage.disabled = true;
     elements.dueSoonNextPage.disabled = true;
     elements.findingsTableBody.replaceChildren();
+    elements.assetsTableBody.replaceChildren();
+    elements.assetsTotal.textContent = "—";
+    elements.assetsActive.textContent = "—";
+    elements.assetsArchived.textContent = "—";
+    elements.assetsPaginationLabel.textContent = "Página 1 de 1";
+    elements.assetsPreviousPage.disabled = true;
+    elements.assetsNextPage.disabled = true;
+    elements.assetsMessage.textContent = "";
+    elements.assetsSearch.value = "";
+    elements.assetsTypeFilter.value = "";
+    elements.assetsEnvironmentFilter.value = "";
+    elements.assetsCriticalityFilter.value = "";
+    elements.assetsStatusFilter.value = "";
+    elements.createAssetButton.hidden = true;
+    elements.assetsReadOnlyNote.hidden = true;
+    elements.findingAssetFilter.hidden = true;
+    elements.findingAssetFilterName.textContent = "";
     elements.findingDetail.hidden = true;
     elements.detailTitle.textContent = "—";
     elements.detailDescription.textContent = "";
@@ -921,6 +1034,349 @@ function createTextCell(value, className = "") {
     return cell;
 }
 
+function renderAssets(pageResponse, summary) {
+    const assets = Array.isArray(pageResponse.content) ? pageResponse.content : [];
+    const byStatus = summary.byStatus || {};
+    const isAdmin = hasRealmRole("ADMIN");
+
+    elements.createAssetButton.hidden = !isAdmin;
+    elements.assetsReadOnlyNote.hidden = isAdmin;
+    elements.assetsTotal.textContent = formatNumber(summary.total);
+    elements.assetsActive.textContent = formatNumber(byStatus.ACTIVE);
+    elements.assetsArchived.textContent = formatNumber(byStatus.ARCHIVED);
+    elements.assetsTableBody.replaceChildren();
+
+    if (assets.length === 0) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = 7;
+        cell.className = "table-empty";
+        cell.textContent = "No hay activos que coincidan con los filtros.";
+        row.append(cell);
+        elements.assetsTableBody.append(row);
+    } else {
+        assets.forEach((asset) => {
+            if (asset?.id) {
+                assetsById.set(asset.id, asset);
+            }
+
+            const row = document.createElement("tr");
+            const nameCell = document.createElement("td");
+            const name = document.createElement("strong");
+            name.className = "asset-name";
+            name.textContent = asset.name || "Sin nombre";
+            const identifier = document.createElement("div");
+            identifier.className = "asset-identifier muted";
+            identifier.textContent = asset.identifier || "Sin identificador";
+            nameCell.append(name, identifier);
+
+            const typeCell = createTextCell(assetTypeLabels[asset.type] || asset.type);
+            const environmentCell = createTextCell(
+                assetEnvironmentLabels[asset.environment] || asset.environment
+            );
+
+            const criticalityCell = document.createElement("td");
+            criticalityCell.append(
+                createBadge(asset.criticality, assetCriticalityLabels, "")
+            );
+
+            const statusCell = document.createElement("td");
+            statusCell.append(
+                createBadge(asset.status, assetStatusLabels, "")
+            );
+
+            const updatedCell = createTextCell(formatDate(asset.updatedAt));
+            const actionsCell = document.createElement("td");
+            actionsCell.className = "asset-actions-cell";
+
+            const findingsButton = document.createElement("button");
+            findingsButton.type = "button";
+            findingsButton.className = "button button-quiet asset-action-button";
+            findingsButton.dataset.assetAction = "findings";
+            findingsButton.dataset.assetId = String(asset.id || "");
+            findingsButton.disabled = !asset.id;
+            findingsButton.textContent = "Hallazgos";
+            findingsButton.setAttribute(
+                "aria-label",
+                `Ver hallazgos del activo ${asset.name || asset.identifier || "sin nombre"}`
+            );
+            actionsCell.append(findingsButton);
+
+            if (isAdmin) {
+                const editButton = document.createElement("button");
+                editButton.type = "button";
+                editButton.className = "button button-quiet asset-action-button";
+                editButton.dataset.assetAction = "edit";
+                editButton.dataset.assetId = String(asset.id || "");
+                editButton.disabled = !asset.id;
+                editButton.textContent = "Editar";
+                editButton.setAttribute(
+                    "aria-label",
+                    `Editar el activo ${asset.name || asset.identifier || "sin nombre"}`
+                );
+                actionsCell.append(editButton);
+            }
+
+            row.append(
+                nameCell,
+                typeCell,
+                environmentCell,
+                criticalityCell,
+                statusCell,
+                updatedCell,
+                actionsCell
+            );
+            elements.assetsTableBody.append(row);
+        });
+    }
+
+    assetsCurrentPage = Number(pageResponse.page) || 0;
+    assetsTotalPages = Number(pageResponse.totalPages) || 0;
+    elements.assetsPaginationLabel.textContent =
+        `Página ${assetsCurrentPage + 1} de ${Math.max(1, assetsTotalPages)} · `
+        + `${formatNumber(pageResponse.totalElements)} resultados`;
+    elements.assetsPreviousPage.disabled = assetsCurrentPage <= 0;
+    elements.assetsNextPage.disabled =
+        assetsTotalPages === 0 || assetsCurrentPage + 1 >= assetsTotalPages;
+    elements.assetsMessage.textContent = "";
+    elements.assetsMessage.classList.remove("error");
+}
+
+function currentAssetFilters() {
+    const query = new URLSearchParams({
+        page: String(assetsCurrentPage),
+        size: String(PAGE_SIZE)
+    });
+
+    const filters = [
+        ["q", elements.assetsSearch.value.trim()],
+        ["type", elements.assetsTypeFilter.value],
+        ["environment", elements.assetsEnvironmentFilter.value],
+        ["criticality", elements.assetsCriticalityFilter.value],
+        ["status", elements.assetsStatusFilter.value]
+    ];
+
+    filters.forEach(([name, value]) => {
+        if (value) {
+            query.set(name, value);
+        }
+    });
+
+    return query;
+}
+
+async function loadAssets() {
+    const requestSequence = ++assetRequestSequence;
+    const query = currentAssetFilters();
+
+    elements.assetsTableBody.replaceChildren();
+    const loadingRow = document.createElement("tr");
+    const loadingCell = document.createElement("td");
+    loadingCell.colSpan = 7;
+    loadingCell.className = "table-empty";
+    loadingCell.textContent = "Cargando inventario…";
+    loadingRow.append(loadingCell);
+    elements.assetsTableBody.append(loadingRow);
+    elements.assetsMessage.textContent = "";
+    elements.assetsPreviousPage.disabled = true;
+    elements.assetsNextPage.disabled = true;
+
+    try {
+        const [pageResponse, summary] = await Promise.all([
+            apiGet(`/api/v1/assets?${query}`),
+            apiGet("/api/v1/assets/summary")
+        ]);
+
+        if (requestSequence !== assetRequestSequence) {
+            return;
+        }
+
+        renderAssets(pageResponse, summary);
+    } catch (error) {
+        if (requestSequence === assetRequestSequence) {
+            const errorRow = document.createElement("tr");
+            const errorCell = document.createElement("td");
+            errorCell.colSpan = 7;
+            errorCell.className = "table-empty";
+            errorCell.textContent = "No se pudo cargar el inventario.";
+            errorRow.append(errorCell);
+            elements.assetsTableBody.replaceChildren(errorRow);
+            elements.assetsTotal.textContent = "—";
+            elements.assetsActive.textContent = "—";
+            elements.assetsArchived.textContent = "—";
+            setMessage(
+                elements.assetsMessage,
+                error.message || "No se pudo cargar el inventario.",
+                true
+            );
+        }
+    }
+}
+
+function openCreateAssetDialog() {
+    if (!hasRealmRole("ADMIN")) {
+        return;
+    }
+
+    currentEditingAssetId = null;
+    elements.assetForm.reset();
+    elements.assetDialogEyebrow.textContent = "INVENTARIO";
+    elements.assetDialogHeading.textContent = "Crear activo";
+    elements.assetFormSubmit.textContent = "Crear activo";
+    elements.assetStatusField.hidden = true;
+    elements.assetStatus.value = "ACTIVE";
+    elements.assetFormMessage.textContent = "";
+    elements.assetFormMessage.classList.remove("error");
+    elements.assetFormSubmit.disabled = false;
+    elements.assetFormCancel.disabled = false;
+    elements.assetDialog.showModal();
+    elements.assetName.focus();
+}
+
+async function openEditAssetDialog(assetId) {
+    if (!hasRealmRole("ADMIN") || !assetId) {
+        return;
+    }
+
+    currentEditingAssetId = assetId;
+    elements.assetForm.reset();
+    elements.assetDialogEyebrow.textContent = "EDICIÓN";
+    elements.assetDialogHeading.textContent = "Editar activo";
+    elements.assetFormSubmit.textContent = "Guardar cambios";
+    elements.assetStatusField.hidden = false;
+    elements.assetFormMessage.textContent = "Cargando activo…";
+    elements.assetFormMessage.classList.remove("error");
+    elements.assetFormSubmit.disabled = true;
+    elements.assetFormCancel.disabled = true;
+    elements.assetDialog.showModal();
+
+    try {
+        const asset = await apiGet(`/api/v1/assets/${encodeURIComponent(assetId)}`);
+        if (currentEditingAssetId !== assetId) {
+            return;
+        }
+
+        elements.assetName.value = asset.name || "";
+        elements.assetIdentifier.value = asset.identifier || "";
+        elements.assetType.value = asset.type || "OTHER";
+        elements.assetEnvironment.value = asset.environment || "OTHER";
+        elements.assetCriticality.value = asset.criticality || "MEDIUM";
+        elements.assetStatus.value = asset.status || "ACTIVE";
+        elements.assetFormMessage.textContent = "";
+        elements.assetName.focus();
+    } catch (error) {
+        setMessage(
+            elements.assetFormMessage,
+            error.message || "No se pudo cargar el activo.",
+            true
+        );
+    } finally {
+        if (currentEditingAssetId === assetId) {
+            elements.assetFormSubmit.disabled = false;
+            elements.assetFormCancel.disabled = false;
+        }
+    }
+}
+
+async function submitAssetForm(event) {
+    event.preventDefault();
+
+    if (!hasRealmRole("ADMIN")) {
+        setMessage(elements.assetFormMessage, "Solo ADMIN puede modificar activos.", true);
+        return;
+    }
+
+    const editingAssetId = currentEditingAssetId;
+    const request = {
+        name: elements.assetName.value.trim(),
+        identifier: elements.assetIdentifier.value.trim(),
+        type: elements.assetType.value,
+        environment: elements.assetEnvironment.value,
+        criticality: elements.assetCriticality.value
+    };
+
+    if (editingAssetId) {
+        request.status = elements.assetStatus.value;
+    }
+
+    elements.assetFormSubmit.disabled = true;
+    elements.assetFormCancel.disabled = true;
+    setMessage(elements.assetFormMessage, "Guardando activo…");
+
+    try {
+        const savedAsset = editingAssetId
+            ? await apiPatch(`/api/v1/assets/${encodeURIComponent(editingAssetId)}`, request)
+            : await apiPost("/api/v1/assets", request);
+
+        if (!savedAsset?.id) {
+            throw new Error("La API respondió sin devolver el identificador del activo.");
+        }
+
+        assetsById.set(savedAsset.id, savedAsset);
+        currentEditingAssetId = null;
+        elements.assetDialog.close();
+
+        if (!editingAssetId) {
+            elements.assetsFiltersForm.reset();
+            assetsCurrentPage = 0;
+        }
+
+        await loadAssets();
+        setMessage(
+            elements.assetsMessage,
+            editingAssetId ? "Activo actualizado." : "Activo creado."
+        );
+    } catch (error) {
+        setMessage(
+            elements.assetFormMessage,
+            error.message || "No se pudo guardar el activo.",
+            true
+        );
+    } finally {
+        elements.assetFormSubmit.disabled = false;
+        elements.assetFormCancel.disabled = false;
+    }
+}
+
+async function showFindingsForAsset(assetId) {
+    if (!assetId) {
+        return;
+    }
+
+    findingAssetFilterId = assetId;
+    const asset = assetsById.get(assetId);
+    elements.findingAssetFilterName.textContent = asset?.name || asset?.identifier || assetId;
+    elements.findingAssetFilter.hidden = false;
+    elements.searchInput.value = "";
+    elements.severityFilter.value = "";
+    elements.statusFilter.value = "";
+    currentPage = 0;
+
+    const findingsLink = document.querySelector('.navigation-link[href="#hallazgos"]');
+    findingsLink?.click();
+
+    try {
+        await loadFindings();
+        setPageMessage("");
+    } catch (error) {
+        setPageMessage(error.message || "No se pudieron cargar los hallazgos del activo.", true);
+    }
+}
+
+async function clearAssetFindingFilter() {
+    findingAssetFilterId = null;
+    elements.findingAssetFilter.hidden = true;
+    elements.findingAssetFilterName.textContent = "";
+    currentPage = 0;
+
+    try {
+        await loadFindings();
+        setPageMessage("");
+    } catch (error) {
+        setPageMessage(error.message || "No se pudieron cargar los hallazgos.", true);
+    }
+}
+
 function renderFindings(pageResponse) {
     const findings = Array.isArray(pageResponse.content) ? pageResponse.content : [];
     elements.findingsTableBody.replaceChildren();
@@ -1523,6 +1979,10 @@ function currentFindingFilters() {
         query.set("status", status);
     }
 
+    if (findingAssetFilterId) {
+        query.set("assetId", findingAssetFilterId);
+    }
+
     return query;
 }
 
@@ -1686,6 +2146,73 @@ elements.editFindingCancel.addEventListener("click", () => {
 elements.editFindingForm.addEventListener("submit", submitFindingEdit);
 
 elements.refreshButton.addEventListener("click", loadDashboard);
+
+elements.navigation.addEventListener("click", (event) => {
+    const link = event.target instanceof Element
+        ? event.target.closest(".navigation-link")
+        : null;
+    if (!link) {
+        return;
+    }
+
+    if (selectedFindingId) {
+        closeFindingDetail();
+    }
+
+    elements.navigation.querySelectorAll(".navigation-link").forEach((item) => {
+        item.classList.toggle("active", item === link);
+    });
+
+    if (link.hash === "#activos") {
+        loadAssets();
+    }
+});
+
+elements.createAssetButton.addEventListener("click", openCreateAssetDialog);
+
+elements.assetFormCancel.addEventListener("click", () => {
+    currentEditingAssetId = null;
+    elements.assetDialog.close();
+});
+
+elements.assetForm.addEventListener("submit", submitAssetForm);
+
+elements.assetsFiltersForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    assetsCurrentPage = 0;
+    loadAssets();
+});
+
+elements.assetsPreviousPage.addEventListener("click", () => {
+    if (assetsCurrentPage > 0) {
+        assetsCurrentPage -= 1;
+        loadAssets();
+    }
+});
+
+elements.assetsNextPage.addEventListener("click", () => {
+    if (assetsCurrentPage + 1 < assetsTotalPages) {
+        assetsCurrentPage += 1;
+        loadAssets();
+    }
+});
+
+elements.assetsTableBody.addEventListener("click", (event) => {
+    const button = event.target instanceof Element
+        ? event.target.closest("[data-asset-action]")
+        : null;
+    if (!button?.dataset.assetId) {
+        return;
+    }
+
+    if (button.dataset.assetAction === "edit") {
+        openEditAssetDialog(button.dataset.assetId);
+    } else if (button.dataset.assetAction === "findings") {
+        showFindingsForAsset(button.dataset.assetId);
+    }
+});
+
+elements.clearFindingAssetFilter.addEventListener("click", clearAssetFindingFilter);
 
 elements.dueSoonRefresh.addEventListener("click", loadDueSoon);
 
