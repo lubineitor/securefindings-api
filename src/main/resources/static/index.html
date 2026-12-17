@@ -394,6 +394,57 @@
                         </article>
                     </section>
 
+                    <section id="due-soon-panel" class="panel due-soon-panel" aria-labelledby="due-soon-heading">
+                        <div class="panel-heading due-soon-heading">
+                            <div>
+                                <p class="eyebrow">PRIORIZACIÓN</p>
+                                <h2 id="due-soon-heading">Próximos a vencer</h2>
+                                <p id="due-soon-caption" class="muted">
+                                    Hallazgos abiertos o en curso con fecha límite durante los próximos 7 días.
+                                </p>
+                            </div>
+                            <div class="due-soon-controls">
+                                <label for="due-soon-days">
+                                    Periodo
+                                    <select id="due-soon-days" name="days">
+                                        <option value="7" selected>7 días</option>
+                                        <option value="14">14 días</option>
+                                        <option value="30">30 días</option>
+                                    </select>
+                                </label>
+                                <button id="due-soon-refresh" class="button button-secondary" type="button">
+                                    Actualizar
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="due-soon-overview">
+                            <div class="due-soon-total-card">
+                                <span>En el periodo</span>
+                                <strong id="due-soon-total">—</strong>
+                            </div>
+                            <div class="due-soon-status-summary" aria-label="Hallazgos por estado">
+                                <span id="due-soon-open">Abiertos: —</span>
+                                <span id="due-soon-in-progress">En curso: —</span>
+                            </div>
+                        </div>
+
+                        <ul id="due-soon-list" class="due-soon-list" aria-live="polite">
+                            <li class="due-soon-empty">Cargando vencimientos…</li>
+                        </ul>
+                        <div class="due-soon-pagination">
+                            <span id="due-soon-page-label" class="muted">Página 1 de 1</span>
+                            <div>
+                                <button id="due-soon-previous-page" class="button button-secondary" type="button"
+                                    disabled>Anterior</button>
+                                <button id="due-soon-next-page" class="button button-secondary" type="button"
+                                    disabled>Siguiente</button>
+                            </div>
+                        </div>
+                        <p id="due-soon-message" class="message due-soon-message" role="status"
+                            aria-live="polite"></p>
+                    </section>
+
                     <section class="content-grid">
                         <article class="panel severity-panel">
                             <div class="panel-heading">
