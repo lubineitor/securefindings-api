@@ -155,6 +155,59 @@
                         </form>
                     </dialog>
 
+                    <dialog id="edit-finding-dialog" class="create-finding-dialog"
+                        aria-labelledby="edit-finding-heading">
+                        <form id="edit-finding-form" class="create-finding-form">
+                            <div>
+                                <p class="eyebrow">EDICIÓN</p>
+                                <h2 id="edit-finding-heading">Editar hallazgo</h2>
+                                <p class="muted">Los cambios quedarán reflejados en la auditoría.</p>
+                            </div>
+
+                            <label for="edit-finding-title">
+                                Título
+                                <input id="edit-finding-title" name="title" type="text" maxlength="200"
+                                    autocomplete="off" required>
+                            </label>
+
+                            <label for="edit-finding-description">
+                                Descripción
+                                <textarea id="edit-finding-description" name="description" rows="6"
+                                    maxlength="5000" required></textarea>
+                            </label>
+
+                            <div class="create-finding-fields">
+                                <label for="edit-finding-severity">
+                                    Severidad
+                                    <select id="edit-finding-severity" name="severity" required>
+                                        <option value="CRITICAL">Crítica</option>
+                                        <option value="HIGH">Alta</option>
+                                        <option value="MEDIUM">Media</option>
+                                        <option value="LOW">Baja</option>
+                                        <option value="INFO">Informativa</option>
+                                    </select>
+                                </label>
+
+                                <label for="edit-finding-due-at">
+                                    Fecha límite <span class="muted">(opcional)</span>
+                                    <input id="edit-finding-due-at" name="dueAt" type="datetime-local">
+                                </label>
+                            </div>
+
+                            <div class="create-finding-actions">
+                                <p id="edit-finding-message" class="message" role="status" aria-live="polite"></p>
+                                <div>
+                                    <button id="edit-finding-cancel" class="button button-secondary" type="button">
+                                        Cancelar
+                                    </button>
+                                    <button id="edit-finding-submit" class="button button-primary" type="submit">
+                                        Guardar cambios
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </dialog>
+
                     <section id="finding-detail" class="finding-detail-view" hidden aria-labelledby="detail-title">
                         <div class="detail-toolbar">
                             <button id="detail-back-button" class="button button-secondary" type="button">
@@ -170,7 +223,13 @@
                                     <p class="eyebrow">DETALLE DEL HALLAZGO</p>
                                     <h2 id="detail-title">Cargando hallazgo…</h2>
                                 </div>
-                                <div id="detail-badges" class="detail-badges"></div>
+                                <div class="detail-main-controls">
+                                    <button id="edit-finding-button" class="button button-secondary" type="button"
+                                        disabled>
+                                        Editar detalles
+                                    </button>
+                                    <div id="detail-badges" class="detail-badges"></div>
+                                </div>
                             </div>
 
                             <div class="detail-metadata">
