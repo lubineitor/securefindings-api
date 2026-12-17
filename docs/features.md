@@ -363,6 +363,21 @@ mediante `SECUREFINDINGS_REQUEST_BODY_LIMIT_MAX_BYTES`, hasta un máximo de
 La importación CSV usa `multipart/form-data` y mantiene sus límites propios:
 5 MiB por fichero y 6 MiB para la petición completa.
 
+#### Importación CSV desde el panel
+
+El panel permite importar hallazgos desde la cabecera **Importar hallazgos CSV**
+y activos desde **Activos de la organización**. En ambos casos se puede descargar
+la plantilla correspondiente, seleccionar un fichero y ejecutar una validación
+previa. Esta validación muestra los errores por fila y no crea registros. El
+botón de importación solo se habilita cuando la API confirma que hay filas
+válidas y no devuelve errores. La petición final vuelve a validar el fichero
+antes de guardar los datos.
+
+La importación de hallazgos está disponible para `ANALYST` y `ADMIN`. La
+importación de activos está limitada a `ADMIN`, de acuerdo con los permisos de
+la API. Los límites de tamaño y número de filas se aplican también en el
+servidor, aunque el panel comprueba el tamaño antes de enviar el fichero.
+
 #### Métricas Prometheus
 
 Las métricas están disponibles en `GET /actuator/prometheus`. El endpoint
