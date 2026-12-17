@@ -455,6 +455,165 @@ h2 {
     font-size: 10px;
 }
 
+.due-soon-panel {
+    margin-bottom: 16px;
+}
+
+.due-soon-heading {
+    align-items: flex-start;
+}
+
+.due-soon-heading h2 {
+    margin-bottom: 6px;
+}
+
+.due-soon-heading .muted {
+    margin: 0;
+    font-size: 11px;
+}
+
+.due-soon-controls {
+    display: flex;
+    align-items: end;
+    gap: 9px;
+}
+
+.due-soon-controls label {
+    display: grid;
+    min-width: 105px;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 10px;
+}
+
+.due-soon-controls .button {
+    min-height: 37px;
+}
+
+.due-soon-overview {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: 18px 0 8px;
+    padding: 13px 15px;
+    border: 1px solid rgba(85, 184, 255, 0.13);
+    border-radius: 9px;
+    background: rgba(8, 17, 29, 0.45);
+}
+
+.due-soon-total-card {
+    display: grid;
+    gap: 3px;
+    min-width: 105px;
+}
+
+.due-soon-total-card span {
+    color: var(--muted);
+    font-size: 10px;
+}
+
+.due-soon-total-card strong {
+    color: #f0f6ff;
+    font-size: 22px;
+}
+
+.due-soon-status-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.due-soon-status-summary span {
+    padding: 6px 9px;
+    border: 1px solid rgba(145, 160, 183, 0.14);
+    border-radius: 99px;
+    color: #b6c3d4;
+    font-size: 10px;
+}
+
+.due-soon-list {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.due-soon-item {
+    display: grid;
+    grid-template-columns: minmax(180px, 1fr) minmax(100px, 0.55fr) auto;
+    align-items: center;
+    gap: 14px;
+    min-height: 60px;
+    padding: 10px 4px;
+    border-top: 1px solid rgba(145, 160, 183, 0.1);
+}
+
+.due-soon-open-button {
+    display: grid;
+    justify-items: start;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #e5edf7;
+    text-align: left;
+}
+
+.due-soon-open-button:hover strong {
+    color: #8bd1ff;
+}
+
+.due-soon-open-button strong {
+    font-size: 11px;
+}
+
+.due-soon-date,
+.due-soon-asset {
+    color: #91a0b7;
+    font-size: 10px;
+}
+
+.due-soon-badges {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.due-soon-empty,
+.due-soon-more {
+    padding: 18px 4px;
+    color: #8797ad;
+    font-size: 11px;
+    text-align: center;
+}
+
+.due-soon-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(145, 160, 183, 0.1);
+}
+
+.due-soon-pagination > div {
+    display: flex;
+    gap: 8px;
+}
+
+.due-soon-pagination .button {
+    min-height: 32px;
+    padding-inline: 10px;
+    font-size: 10px;
+}
+
+.due-soon-message {
+    min-height: 0;
+    margin: 3px 0 0;
+}
+
 .content-grid {
     display: grid;
     grid-template-columns: minmax(0, 1.3fr) minmax(260px, 0.7fr);
@@ -785,6 +944,19 @@ tbody tr:hover {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
+    .due-soon-item {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .due-soon-asset {
+        grid-column: 1;
+    }
+
+    .due-soon-badges {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+    }
+
     .filters {
         flex-wrap: wrap;
     }
@@ -848,6 +1020,38 @@ tbody tr:hover {
     .summary-card {
         min-height: 120px;
         padding: 15px;
+    }
+
+    .due-soon-heading {
+        display: grid;
+        gap: 14px;
+    }
+
+    .due-soon-controls {
+        width: 100%;
+    }
+
+    .due-soon-controls label {
+        flex: 1;
+    }
+
+    .due-soon-overview {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .due-soon-pagination {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .due-soon-pagination > div {
+        width: 100%;
+    }
+
+    .due-soon-pagination .button {
+        flex: 1;
     }
 
     .content-grid {
