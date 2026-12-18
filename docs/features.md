@@ -67,6 +67,19 @@ generan eventos de auditoría con acción, actor, organización, fecha y el
 `X-Request-ID` cuando está disponible. Los eventos permanecen almacenados
 aunque se elimine el activo.
 
+#### Cambios masivos de estado desde el panel
+
+Los usuarios con rol `ADMIN` pueden seleccionar hasta 100 activos y archivarlos
+o reactivarlos desde el inventario. La selección se mantiene al cambiar de
+página o de filtros y se puede limpiar desde la barra de acciones.
+
+La operación valida todos los identificadores dentro de la organización actual
+antes de guardar cambios. El lote se procesa de forma atómica y genera un evento
+de auditoría por cada activo cuyo estado cambie. La respuesta distingue los
+activos actualizados de los que ya tenían el estado solicitado. Archivar un
+activo conserva sus hallazgos y asociaciones existentes, aunque impide usarlo
+en nuevas asociaciones.
+
 ### Ciclo de vida de los hallazgos
 
 Los estados disponibles son:
