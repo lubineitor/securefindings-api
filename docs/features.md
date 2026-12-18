@@ -332,6 +332,13 @@ Cada comentario está asociado a:
 
 La creación de un comentario genera un evento de auditoría `COMMENTED`.
 
+Desde el detalle del hallazgo, el autor puede editar su comentario y los
+usuarios `ADMIN` también pueden hacerlo. El panel muestra el historial de los
+comentarios editados con el contenido anterior y nuevo, el editor, la fecha y
+el identificador de petición cuando está disponible. Las revisiones se
+consultan de forma paginada y se pueden exportar a CSV, con el límite de 1.000
+registros aplicado por la API.
+
 ### Aislamiento por organización
 
 Los hallazgos, comentarios y eventos de auditoría pertenecen a una organización.
