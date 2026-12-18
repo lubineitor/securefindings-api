@@ -13,6 +13,7 @@ La API permite:
 - Listar hallazgos de forma paginada.
 - Actualizar título, descripción y severidad.
 - Actualizar el estado.
+- Cambiar el estado o asignar una fecha límite a varios hallazgos desde el panel.
 - Eliminar hallazgos.
 - Mantener los eventos de auditoría después de una eliminación.
 
@@ -99,6 +100,23 @@ INVALID_STATUS_TRANSITION
 ```
 
 La validación se realiza antes de guardar el hallazgo y antes de registrar el evento de auditoría.
+
+#### Acciones masivas desde el panel
+
+Los usuarios con rol `ANALYST` o `ADMIN` pueden seleccionar hallazgos de la lista
+y aplicar una acción común. La selección se mantiene al cambiar de página o de
+filtros y se puede limpiar desde la barra de acciones. Cada operación admite
+hasta 100 hallazgos.
+
+Desde el panel se puede cambiar el estado y añadir un motivo opcional de entre
+10 y 500 caracteres. También se puede asignar o actualizar la fecha límite. Esta
+acción no elimina fechas límite.
+
+Al cambiar el estado, el panel ofrece solo los destinos permitidos para todos los
+hallazgos seleccionados. La API vuelve a validar las transiciones y aplica el
+lote de forma atómica, por lo que un error no deja cambios parciales. Las
+actualizaciones quedan registradas en auditoría. La fecha límite se envía como
+un instante ISO-8601.
 
 ### Búsqueda y filtros
 
