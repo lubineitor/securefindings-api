@@ -6,12 +6,16 @@ const DETAIL_PAGE_SIZE = 20;
 const BULK_FINDINGS_MAX_ITEMS = 100;
 const BULK_ASSETS_MAX_ITEMS = 100;
 const ASSET_AUDIT_PAGE_SIZE = 20;
+const OVERDUE_PAGE_SIZE = 10;
 
 let accessToken = null;
 let idToken = null;
 let tokenExpiresAt = 0;
 let currentPage = 0;
 let totalPages = 0;
+let overdueRequestSequence = 0;
+let overduePage = 0;
+let overdueTotalPages = 0;
 let dueSoonRequestSequence = 0;
 let dueSoonPage = 0;
 let dueSoonTotalPages = 0;
@@ -91,6 +95,17 @@ const elements = {
     inProgressFindings: document.querySelector("#in-progress-findings"),
     resolvedFindings: document.querySelector("#resolved-findings"),
     severityChart: document.querySelector("#severity-chart"),
+    overdueTotal: document.querySelector("#overdue-total"),
+    overdueStatusSummary: document.querySelector("#overdue-status-summary"),
+    overdueSeveritySummary: document.querySelector("#overdue-severity-summary"),
+    overdueCaption: document.querySelector("#overdue-caption"),
+    overdueRefreshButton: document.querySelector("#overdue-refresh-button"),
+    overdueExportButton: document.querySelector("#overdue-export-button"),
+    overdueTableBody: document.querySelector("#overdue-table-body"),
+    overduePageLabel: document.querySelector("#overdue-page-label"),
+    overduePreviousPage: document.querySelector("#overdue-previous-page"),
+    overdueNextPage: document.querySelector("#overdue-next-page"),
+    overdueMessage: document.querySelector("#overdue-message"),
     dueSoonDays: document.querySelector("#due-soon-days"),
     dueSoonRefresh: document.querySelector("#due-soon-refresh"),
     dueSoonTotal: document.querySelector("#due-soon-total"),
@@ -326,6 +341,7 @@ const auditActionLabels = {
 const overviewSections = [
     document.querySelector("#resumen"),
     document.querySelector(".summary-grid"),
+    document.querySelector("#overdue-panel"),
     document.querySelector("#due-soon-panel"),
     document.querySelector(".content-grid"),
     document.querySelector("#hallazgos"),
@@ -485,6 +501,23 @@ function clearLocalSession() {
     elements.inProgressFindings.textContent = "—";
     elements.resolvedFindings.textContent = "—";
     elements.severityChart.replaceChildren();
+    overdueRequestSequence += 1;
+    overduePage = 0;
+    overdueTotalPages = 0;
+    elements.overdueTotal.textContent = "—";
+    elements.overdueStatusSummary.replaceChildren();
+    elements.overdueSeveritySummary.replaceChildren();
+    elements.overdueCaption.textContent = [
+        "Hallazgos abiertos o en curso con fecha límite alcanzada o superada.",
+        "La exportación CSV admite hasta 1000 filas."
+    ].join(" ");
+    elements.overdueRefreshButton.disabled = false;
+    elements.overdueExportButton.disabled = false;
+    renderOverduePlaceholder("Inicia sesión para consultar los hallazgos vencidos.");
+    elements.overduePageLabel.textContent = "Página 1 de 1";
+    elements.overduePreviousPage.disabled = true;
+    elements.overdueNextPage.disabled = true;
+    setMessage(elements.overdueMessage, "");
     dueSoonRequestSequence += 1;
     dueSoonPage = 0;
     dueSoonTotalPages = 0;
@@ -2032,6 +2065,105 @@ function renderDueSoon(summary, pageResponse, days) {
         more.textContent = `${formatNumber(pageResponse.totalElements)} hallazgos en total · 5 por página.`;
         elements.dueSoonList.append(more);
     }
+}
+
+function renderOverduePlaceholder(message) {
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+    cell.colSpan = 5;
+    cell.className = "table-empty";
+    cell.textContent = message;
+    row.append(cell);
+    elements.overdueTableBody.replaceChildren(row);
+}
+
+function renderOverdue(summary, pageResponse) {
+    const findings = Array.isArray(pageResponse.content) ? pageResponse.content : [];
+    const byStatus = summary.byStatus || {};
+    const bySeverity = summary.bySeverity || {};
+    const severityOrder = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"];
+
+    overduePage = Number(pageResponse.page) || 0;
+    overdueTotalPages = Number(pageResponse.totalPages) || 0;
+    elements.overdueTotal.textContent = formatNumber(summary.total);
+    elements.overdueStatusSummary.replaceChildren(
+        ...[
+            ["OPEN", "Abiertos"],
+            ["IN_PROGRESS", "En curso"]
+        ].map(([status, label]) => {
+            const item = document.createElement("span");
+            item.textContent = `${label}: ${formatNumber(byStatus[status])}`;
+            return item;
+        })
+    );
+    elements.overdueSeveritySummary.replaceChildren(
+        ...severityOrder.map((severity) => {
+            const item = document.createElement("span");
+            item.textContent = `${severityLabels[severity]}: ${formatNumber(bySeverity[severity])}`;
+            return item;
+        })
+    );
+    const summaryCutoff = summary.asOf
+        ? `Corte del resumen: ${formatDate(summary.asOf)}.`
+        : "";
+    elements.overdueCaption.textContent = [
+        "Hallazgos abiertos o en curso con fecha límite alcanzada o superada.",
+        summaryCutoff,
+        "La exportación CSV admite hasta 1000 filas."
+    ].filter(Boolean).join(" ");
+    elements.overduePageLabel.textContent =
+        `Página ${overduePage + 1} de ${Math.max(1, overdueTotalPages)} · `
+        + `${formatNumber(pageResponse.totalElements)} resultados`;
+    elements.overduePreviousPage.disabled = overduePage <= 0;
+    elements.overdueNextPage.disabled = overdueTotalPages === 0
+        || overduePage + 1 >= overdueTotalPages;
+    setMessage(elements.overdueMessage, "");
+    elements.overdueTableBody.replaceChildren();
+
+    if (findings.length === 0) {
+        renderOverduePlaceholder("No hay hallazgos vencidos abiertos o en curso.");
+        return;
+    }
+
+    findings.forEach((finding) => {
+        const row = document.createElement("tr");
+        const titleCell = document.createElement("td");
+        const openButton = document.createElement("button");
+        openButton.type = "button";
+        openButton.className = "finding-open-button";
+        openButton.dataset.overdueFindingId = String(finding.id || "");
+        openButton.disabled = !finding.id;
+        openButton.setAttribute(
+            "aria-label",
+            `Abrir detalle del hallazgo vencido: ${finding.title || "Sin título"}`
+        );
+        const title = document.createElement("span");
+        title.className = "finding-title";
+        title.textContent = finding.title || "Sin título";
+        openButton.append(title);
+        titleCell.append(openButton);
+
+        const linkedAsset = finding.assetId ? assetsById.get(finding.assetId) : null;
+        const assetCell = createTextCell(
+            linkedAsset?.name || (finding.assetId ? String(finding.assetId).slice(0, 8) : "Sin activo")
+        );
+        if (finding.assetId) {
+            assetCell.title = linkedAsset?.identifier
+                ? `${linkedAsset.name} · ${linkedAsset.identifier} · ${finding.assetId}`
+                : finding.assetId;
+        }
+
+        const dueDateCell = createTextCell(
+            `Vencido desde ${formatDate(finding.dueAt)}`,
+            "overdue-date"
+        );
+        const severityCell = document.createElement("td");
+        severityCell.append(createBadge(finding.severity, severityLabels, ""));
+        const statusCell = document.createElement("td");
+        statusCell.append(createBadge(finding.status, statusLabels, ""));
+        row.append(titleCell, assetCell, dueDateCell, severityCell, statusCell);
+        elements.overdueTableBody.append(row);
+    });
 }
 
 function createTextCell(value, className = "") {
@@ -3633,9 +3765,135 @@ async function loadDueSoon() {
     }
 }
 
+async function loadOverdue() {
+    const requestSequence = ++overdueRequestSequence;
+    elements.overdueRefreshButton.disabled = true;
+    elements.overdueExportButton.disabled = true;
+    elements.overduePreviousPage.disabled = true;
+    elements.overdueNextPage.disabled = true;
+    elements.overdueTotal.textContent = "—";
+    elements.overdueStatusSummary.replaceChildren();
+    elements.overdueSeveritySummary.replaceChildren();
+    elements.overdueCaption.textContent = [
+        "Hallazgos abiertos o en curso con fecha límite alcanzada o superada.",
+        "La exportación CSV admite hasta 1000 filas."
+    ].join(" ");
+    elements.overduePageLabel.textContent = "Actualizando…";
+    setMessage(elements.overdueMessage, "Consultando hallazgos vencidos…");
+    renderOverduePlaceholder("Cargando hallazgos vencidos…");
+
+    try {
+        const [summary, pageResponse] = await Promise.all([
+            apiGet("/api/v1/findings/overdue/summary"),
+            apiGet(`/api/v1/findings/overdue?page=${overduePage}&size=${OVERDUE_PAGE_SIZE}`)
+        ]);
+
+        if (requestSequence !== overdueRequestSequence) {
+            return;
+        }
+
+        renderOverdue(summary, pageResponse);
+    } catch (error) {
+        if (requestSequence === overdueRequestSequence) {
+            overduePage = 0;
+            overdueTotalPages = 0;
+            elements.overdueTotal.textContent = "—";
+            elements.overdueStatusSummary.replaceChildren();
+            elements.overdueSeveritySummary.replaceChildren();
+            elements.overduePageLabel.textContent = "Página 1 de 1";
+            renderOverduePlaceholder("No se pudieron cargar los hallazgos vencidos.");
+            setMessage(
+                elements.overdueMessage,
+                error.message || "No se pudieron cargar los hallazgos vencidos.",
+                true
+            );
+        }
+    } finally {
+        if (requestSequence === overdueRequestSequence) {
+            elements.overdueRefreshButton.disabled = false;
+            elements.overdueExportButton.disabled = false;
+            elements.overduePreviousPage.disabled = overduePage <= 0;
+            elements.overdueNextPage.disabled = overdueTotalPages === 0
+                || overduePage + 1 >= overdueTotalPages;
+        }
+    }
+}
+
+async function exportOverdueFindings() {
+    elements.overdueExportButton.disabled = true;
+    setMessage(elements.overdueMessage, "Preparando la exportación CSV…");
+
+    try {
+        if (!accessToken) {
+            throw new Error("La sesión ha terminado. Inicia sesión de nuevo.");
+        }
+        if (tokenExpiresAt > 0 && Date.now() >= tokenExpiresAt - 5000) {
+            clearLocalSession();
+            throw new Error("El token ha caducado. Inicia sesión de nuevo.");
+        }
+
+        const response = await fetch("/api/v1/findings/overdue/export", {
+            method: "GET",
+            cache: "no-store",
+            headers: {
+                Accept: "text/csv",
+                Authorization: "Bearer " + accessToken
+            }
+        });
+
+        if (response.status === 401) {
+            clearLocalSession();
+            throw new Error("La sesión ha caducado. Inicia sesión de nuevo.");
+        }
+        if (response.status === 403) {
+            throw new Error("Tu usuario no tiene permisos para exportar los hallazgos vencidos.");
+        }
+        if (response.status === 429) {
+            const retryAfter = response.headers.get("Retry-After");
+            throw new Error(
+                retryAfter
+                    ? `Se ha alcanzado el límite de peticiones. Espera ${retryAfter} segundos.`
+                    : "Se ha alcanzado el límite de peticiones. Inténtalo más tarde."
+            );
+        }
+        if (!response.ok) {
+            let responseBody = null;
+            try {
+                responseBody = await response.json();
+            } catch {
+                responseBody = null;
+            }
+            throw new Error(
+                responseBody?.message || `La API respondió con HTTP ${response.status}.`
+            );
+        }
+
+        const blob = await response.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = objectUrl;
+        link.download = "securefindings-overdue-findings.csv";
+        link.hidden = true;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+        setMessage(elements.overdueMessage, "CSV de hallazgos vencidos descargado.");
+    } catch (error) {
+        setMessage(
+            elements.overdueMessage,
+            error.message || "No se pudieron exportar los hallazgos vencidos.",
+            true
+        );
+    } finally {
+        elements.overdueExportButton.disabled = false;
+    }
+}
+
 async function loadDashboard() {
     setPageMessage("Cargando datos…");
     elements.refreshButton.disabled = true;
+    overduePage = 0;
     dueSoonPage = 0;
 
     try {
@@ -3652,7 +3910,7 @@ async function loadDashboard() {
 
         renderOrganization(organization);
         renderSummary(summary);
-        await loadDueSoon();
+        await Promise.all([loadOverdue(), loadDueSoon()]);
         await loadFindings();
         setPageMessage("");
     } catch (error) {
@@ -3956,6 +4214,33 @@ elements.bulkAssetDialog.addEventListener("close", () => {
 elements.bulkAssetForm.addEventListener("submit", submitBulkAssetStatus);
 
 elements.clearFindingAssetFilter.addEventListener("click", clearAssetFindingFilter);
+
+elements.overdueRefreshButton.addEventListener("click", loadOverdue);
+elements.overdueExportButton.addEventListener("click", exportOverdueFindings);
+
+elements.overduePreviousPage.addEventListener("click", () => {
+    if (overduePage > 0) {
+        overduePage -= 1;
+        loadOverdue();
+    }
+});
+
+elements.overdueNextPage.addEventListener("click", () => {
+    if (overduePage + 1 < overdueTotalPages) {
+        overduePage += 1;
+        loadOverdue();
+    }
+});
+
+elements.overdueTableBody.addEventListener("click", (event) => {
+    const target = event.target instanceof Element
+        ? event.target.closest("[data-overdue-finding-id]")
+        : null;
+
+    if (target?.dataset.overdueFindingId) {
+        openFindingDetail(target.dataset.overdueFindingId);
+    }
+});
 
 elements.dueSoonRefresh.addEventListener("click", loadDueSoon);
 

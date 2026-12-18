@@ -599,6 +599,79 @@
                         </article>
                     </section>
 
+                    <section id="overdue-panel" class="panel overdue-panel" aria-labelledby="overdue-heading">
+                        <div class="panel-heading overdue-heading">
+                            <div>
+                                <p class="eyebrow">PRIORIZACIÓN</p>
+                                <h2 id="overdue-heading">Hallazgos vencidos</h2>
+                                <p id="overdue-caption" class="muted">
+                                    Hallazgos abiertos o en curso con fecha límite alcanzada o superada.
+                                </p>
+                            </div>
+                            <div class="overdue-controls">
+                                <button id="overdue-refresh-button" class="button button-secondary" type="button">
+                                    Actualizar
+                                </button>
+                                <button id="overdue-export-button" class="button button-secondary" type="button">
+                                    Exportar CSV
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="overdue-overview">
+                            <div class="overdue-total-card">
+                                <span>Vencidos</span>
+                                <strong id="overdue-total">—</strong>
+                            </div>
+                            <div id="overdue-status-summary" class="overdue-summary-badges"
+                                aria-label="Hallazgos vencidos por estado">
+                                <span>Abiertos: —</span>
+                                <span>En curso: —</span>
+                            </div>
+                            <div id="overdue-severity-summary" class="overdue-summary-badges"
+                                aria-label="Hallazgos vencidos por severidad">
+                                <span>Crítica: —</span>
+                                <span>Alta: —</span>
+                                <span>Media: —</span>
+                                <span>Baja: —</span>
+                                <span>Informativa: —</span>
+                            </div>
+                        </div>
+
+                        <div class="table-wrap">
+                            <table class="overdue-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Hallazgo</th>
+                                        <th scope="col">Activo</th>
+                                        <th scope="col">Fecha límite</th>
+                                        <th scope="col">Severidad</th>
+                                        <th scope="col">Estado</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="overdue-table-body">
+                                    <tr>
+                                        <td colspan="5" class="table-empty">
+                                            Inicia sesión para consultar los hallazgos vencidos.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="pagination">
+                            <span id="overdue-page-label" class="muted">Página 1 de 1</span>
+                            <div class="pagination-actions">
+                                <button id="overdue-previous-page" class="button button-secondary" type="button"
+                                    disabled>Anterior</button>
+                                <button id="overdue-next-page" class="button button-secondary" type="button"
+                                    disabled>Siguiente</button>
+                            </div>
+                        </div>
+                        <p id="overdue-message" class="message overdue-message" role="status"
+                            aria-live="polite"></p>
+                    </section>
+
                     <section id="due-soon-panel" class="panel due-soon-panel" aria-labelledby="due-soon-heading">
                         <div class="panel-heading due-soon-heading">
                             <div>
