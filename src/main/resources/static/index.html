@@ -754,6 +754,82 @@
                         </article>
                     </section>
 
+                    <section id="finding-trends-panel" class="panel finding-trends-panel"
+                        aria-labelledby="finding-trends-heading">
+                        <div class="panel-heading finding-trends-heading">
+                            <div>
+                                <p class="eyebrow">ANÁLISIS TEMPORAL</p>
+                                <h2 id="finding-trends-heading">Evolución de hallazgos</h2>
+                                <p class="muted">
+                                    Consulta la creación de hallazgos por periodo UTC y severidad. El rango admite hasta 366 días.
+                                </p>
+                            </div>
+                        </div>
+
+                        <form id="finding-trend-form" class="finding-trend-filters">
+                            <label for="finding-trend-from">
+                                Desde, incluido
+                                <input id="finding-trend-from" name="from" type="date" required>
+                            </label>
+                            <label for="finding-trend-to">
+                                Hasta, incluido
+                                <input id="finding-trend-to" name="to" type="date" required>
+                            </label>
+                            <label for="finding-trend-interval">
+                                Agrupar por
+                                <select id="finding-trend-interval" name="interval">
+                                    <option value="DAY">Día</option>
+                                    <option value="WEEK">Semana</option>
+                                    <option value="MONTH">Mes</option>
+                                </select>
+                            </label>
+                            <label for="finding-trend-asset">
+                                Activo
+                                <select id="finding-trend-asset" name="assetId">
+                                    <option value="">Todos los activos</option>
+                                </select>
+                            </label>
+                            <button id="finding-trend-submit" class="button button-primary" type="submit">
+                                Actualizar gráfico
+                            </button>
+                        </form>
+
+                        <p id="finding-trend-caption" class="finding-trend-caption muted">
+                            Las fechas seleccionadas se interpretan en UTC.
+                        </p>
+                        <div id="finding-trend-legend" class="finding-trend-legend"
+                            aria-label="Leyenda de severidades"></div>
+                        <div id="finding-trend-chart" class="finding-trend-chart" aria-live="polite">
+                            <p class="finding-trend-empty">Inicia sesión para consultar la tendencia.</p>
+                        </div>
+
+                        <details class="finding-trend-data-details">
+                            <summary>Ver datos por periodo</summary>
+                            <div class="table-wrap finding-trend-data-wrap">
+                                <table class="finding-trend-data-table">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Periodo UTC</th>
+                                            <th scope="col">Total</th>
+                                            <th scope="col">Crítica</th>
+                                            <th scope="col">Alta</th>
+                                            <th scope="col">Media</th>
+                                            <th scope="col">Baja</th>
+                                            <th scope="col">Informativa</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="finding-trend-data-body">
+                                        <tr>
+                                            <td colspan="7" class="table-empty">Sin datos para mostrar.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </details>
+                        <p id="finding-trend-message" class="message finding-trend-message" role="status"
+                            aria-live="polite"></p>
+                    </section>
+
                     <section id="hallazgos" class="panel findings-panel">
                         <div class="panel-heading findings-heading">
                             <div>

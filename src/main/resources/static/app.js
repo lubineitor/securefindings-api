@@ -7,6 +7,8 @@ const BULK_FINDINGS_MAX_ITEMS = 100;
 const BULK_ASSETS_MAX_ITEMS = 100;
 const ASSET_AUDIT_PAGE_SIZE = 20;
 const OVERDUE_PAGE_SIZE = 10;
+const FINDING_TREND_MAX_DAYS = 366;
+const FINDING_TREND_DAY_MILLISECONDS = 86_400_000;
 
 let accessToken = null;
 let idToken = null;
@@ -16,6 +18,7 @@ let totalPages = 0;
 let overdueRequestSequence = 0;
 let overduePage = 0;
 let overdueTotalPages = 0;
+let findingTrendsRequestSequence = 0;
 let dueSoonRequestSequence = 0;
 let dueSoonPage = 0;
 let dueSoonTotalPages = 0;
@@ -95,6 +98,16 @@ const elements = {
     inProgressFindings: document.querySelector("#in-progress-findings"),
     resolvedFindings: document.querySelector("#resolved-findings"),
     severityChart: document.querySelector("#severity-chart"),
+    findingTrendForm: document.querySelector("#finding-trend-form"),
+    findingTrendFrom: document.querySelector("#finding-trend-from"),
+    findingTrendTo: document.querySelector("#finding-trend-to"),
+    findingTrendInterval: document.querySelector("#finding-trend-interval"),
+    findingTrendAsset: document.querySelector("#finding-trend-asset"),
+    findingTrendCaption: document.querySelector("#finding-trend-caption"),
+    findingTrendChart: document.querySelector("#finding-trend-chart"),
+    findingTrendLegend: document.querySelector("#finding-trend-legend"),
+    findingTrendDataBody: document.querySelector("#finding-trend-data-body"),
+    findingTrendMessage: document.querySelector("#finding-trend-message"),
     overdueTotal: document.querySelector("#overdue-total"),
     overdueStatusSummary: document.querySelector("#overdue-status-summary"),
     overdueSeveritySummary: document.querySelector("#overdue-severity-summary"),
@@ -278,6 +291,26 @@ const severityLabels = {
     INFO: "Informativa"
 };
 
+const findingTrendSeverityOrder = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"];
+const findingTrendColors = {
+    CRITICAL: "#ff6f7d",
+    HIGH: "#f18a72",
+    MEDIUM: "#f2bd61",
+    LOW: "#55b8ff",
+    INFO: "#9b8cff"
+};
+const findingTrendIntervalLabels = {
+    DAY: "día",
+    WEEK: "semana",
+    MONTH: "mes"
+};
+const findingTrendDateFormatter = new Intl.DateTimeFormat("es-ES", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "2-digit",
+    timeZone: "UTC"
+});
+
 const statusLabels = {
     OPEN: "Abierto",
     IN_PROGRESS: "En curso",
@@ -341,6 +374,7 @@ const auditActionLabels = {
 const overviewSections = [
     document.querySelector("#resumen"),
     document.querySelector(".summary-grid"),
+    document.querySelector("#finding-trends-panel"),
     document.querySelector("#overdue-panel"),
     document.querySelector("#due-soon-panel"),
     document.querySelector(".content-grid"),
@@ -501,6 +535,8 @@ function clearLocalSession() {
     elements.inProgressFindings.textContent = "—";
     elements.resolvedFindings.textContent = "—";
     elements.severityChart.replaceChildren();
+    findingTrendsRequestSequence += 1;
+    resetFindingTrendPanel();
     overdueRequestSequence += 1;
     overduePage = 0;
     overdueTotalPages = 0;
@@ -1960,6 +1996,301 @@ function renderSummary(summary) {
         row.append(label, track, value);
         elements.severityChart.append(row);
     });
+}
+
+function parseFindingTrendDate(value) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) {
+        return null;
+    }
+
+    const timestamp = Date.parse(`${value}T00:00:00.000Z`);
+    if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== value) {
+        return null;
+    }
+
+    return timestamp;
+}
+
+function setDefaultFindingTrendRange() {
+    const now = new Date();
+    const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    const fromUtc = todayUtc - 29 * FINDING_TREND_DAY_MILLISECONDS;
+    elements.findingTrendFrom.value = new Date(fromUtc).toISOString().slice(0, 10);
+    elements.findingTrendTo.value = new Date(todayUtc).toISOString().slice(0, 10);
+}
+
+function populateFindingTrendAssets() {
+    const selectedAssetId = elements.findingTrendAsset.value;
+    const options = [document.createElement("option")];
+    options[0].value = "";
+    options[0].textContent = "Todos los activos";
+
+    [...assetsById.values()]
+        .filter((asset) => asset?.id)
+        .sort((left, right) => {
+            const nameOrder = String(left.name || "").localeCompare(String(right.name || ""), "es");
+            return nameOrder || String(left.identifier || "").localeCompare(String(right.identifier || ""), "es");
+        })
+        .forEach((asset) => {
+            const option = document.createElement("option");
+            option.value = String(asset.id);
+            option.textContent = asset.identifier
+                ? `${asset.name || "Activo"} · ${asset.identifier}`
+                : asset.name || "Activo";
+            options.push(option);
+        });
+
+    elements.findingTrendAsset.replaceChildren(...options);
+    elements.findingTrendAsset.value = assetsById.has(selectedAssetId) ? selectedAssetId : "";
+}
+
+function currentFindingTrendFilters() {
+    const fromValue = elements.findingTrendFrom.value;
+    const toValue = elements.findingTrendTo.value;
+    const from = parseFindingTrendDate(fromValue);
+    const inclusiveTo = parseFindingTrendDate(toValue);
+
+    if (from === null || inclusiveTo === null) {
+        throw new Error("Selecciona fechas válidas para consultar la tendencia.");
+    }
+    if (from > inclusiveTo) {
+        throw new Error("La fecha inicial debe ser anterior o igual a la fecha final.");
+    }
+
+    const exclusiveTo = inclusiveTo + FINDING_TREND_DAY_MILLISECONDS;
+    const rangeDays = (exclusiveTo - from) / FINDING_TREND_DAY_MILLISECONDS;
+    if (rangeDays > FINDING_TREND_MAX_DAYS) {
+        throw new Error("El intervalo máximo de consulta es de 366 días.");
+    }
+
+    const interval = elements.findingTrendInterval.value;
+    if (!Object.prototype.hasOwnProperty.call(findingTrendIntervalLabels, interval)) {
+        throw new Error("Selecciona un intervalo de agrupación válido.");
+    }
+
+    const assetId = elements.findingTrendAsset.value;
+    if (assetId && !assetsById.has(assetId)) {
+        throw new Error("Selecciona un activo disponible en la organización.");
+    }
+
+    const query = new URLSearchParams({
+        from: new Date(from).toISOString(),
+        to: new Date(exclusiveTo).toISOString(),
+        interval
+    });
+    if (assetId) {
+        query.set("assetId", assetId);
+    }
+
+    return query;
+}
+
+function setFindingTrendControlsDisabled(disabled) {
+    elements.findingTrendForm.querySelectorAll("input, select, button").forEach((control) => {
+        control.disabled = disabled;
+    });
+}
+
+function renderFindingTrendPlaceholder(message) {
+    const placeholder = document.createElement("p");
+    placeholder.className = "finding-trend-empty";
+    placeholder.textContent = message;
+    elements.findingTrendChart.replaceChildren(placeholder);
+    elements.findingTrendLegend.replaceChildren();
+
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+    cell.colSpan = 7;
+    cell.className = "table-empty";
+    cell.textContent = message;
+    row.append(cell);
+    elements.findingTrendDataBody.replaceChildren(row);
+}
+
+function formatFindingTrendBucket(value) {
+    const parsedDate = new Date(value);
+    return Number.isNaN(parsedDate.getTime())
+        ? "—"
+        : findingTrendDateFormatter.format(parsedDate);
+}
+
+function createFindingTrendSvgElement(name, attributes = {}) {
+    const element = document.createElementNS("http://www.w3.org/2000/svg", name);
+    Object.entries(attributes).forEach(([attribute, value]) => {
+        element.setAttribute(attribute, String(value));
+    });
+    return element;
+}
+
+function renderFindingTrendLegend() {
+    elements.findingTrendLegend.replaceChildren();
+    findingTrendSeverityOrder.forEach((severity) => {
+        const item = document.createElement("span");
+        item.className = "trend-legend-item";
+        const swatch = document.createElement("span");
+        swatch.className = "trend-legend-swatch";
+        swatch.style.setProperty("--trend-color", findingTrendColors[severity]);
+        const label = document.createElement("span");
+        label.textContent = severityLabels[severity];
+        item.append(swatch, label);
+        elements.findingTrendLegend.append(item);
+    });
+}
+
+function renderFindingTrendChart(points) {
+    if (points.length === 0) {
+        renderFindingTrendPlaceholder("La API no devolvió periodos para el rango seleccionado.");
+        return;
+    }
+
+    const width = 960;
+    const height = 330;
+    const margin = { top: 20, right: 24, bottom: 42, left: 58 };
+    const plotWidth = width - margin.left - margin.right;
+    const plotHeight = height - margin.top - margin.bottom;
+    const maximum = Math.max(
+        1,
+        ...points.map((point) => Math.max(
+            Number(point.total) || 0,
+            ...findingTrendSeverityOrder.map((severity) => Number(point.bySeverity?.[severity]) || 0)
+        ))
+    );
+    const xFor = (index) => points.length === 1
+        ? margin.left + plotWidth / 2
+        : margin.left + (index / (points.length - 1)) * plotWidth;
+    const yFor = (value) => margin.top + plotHeight - (value / maximum) * plotHeight;
+    const svg = createFindingTrendSvgElement("svg", {
+        class: "finding-trend-svg",
+        viewBox: `0 0 ${width} ${height}`,
+        role: "img",
+        "aria-labelledby": "finding-trend-svg-title finding-trend-svg-description"
+    });
+    const title = createFindingTrendSvgElement("title", { id: "finding-trend-svg-title" });
+    title.textContent = "Hallazgos creados por periodo y severidad";
+    const description = createFindingTrendSvgElement("desc", {
+        id: "finding-trend-svg-description"
+    });
+    description.textContent =
+        `${formatNumber(points.length)} periodos agrupados en UTC. Los datos detallados aparecen en la tabla inferior.`;
+    svg.append(title, description);
+
+    for (let tick = 0; tick <= 4; tick += 1) {
+        const value = Math.round(maximum * (4 - tick) / 4);
+        const y = margin.top + tick * plotHeight / 4;
+        const line = createFindingTrendSvgElement("line", {
+            class: "trend-grid-line",
+            x1: margin.left,
+            x2: width - margin.right,
+            y1: y,
+            y2: y
+        });
+        const label = createFindingTrendSvgElement("text", {
+            class: "trend-axis-label",
+            x: margin.left - 10,
+            y: y + 4,
+            "text-anchor": "end"
+        });
+        label.textContent = formatNumber(value);
+        svg.append(line, label);
+    }
+
+    const tickCount = Math.min(6, points.length);
+    const tickIndexes = new Set(Array.from(
+        { length: tickCount },
+        (_, index) => Math.round(index * (points.length - 1) / Math.max(1, tickCount - 1))
+    ));
+    tickIndexes.forEach((index) => {
+        const x = xFor(index);
+        const label = createFindingTrendSvgElement("text", {
+            class: "trend-axis-label",
+            x,
+            y: height - 12,
+            "text-anchor": "middle"
+        });
+        label.textContent = formatFindingTrendBucket(points[index].bucketStart);
+        svg.append(label);
+    });
+
+    findingTrendSeverityOrder.forEach((severity) => {
+        const pathData = points.map((point, index) => {
+            const value = Number(point.bySeverity?.[severity]) || 0;
+            return `${index === 0 ? "M" : "L"} ${xFor(index).toFixed(2)} ${yFor(value).toFixed(2)}`;
+        }).join(" ");
+        const path = createFindingTrendSvgElement("path", {
+            class: "trend-series-line",
+            d: pathData,
+            stroke: findingTrendColors[severity]
+        });
+        svg.append(path);
+
+        tickIndexes.forEach((index) => {
+            const value = Number(points[index].bySeverity?.[severity]) || 0;
+            const circle = createFindingTrendSvgElement("circle", {
+                cx: xFor(index),
+                cy: yFor(value),
+                r: 3.2,
+                fill: findingTrendColors[severity],
+                stroke: "#101927",
+                "stroke-width": 1.5
+            });
+            const pointTitle = createFindingTrendSvgElement("title");
+            pointTitle.textContent = `${formatFindingTrendBucket(points[index].bucketStart)} · ${severityLabels[severity]}: ${formatNumber(value)}`;
+            circle.append(pointTitle);
+            svg.append(circle);
+        });
+    });
+
+    elements.findingTrendChart.replaceChildren(svg);
+}
+
+function renderFindingTrendTable(points) {
+    elements.findingTrendDataBody.replaceChildren();
+    points.forEach((point) => {
+        const row = document.createElement("tr");
+        const cells = [
+            formatFindingTrendBucket(point.bucketStart),
+            formatNumber(point.total),
+            ...findingTrendSeverityOrder.map((severity) => formatNumber(point.bySeverity?.[severity]))
+        ];
+        row.append(...cells.map((value) => createTextCell(value)));
+        elements.findingTrendDataBody.append(row);
+    });
+}
+
+function renderFindingTrend(trend) {
+    const points = Array.isArray(trend.points)
+        ? trend.points.filter((point) => point && point.bucketStart)
+        : [];
+    const interval = findingTrendIntervalLabels[trend.interval]
+        ? trend.interval
+        : elements.findingTrendInterval.value;
+    const selectedAsset = assetsById.get(elements.findingTrendAsset.value);
+    const captionParts = [
+        `Agrupado por ${findingTrendIntervalLabels[interval]} en UTC.`,
+        `${formatNumber(points.length)} periodos.`,
+        selectedAsset ? `Activo: ${selectedAsset.name || selectedAsset.identifier}.` : ""
+    ].filter(Boolean);
+
+    elements.findingTrendCaption.textContent = captionParts.join(" ");
+    renderFindingTrendLegend();
+    if (points.length === 0) {
+        renderFindingTrendPlaceholder("La API no devolvió periodos para el rango seleccionado.");
+    } else {
+        renderFindingTrendChart(points);
+        renderFindingTrendTable(points);
+    }
+    setMessage(elements.findingTrendMessage, "");
+}
+
+function resetFindingTrendPanel() {
+    elements.findingTrendForm.reset();
+    elements.findingTrendInterval.value = "DAY";
+    setDefaultFindingTrendRange();
+    populateFindingTrendAssets();
+    setFindingTrendControlsDisabled(false);
+    elements.findingTrendCaption.textContent = "Las fechas seleccionadas se interpretan en UTC.";
+    renderFindingTrendPlaceholder("Inicia sesión para consultar la tendencia.");
+    setMessage(elements.findingTrendMessage, "");
 }
 
 function renderOrganization(organization) {
@@ -3890,6 +4221,46 @@ async function exportOverdueFindings() {
     }
 }
 
+async function loadFindingTrends() {
+    const requestSequence = ++findingTrendsRequestSequence;
+    let query;
+
+    try {
+        query = currentFindingTrendFilters();
+    } catch (error) {
+        setMessage(elements.findingTrendMessage, error.message, true);
+        return;
+    }
+
+    setFindingTrendControlsDisabled(true);
+    renderFindingTrendPlaceholder("Calculando la tendencia de hallazgos…");
+    setMessage(elements.findingTrendMessage, "Consultando hallazgos por periodo…");
+
+    try {
+        const trend = await apiGet(`/api/v1/findings/trends?${query}`);
+        if (requestSequence !== findingTrendsRequestSequence) {
+            return;
+        }
+        if (!Array.isArray(trend.points)) {
+            throw new Error("La API devolvió un formato de tendencia no válido.");
+        }
+        renderFindingTrend(trend);
+    } catch (error) {
+        if (requestSequence === findingTrendsRequestSequence) {
+            renderFindingTrendPlaceholder("No se pudo cargar la tendencia de hallazgos.");
+            setMessage(
+                elements.findingTrendMessage,
+                error.message || "No se pudo cargar la tendencia de hallazgos.",
+                true
+            );
+        }
+    } finally {
+        if (requestSequence === findingTrendsRequestSequence) {
+            setFindingTrendControlsDisabled(false);
+        }
+    }
+}
+
 async function loadDashboard() {
     setPageMessage("Cargando datos…");
     elements.refreshButton.disabled = true;
@@ -3908,9 +4279,13 @@ async function loadDashboard() {
             // El panel sigue siendo útil aunque no se pueda resolver el nombre de los activos.
         }
 
+        populateFindingTrendAssets();
+        if (!elements.findingTrendFrom.value || !elements.findingTrendTo.value) {
+            setDefaultFindingTrendRange();
+        }
         renderOrganization(organization);
         renderSummary(summary);
-        await Promise.all([loadOverdue(), loadDueSoon()]);
+        await Promise.all([loadOverdue(), loadDueSoon(), loadFindingTrends()]);
         await loadFindings();
         setPageMessage("");
     } catch (error) {
@@ -4243,6 +4618,11 @@ elements.overdueTableBody.addEventListener("click", (event) => {
 });
 
 elements.dueSoonRefresh.addEventListener("click", loadDueSoon);
+
+elements.findingTrendForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    loadFindingTrends();
+});
 
 elements.dueSoonDays.addEventListener("change", () => {
     dueSoonPage = 0;
