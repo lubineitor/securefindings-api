@@ -4,6 +4,7 @@ const REDIRECT_URI = `${window.location.origin}/`;
 const PAGE_SIZE = 10;
 const DETAIL_PAGE_SIZE = 20;
 const BULK_FINDINGS_MAX_ITEMS = 100;
+const BULK_ASSETS_MAX_ITEMS = 100;
 
 let accessToken = null;
 let idToken = null;
@@ -23,6 +24,9 @@ let selectedFindingId = null;
 let selectedFindingIds = new Map();
 let bulkFindingAction = null;
 let bulkFindingBusy = false;
+let selectedAssetIds = new Map();
+let bulkAssetAction = null;
+let bulkAssetBusy = false;
 let auditCurrentPage = 0;
 let auditTotalPages = 0;
 let commentsCurrentPage = 0;
@@ -130,6 +134,14 @@ const elements = {
     assetsEnvironmentFilter: document.querySelector("#assets-environment-filter"),
     assetsCriticalityFilter: document.querySelector("#assets-criticality-filter"),
     assetsStatusFilter: document.querySelector("#assets-status-filter"),
+    assetsSelectionHeader: document.querySelector("#assets-selection-header"),
+    selectAllAssets: document.querySelector("#select-all-assets"),
+    bulkAssetActionsToolbar: document.querySelector("#bulk-asset-actions-toolbar"),
+    bulkAssetSelectionCount: document.querySelector("#bulk-asset-selection-count"),
+    bulkAssetSelectionLimit: document.querySelector("#bulk-asset-selection-limit"),
+    bulkArchiveAssetsButton: document.querySelector("#bulk-archive-assets-button"),
+    bulkActivateAssetsButton: document.querySelector("#bulk-activate-assets-button"),
+    clearBulkAssetSelectionButton: document.querySelector("#clear-bulk-asset-selection-button"),
     assetsTableBody: document.querySelector("#assets-table-body"),
     assetsPaginationLabel: document.querySelector("#assets-pagination-label"),
     assetsPreviousPage: document.querySelector("#assets-previous-page"),
@@ -138,6 +150,13 @@ const elements = {
     assetsActive: document.querySelector("#assets-active"),
     assetsArchived: document.querySelector("#assets-archived"),
     assetsMessage: document.querySelector("#assets-message"),
+    bulkAssetDialog: document.querySelector("#bulk-asset-dialog"),
+    bulkAssetForm: document.querySelector("#bulk-asset-form"),
+    bulkAssetDialogHeading: document.querySelector("#bulk-asset-dialog-heading"),
+    bulkAssetDialogDescription: document.querySelector("#bulk-asset-dialog-description"),
+    bulkAssetMessage: document.querySelector("#bulk-asset-message"),
+    bulkAssetCancel: document.querySelector("#bulk-asset-cancel"),
+    bulkAssetSubmitButton: document.querySelector("#bulk-asset-submit"),
     riskRankingFiltersForm: document.querySelector("#risk-ranking-filters-form"),
     riskRankingEnvironment: document.querySelector("#risk-ranking-environment"),
     riskRankingCriticality: document.querySelector("#risk-ranking-criticality"),
@@ -366,6 +385,9 @@ function clearLocalSession() {
     selectedFindingIds.clear();
     bulkFindingAction = null;
     bulkFindingBusy = false;
+    selectedAssetIds.clear();
+    bulkAssetAction = null;
+    bulkAssetBusy = false;
     assetCatalogVersion += 1;
     assetCatalogLoading = null;
     assetCatalogLoaded = false;
@@ -395,6 +417,9 @@ function clearLocalSession() {
     if (elements.bulkFindingDialog.open) {
         elements.bulkFindingDialog.close();
     }
+    if (elements.bulkAssetDialog.open) {
+        elements.bulkAssetDialog.close();
+    }
     elements.createFindingForm.reset();
     elements.createFindingMessage.textContent = "";
     elements.editFindingForm.reset();
@@ -418,6 +443,10 @@ function clearLocalSession() {
     setMessage(elements.bulkFindingMessage, "");
     elements.bulkFindingCancel.disabled = false;
     updateBulkFindingSelection();
+    elements.bulkAssetForm.reset();
+    setMessage(elements.bulkAssetMessage, "");
+    elements.bulkAssetCancel.disabled = false;
+    updateBulkAssetSelection();
 
     elements.organizationName.textContent = "Organización";
     elements.organizationHeading.textContent = "—";
@@ -955,6 +984,206 @@ async function submitBulkFindingAction(event) {
         elements.bulkFindingCancel.disabled = false;
         updateBulkFindingSubmitButton();
         updateBulkFindingSelection();
+    }
+}
+
+function updateBulkAssetSelection() {
+    const canManage = hasRealmRole("ADMIN");
+    const selectedCount = selectedAssetIds.size;
+    const visibleCheckboxes = Array.from(
+        elements.assetsTableBody.querySelectorAll("[data-select-asset-id]")
+    );
+    const selectedAssets = Array.from(selectedAssetIds.values());
+
+    elements.assetsSelectionHeader.hidden = !canManage;
+    elements.bulkAssetActionsToolbar.hidden = !canManage || selectedCount === 0;
+    elements.bulkAssetSelectionCount.textContent =
+        `${formatNumber(selectedCount)} ${selectedCount === 1 ? "activo seleccionado" : "activos seleccionados"}`;
+    elements.bulkAssetSelectionLimit.hidden = selectedCount < BULK_ASSETS_MAX_ITEMS;
+
+    visibleCheckboxes.forEach((checkbox) => {
+        const assetId = checkbox.dataset.selectAssetId;
+        const isSelected = selectedAssetIds.has(assetId);
+        checkbox.checked = isSelected;
+        checkbox.disabled = !canManage
+            || bulkAssetBusy
+            || !assetId
+            || (!isSelected && selectedCount >= BULK_ASSETS_MAX_ITEMS);
+    });
+
+    const selectedOnPage = visibleCheckboxes.filter((checkbox) => checkbox.checked).length;
+    elements.selectAllAssets.checked = visibleCheckboxes.length > 0
+        && selectedOnPage === visibleCheckboxes.length;
+    elements.selectAllAssets.indeterminate = selectedOnPage > 0
+        && selectedOnPage < visibleCheckboxes.length;
+    elements.selectAllAssets.disabled = !canManage
+        || bulkAssetBusy
+        || visibleCheckboxes.length === 0;
+    elements.bulkArchiveAssetsButton.disabled = bulkAssetBusy
+        || !canManage
+        || !selectedAssets.some((asset) => asset.status !== "ARCHIVED");
+    elements.bulkActivateAssetsButton.disabled = bulkAssetBusy
+        || !canManage
+        || !selectedAssets.some((asset) => asset.status !== "ACTIVE");
+    elements.clearBulkAssetSelectionButton.disabled = bulkAssetBusy;
+}
+
+function updateBulkAssetSubmitButton() {
+    const selectedAssets = Array.from(selectedAssetIds.values());
+    const hasChange = bulkAssetAction === "ARCHIVED"
+        ? selectedAssets.some((asset) => asset.status !== "ARCHIVED")
+        : bulkAssetAction === "ACTIVE"
+            ? selectedAssets.some((asset) => asset.status !== "ACTIVE")
+            : false;
+
+    elements.bulkAssetSubmitButton.disabled = bulkAssetBusy
+        || !hasRealmRole("ADMIN")
+        || selectedAssets.length === 0
+        || selectedAssets.length > BULK_ASSETS_MAX_ITEMS
+        || !hasChange;
+}
+
+function openBulkAssetStatusDialog(targetStatus) {
+    if (!hasRealmRole("ADMIN")) {
+        setMessage(elements.assetsMessage, "Solo ADMIN puede cambiar el estado de los activos.", true);
+        return;
+    }
+
+    if (selectedAssetIds.size === 0 || selectedAssetIds.size > BULK_ASSETS_MAX_ITEMS) {
+        setMessage(elements.assetsMessage, "Selecciona entre 1 y 100 activos para continuar.", true);
+        return;
+    }
+
+    if (targetStatus !== "ACTIVE" && targetStatus !== "ARCHIVED") {
+        setMessage(elements.assetsMessage, "Selecciona un estado válido para los activos.", true);
+        return;
+    }
+
+    bulkAssetAction = targetStatus;
+    elements.bulkAssetForm.reset();
+    setMessage(elements.bulkAssetMessage, "");
+    const statusLabel = targetStatus === "ARCHIVED" ? "Archivado" : "Activo";
+    const assetLabel = selectedAssetIds.size === 1 ? "activo" : "activos";
+    elements.bulkAssetDialogHeading.textContent = targetStatus === "ARCHIVED"
+        ? "Archivar activos seleccionados"
+        : "Reactivar activos seleccionados";
+    elements.bulkAssetDialogDescription.textContent =
+        `Se cambiará el estado de ${selectedAssetIds.size} ${assetLabel} a ${statusLabel}. `
+        + (targetStatus === "ARCHIVED"
+            ? "Los activos archivados no se podrán asociar a hallazgos nuevos. Las asociaciones existentes se conservan. "
+            : "Los activos volverán a estar disponibles para nuevas asociaciones. ")
+        + "El lote se procesa de forma atómica y los cambios quedan registrados en auditoría.";
+
+    updateBulkAssetSubmitButton();
+    elements.bulkAssetDialog.showModal();
+    elements.bulkAssetSubmitButton.focus();
+}
+
+function clearBulkAssetSelection() {
+    selectedAssetIds.clear();
+    updateBulkAssetSelection();
+}
+
+function formatBulkAssetStatusMessage(status, updatedCount, unchangedCount) {
+    const changedMessage = updatedCount === 0
+        ? "No hubo cambios."
+        : status === "ARCHIVED"
+            ? updatedCount === 1
+                ? "Se archivó 1 activo."
+                : `Se archivaron ${updatedCount} activos.`
+            : updatedCount === 1
+                ? "Se reactivó 1 activo."
+                : `Se reactivaron ${updatedCount} activos.`;
+    const unchangedState = status === "ARCHIVED"
+        ? unchangedCount === 1 ? "ya estaba archivado." : "ya estaban archivados."
+        : unchangedCount === 1 ? "ya estaba activo." : "ya estaban activos.";
+    const unchangedMessage = unchangedCount > 0
+        ? ` ${unchangedCount} ${unchangedCount === 1 ? "activo" : "activos"} ${unchangedState}`
+        : "";
+
+    return `${changedMessage}${unchangedMessage}`;
+}
+
+async function submitBulkAssetStatus(event) {
+    event.preventDefault();
+
+    if (!hasRealmRole("ADMIN")) {
+        setMessage(elements.bulkAssetMessage, "Solo ADMIN puede cambiar el estado de los activos.", true);
+        return;
+    }
+
+    const assetIds = Array.from(selectedAssetIds.keys());
+    const targetStatus = bulkAssetAction;
+    if (assetIds.length === 0 || assetIds.length > BULK_ASSETS_MAX_ITEMS) {
+        setMessage(elements.bulkAssetMessage, "Selecciona entre 1 y 100 activos para continuar.", true);
+        return;
+    }
+    if (targetStatus !== "ACTIVE" && targetStatus !== "ARCHIVED") {
+        setMessage(elements.bulkAssetMessage, "Selecciona un estado válido para los activos.", true);
+        return;
+    }
+
+    bulkAssetBusy = true;
+    elements.bulkAssetCancel.disabled = true;
+    updateBulkAssetSubmitButton();
+    updateBulkAssetSelection();
+
+    try {
+        const response = await apiPatch("/api/v1/assets/status/bulk", {
+            assetIds,
+            status: targetStatus
+        });
+        const requestedCount = Number(response?.requestedCount);
+        const updatedCount = Number(response?.updatedCount);
+        const unchangedCount = Number(response?.unchangedCount);
+        if (!Number.isInteger(requestedCount)
+            || !Number.isInteger(updatedCount)
+            || !Number.isInteger(unchangedCount)
+            || requestedCount !== assetIds.length
+            || updatedCount + unchangedCount !== assetIds.length) {
+            throw new Error("La API no confirmó el resultado de todos los activos seleccionados.");
+        }
+
+        assetIds.forEach((assetId) => {
+            const asset = assetsById.get(assetId);
+            if (asset) {
+                assetsById.set(assetId, { ...asset, status: targetStatus });
+            }
+        });
+        invalidateAssetCatalog();
+        selectedAssetIds.clear();
+        bulkAssetAction = null;
+        assetsCurrentPage = 0;
+        elements.bulkAssetDialog.close();
+        elements.bulkAssetForm.reset();
+        updateBulkAssetSelection();
+
+        const successMessage = formatBulkAssetStatusMessage(
+            targetStatus,
+            updatedCount,
+            unchangedCount
+        );
+        await Promise.all([loadAssets(), loadAssetRiskRanking()]);
+        const refreshFailed = elements.assetsMessage.classList.contains("error")
+            || elements.riskRankingMessage.classList.contains("error");
+        setMessage(
+            elements.assetsMessage,
+            refreshFailed
+                ? `${successMessage} No se pudo refrescar toda la vista. Vuelve a cargar el inventario para ver los datos recientes.`
+                : successMessage,
+            refreshFailed
+        );
+    } catch (error) {
+        setMessage(
+            elements.bulkAssetMessage,
+            error.message || "No se pudo actualizar el estado de los activos.",
+            true
+        );
+    } finally {
+        bulkAssetBusy = false;
+        elements.bulkAssetCancel.disabled = false;
+        updateBulkAssetSubmitButton();
+        updateBulkAssetSelection();
     }
 }
 
@@ -1796,7 +2025,7 @@ function renderAssets(pageResponse, summary) {
     if (assets.length === 0) {
         const row = document.createElement("tr");
         const cell = document.createElement("td");
-        cell.colSpan = 7;
+        cell.colSpan = isAdmin ? 8 : 7;
         cell.className = "table-empty";
         cell.textContent = "No hay activos que coincidan con los filtros.";
         row.append(cell);
@@ -1805,9 +2034,32 @@ function renderAssets(pageResponse, summary) {
         assets.forEach((asset) => {
             if (asset?.id) {
                 assetsById.set(asset.id, asset);
+                if (selectedAssetIds.has(asset.id)) {
+                    selectedAssetIds.set(asset.id, {
+                        status: asset.status || ""
+                    });
+                }
             }
 
             const row = document.createElement("tr");
+            const assetId = String(asset.id || "");
+            const selectionCell = document.createElement("td");
+            selectionCell.className = "asset-selection-cell";
+            selectionCell.hidden = !isAdmin;
+
+            const selectionCheckbox = document.createElement("input");
+            selectionCheckbox.type = "checkbox";
+            selectionCheckbox.className = "asset-selection-checkbox";
+            selectionCheckbox.dataset.selectAssetId = assetId;
+            selectionCheckbox.dataset.assetStatus = String(asset.status || "");
+            selectionCheckbox.checked = selectedAssetIds.has(assetId);
+            selectionCheckbox.disabled = !assetId;
+            selectionCheckbox.setAttribute(
+                "aria-label",
+                `Seleccionar activo: ${asset.name || asset.identifier || "sin nombre"}`
+            );
+            selectionCell.append(selectionCheckbox);
+
             const nameCell = document.createElement("td");
             const name = document.createElement("strong");
             name.className = "asset-name";
@@ -1865,6 +2117,7 @@ function renderAssets(pageResponse, summary) {
             }
 
             row.append(
+                selectionCell,
                 nameCell,
                 typeCell,
                 environmentCell,
@@ -1887,6 +2140,7 @@ function renderAssets(pageResponse, summary) {
         assetsTotalPages === 0 || assetsCurrentPage + 1 >= assetsTotalPages;
     elements.assetsMessage.textContent = "";
     elements.assetsMessage.classList.remove("error");
+    updateBulkAssetSelection();
 }
 
 function currentAssetFilters() {
@@ -1919,7 +2173,7 @@ async function loadAssets() {
     elements.assetsTableBody.replaceChildren();
     const loadingRow = document.createElement("tr");
     const loadingCell = document.createElement("td");
-    loadingCell.colSpan = 7;
+    loadingCell.colSpan = hasRealmRole("ADMIN") ? 8 : 7;
     loadingCell.className = "table-empty";
     loadingCell.textContent = "Cargando inventario…";
     loadingRow.append(loadingCell);
@@ -1943,7 +2197,7 @@ async function loadAssets() {
         if (requestSequence === assetRequestSequence) {
             const errorRow = document.createElement("tr");
             const errorCell = document.createElement("td");
-            errorCell.colSpan = 7;
+            errorCell.colSpan = hasRealmRole("ADMIN") ? 8 : 7;
             errorCell.className = "table-empty";
             errorCell.textContent = "No se pudo cargar el inventario.";
             errorRow.append(errorCell);
@@ -3131,6 +3385,7 @@ function showDashboard() {
         !hasRealmRole("ANALYST") && !hasRealmRole("ADMIN");
     elements.importAssetsButton.hidden = !hasRealmRole("ADMIN");
     updateBulkFindingSelection();
+    updateBulkAssetSelection();
 }
 
 function beginLogout() {
@@ -3305,6 +3560,86 @@ elements.assetsTableBody.addEventListener("click", (event) => {
         showFindingsForAsset(button.dataset.assetId);
     }
 });
+
+elements.assetsTableBody.addEventListener("change", (event) => {
+    const checkbox = event.target instanceof HTMLInputElement
+        ? event.target.closest("[data-select-asset-id]")
+        : null;
+
+    if (!checkbox) {
+        return;
+    }
+
+    const assetId = checkbox.dataset.selectAssetId;
+    if (checkbox.checked && selectedAssetIds.size >= BULK_ASSETS_MAX_ITEMS) {
+        checkbox.checked = false;
+        updateBulkAssetSelection();
+        return;
+    }
+
+    if (checkbox.checked) {
+        selectedAssetIds.set(assetId, {
+            status: checkbox.dataset.assetStatus || ""
+        });
+    } else {
+        selectedAssetIds.delete(assetId);
+    }
+
+    updateBulkAssetSelection();
+});
+
+elements.selectAllAssets.addEventListener("change", () => {
+    const checkboxes = Array.from(
+        elements.assetsTableBody.querySelectorAll("[data-select-asset-id]")
+    );
+
+    if (elements.selectAllAssets.checked) {
+        checkboxes.forEach((checkbox) => {
+            const assetId = checkbox.dataset.selectAssetId;
+            if (!assetId || selectedAssetIds.has(assetId)) {
+                return;
+            }
+            if (selectedAssetIds.size < BULK_ASSETS_MAX_ITEMS) {
+                selectedAssetIds.set(assetId, {
+                    status: checkbox.dataset.assetStatus || ""
+                });
+            }
+        });
+    } else {
+        checkboxes.forEach((checkbox) => {
+            selectedAssetIds.delete(checkbox.dataset.selectAssetId);
+        });
+    }
+
+    updateBulkAssetSelection();
+});
+
+elements.bulkArchiveAssetsButton.addEventListener("click", () => {
+    openBulkAssetStatusDialog("ARCHIVED");
+});
+elements.bulkActivateAssetsButton.addEventListener("click", () => {
+    openBulkAssetStatusDialog("ACTIVE");
+});
+elements.clearBulkAssetSelectionButton.addEventListener("click", clearBulkAssetSelection);
+elements.bulkAssetCancel.addEventListener("click", () => {
+    if (!bulkAssetBusy) {
+        elements.bulkAssetDialog.close();
+    }
+});
+elements.bulkAssetDialog.addEventListener("cancel", (event) => {
+    if (bulkAssetBusy) {
+        event.preventDefault();
+    }
+});
+elements.bulkAssetDialog.addEventListener("close", () => {
+    if (bulkAssetAction && !bulkAssetBusy) {
+        bulkAssetAction = null;
+        elements.bulkAssetForm.reset();
+        setMessage(elements.bulkAssetMessage, "");
+        updateBulkAssetSubmitButton();
+    }
+});
+elements.bulkAssetForm.addEventListener("submit", submitBulkAssetStatus);
 
 elements.clearFindingAssetFilter.addEventListener("click", clearAssetFindingFilter);
 

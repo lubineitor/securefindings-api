@@ -341,6 +341,31 @@
                         </form>
                     </dialog>
 
+                    <dialog id="bulk-asset-dialog" class="create-finding-dialog bulk-asset-dialog"
+                        aria-labelledby="bulk-asset-dialog-heading"
+                        aria-describedby="bulk-asset-dialog-description">
+                        <form id="bulk-asset-form" class="create-finding-form">
+                            <div>
+                                <p class="eyebrow">INVENTARIO</p>
+                                <h2 id="bulk-asset-dialog-heading">Actualizar activos</h2>
+                                <p id="bulk-asset-dialog-description" class="muted"></p>
+                            </div>
+
+                            <p id="bulk-asset-message" class="message" role="status" aria-live="polite"></p>
+                            <div class="create-finding-actions">
+                                <span></span>
+                                <div>
+                                    <button id="bulk-asset-cancel" class="button button-secondary" type="button">
+                                        Cancelar
+                                    </button>
+                                    <button id="bulk-asset-submit" class="button button-primary" type="submit">
+                                        Confirmar
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </dialog>
+
                     <dialog id="bulk-finding-dialog" class="create-finding-dialog bulk-finding-dialog"
                         aria-labelledby="bulk-finding-dialog-heading"
                         aria-describedby="bulk-finding-dialog-description">
@@ -927,10 +952,35 @@
                             <button class="button button-primary" type="submit">Filtrar</button>
                         </form>
 
+                        <div id="bulk-asset-actions-toolbar" class="bulk-actions-toolbar" hidden>
+                            <div class="bulk-actions-summary" aria-live="polite">
+                                <strong id="bulk-asset-selection-count">0 activos seleccionados</strong>
+                                <span id="bulk-asset-selection-limit" class="bulk-selection-limit" hidden>
+                                    Límite máximo de 100 activos por operación.
+                                </span>
+                            </div>
+                            <div class="bulk-actions-buttons">
+                                <button id="bulk-archive-assets-button" class="button button-secondary" type="button">
+                                    Archivar
+                                </button>
+                                <button id="bulk-activate-assets-button" class="button button-secondary" type="button">
+                                    Reactivar
+                                </button>
+                                <button id="clear-bulk-asset-selection-button" class="button button-quiet" type="button">
+                                    Limpiar selección
+                                </button>
+                            </div>
+                        </div>
+
                         <div class="table-wrap">
                             <table>
                                 <thead>
                                     <tr>
+                                        <th id="assets-selection-header" class="asset-selection-heading"
+                                            scope="col" hidden>
+                                            <input id="select-all-assets" class="asset-selection-checkbox"
+                                                type="checkbox" aria-label="Seleccionar todos los activos de esta página">
+                                        </th>
                                         <th scope="col">Activo</th>
                                         <th scope="col">Tipo</th>
                                         <th scope="col">Entorno</th>
@@ -942,7 +992,7 @@
                                 </thead>
                                 <tbody id="assets-table-body">
                                     <tr>
-                                        <td colspan="7" class="table-empty">Abre Activos para cargar el inventario.</td>
+                                        <td colspan="8" class="table-empty">Abre Activos para cargar el inventario.</td>
                                     </tr>
                                 </tbody>
                             </table>

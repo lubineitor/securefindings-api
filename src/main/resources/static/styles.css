@@ -253,6 +253,10 @@ h2 {
     width: min(560px, calc(100vw - 32px));
 }
 
+.bulk-asset-dialog {
+    width: min(560px, calc(100vw - 32px));
+}
+
 .csv-import-dialog {
     width: min(720px, calc(100vw - 32px));
 }
@@ -1084,13 +1088,16 @@ th {
 }
 
 .finding-selection-heading,
-.finding-selection-cell {
+.finding-selection-cell,
+.asset-selection-heading,
+.asset-selection-cell {
     width: 44px;
     padding-inline: 12px;
     text-align: center;
 }
 
-input[type="checkbox"].finding-selection-checkbox {
+input[type="checkbox"].finding-selection-checkbox,
+input[type="checkbox"].asset-selection-checkbox {
     width: 16px;
     height: 16px;
     margin: 0;
@@ -1100,7 +1107,8 @@ input[type="checkbox"].finding-selection-checkbox {
     vertical-align: middle;
 }
 
-input[type="checkbox"].finding-selection-checkbox:focus-visible {
+input[type="checkbox"].finding-selection-checkbox:focus-visible,
+input[type="checkbox"].asset-selection-checkbox:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 3px;
 }
