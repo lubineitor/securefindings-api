@@ -34,7 +34,7 @@ services:
       - "127.0.0.1:8081:8080"
     volumes:
       - securefindings_keycloak_data:/opt/keycloak/data
-      - ./keycloak:/opt/keycloak/data/import:ro
+      - ./keycloak/securefindings-realm.json:/opt/keycloak/data/import/securefindings-realm.json:ro
 
   redis:
     image: redis:7-alpine
