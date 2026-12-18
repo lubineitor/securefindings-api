@@ -936,6 +936,110 @@
                                 </button>
                             </div>
                         </div>
+
+                        <section class="risk-ranking-section organization-audit-section"
+                            aria-labelledby="organization-audit-heading">
+                            <div class="risk-ranking-heading">
+                                <div>
+                                    <p class="eyebrow">TRAZABILIDAD</p>
+                                    <h3 id="organization-audit-heading">Auditoría de hallazgos</h3>
+                                    <p class="muted">
+                                        Consulta las operaciones de los hallazgos de tu organización, incluidos los eliminados. La exportación CSV admite hasta 1000 eventos.
+                                    </p>
+                                </div>
+                                <div class="page-heading-actions">
+                                    <button id="organization-audit-refresh-button" class="button button-secondary"
+                                        type="button">
+                                        Consultar historial
+                                    </button>
+                                    <button id="organization-audit-export-button" class="button button-secondary"
+                                        type="button">
+                                        Exportar CSV
+                                    </button>
+                                </div>
+                            </div>
+
+                            <form id="organization-audit-filters-form"
+                                class="risk-ranking-filters organization-audit-filters">
+                                <label for="organization-audit-action-filter">
+                                    Acción
+                                    <select id="organization-audit-action-filter" name="action">
+                                        <option value="">Todas</option>
+                                        <option value="CREATED">Creación</option>
+                                        <option value="UPDATED">Actualización</option>
+                                        <option value="STATUS_CHANGED">Cambio de estado</option>
+                                        <option value="DELETED">Eliminación</option>
+                                        <option value="COMMENTED">Comentario añadido</option>
+                                        <option value="COMMENT_EDITED">Comentario editado</option>
+                                    </select>
+                                </label>
+                                <label for="organization-audit-actor-filter">
+                                    Actor
+                                    <input id="organization-audit-actor-filter" name="actor" type="search"
+                                        maxlength="255" placeholder="Usuario o servicio">
+                                </label>
+                                <label for="organization-audit-request-id-filter">
+                                    ID de petición
+                                    <input id="organization-audit-request-id-filter" name="requestId" type="text"
+                                        maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,63}"
+                                        title="Usa entre 1 y 64 letras, números, puntos, guiones o guiones bajos.">
+                                </label>
+                                <label for="organization-audit-occurred-from">
+                                    Desde
+                                    <input id="organization-audit-occurred-from" name="occurredFrom"
+                                        type="datetime-local">
+                                </label>
+                                <label for="organization-audit-occurred-to">
+                                    Hasta
+                                    <input id="organization-audit-occurred-to" name="occurredTo"
+                                        type="datetime-local">
+                                </label>
+                                <button class="button button-primary" type="submit">Aplicar filtros</button>
+                            </form>
+
+                            <p class="muted organization-audit-time-note">
+                                Las fechas se interpretan en la zona horaria local y se convierten a UTC al consultar.
+                            </p>
+                            <div class="table-wrap">
+                                <table class="organization-audit-table">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Fecha</th>
+                                            <th scope="col">ID de hallazgo</th>
+                                            <th scope="col">Evento</th>
+                                            <th scope="col">Actor</th>
+                                            <th scope="col">ID de petición</th>
+                                            <th scope="col">Cambio o motivo</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="organization-audit-table-body">
+                                        <tr>
+                                            <td colspan="6" class="table-empty">
+                                                Pulsa «Consultar historial» para cargar los eventos.
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="pagination">
+                                <span id="organization-audit-pagination-label" class="muted">
+                                    Página 1 de 1
+                                </span>
+                                <div class="pagination-actions">
+                                    <button id="organization-audit-previous-page"
+                                        class="button button-secondary" type="button" disabled>
+                                        Anterior
+                                    </button>
+                                    <button id="organization-audit-next-page"
+                                        class="button button-secondary" type="button" disabled>
+                                        Siguiente
+                                    </button>
+                                </div>
+                            </div>
+                            <p id="organization-audit-message" class="message" role="status"
+                                aria-live="polite"></p>
+                        </section>
                     </section>
 
                     <section id="activos" class="panel assets-panel" aria-labelledby="assets-heading">

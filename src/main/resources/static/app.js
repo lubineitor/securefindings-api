@@ -6,6 +6,7 @@ const DETAIL_PAGE_SIZE = 20;
 const BULK_FINDINGS_MAX_ITEMS = 100;
 const BULK_ASSETS_MAX_ITEMS = 100;
 const ASSET_AUDIT_PAGE_SIZE = 20;
+const ORGANIZATION_AUDIT_PAGE_SIZE = 20;
 const OVERDUE_PAGE_SIZE = 10;
 const FINDING_TREND_MAX_DAYS = 366;
 const FINDING_TREND_DAY_MILLISECONDS = 86_400_000;
@@ -28,6 +29,9 @@ let assetRequestSequence = 0;
 let assetAuditCurrentPage = 0;
 let assetAuditTotalPages = 0;
 let assetAuditRequestSequence = 0;
+let organizationAuditCurrentPage = 0;
+let organizationAuditTotalPages = 0;
+let organizationAuditRequestSequence = 0;
 let riskRankingPage = 0;
 let riskRankingTotalPages = 0;
 let riskRankingRequestSequence = 0;
@@ -195,6 +199,19 @@ const elements = {
     assetAuditPreviousPage: document.querySelector("#asset-audit-previous-page"),
     assetAuditNextPage: document.querySelector("#asset-audit-next-page"),
     assetAuditMessage: document.querySelector("#asset-audit-message"),
+    organizationAuditFiltersForm: document.querySelector("#organization-audit-filters-form"),
+    organizationAuditActionFilter: document.querySelector("#organization-audit-action-filter"),
+    organizationAuditActorFilter: document.querySelector("#organization-audit-actor-filter"),
+    organizationAuditRequestIdFilter: document.querySelector("#organization-audit-request-id-filter"),
+    organizationAuditOccurredFrom: document.querySelector("#organization-audit-occurred-from"),
+    organizationAuditOccurredTo: document.querySelector("#organization-audit-occurred-to"),
+    organizationAuditRefreshButton: document.querySelector("#organization-audit-refresh-button"),
+    organizationAuditExportButton: document.querySelector("#organization-audit-export-button"),
+    organizationAuditTableBody: document.querySelector("#organization-audit-table-body"),
+    organizationAuditPaginationLabel: document.querySelector("#organization-audit-pagination-label"),
+    organizationAuditPreviousPage: document.querySelector("#organization-audit-previous-page"),
+    organizationAuditNextPage: document.querySelector("#organization-audit-next-page"),
+    organizationAuditMessage: document.querySelector("#organization-audit-message"),
     bulkAssetDialog: document.querySelector("#bulk-asset-dialog"),
     bulkAssetForm: document.querySelector("#bulk-asset-form"),
     bulkAssetDialogHeading: document.querySelector("#bulk-asset-dialog-heading"),
@@ -591,6 +608,17 @@ function clearLocalSession() {
     elements.assetAuditRefreshButton.disabled = false;
     elements.assetAuditExportButton.disabled = false;
     setMessage(elements.assetAuditMessage, "");
+    organizationAuditRequestSequence += 1;
+    organizationAuditCurrentPage = 0;
+    organizationAuditTotalPages = 0;
+    elements.organizationAuditFiltersForm.reset();
+    renderOrganizationAuditPlaceholder("Pulsa «Consultar historial» para cargar los eventos.");
+    elements.organizationAuditPaginationLabel.textContent = "Página 1 de 1";
+    elements.organizationAuditPreviousPage.disabled = true;
+    elements.organizationAuditNextPage.disabled = true;
+    elements.organizationAuditRefreshButton.disabled = false;
+    elements.organizationAuditExportButton.disabled = false;
+    setMessage(elements.organizationAuditMessage, "");
     riskRankingRequestSequence += 1;
     riskRankingPage = 0;
     riskRankingTotalPages = 0;
@@ -2968,6 +2996,277 @@ async function exportAssetAudit() {
     }
 }
 
+function currentOrganizationAuditFilters(includePage = true) {
+    const query = new URLSearchParams();
+    if (includePage) {
+        query.set("page", String(organizationAuditCurrentPage));
+        query.set("size", String(ORGANIZATION_AUDIT_PAGE_SIZE));
+    }
+
+    const action = elements.organizationAuditActionFilter.value;
+    const actor = elements.organizationAuditActorFilter.value.trim();
+    const requestId = elements.organizationAuditRequestIdFilter.value.trim();
+    const occurredFromValue = elements.organizationAuditOccurredFrom.value;
+    const occurredToValue = elements.organizationAuditOccurredTo.value;
+    const occurredFrom = occurredFromValue ? new Date(occurredFromValue) : null;
+    const occurredTo = occurredToValue ? new Date(occurredToValue) : null;
+
+    if (action) {
+        if (!Object.prototype.hasOwnProperty.call(auditActionLabels, action)) {
+            throw new Error("Selecciona una acción de auditoría válida.");
+        }
+        query.set("action", action);
+    }
+
+    if (actor) {
+        if (actor.length > 255) {
+            throw new Error("El actor no puede superar los 255 caracteres.");
+        }
+        query.set("actor", actor);
+    }
+
+    if (requestId) {
+        if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(requestId)) {
+            throw new Error("El identificador de petición debe tener entre 1 y 64 caracteres válidos.");
+        }
+        query.set("requestId", requestId);
+    }
+
+    if (occurredFrom && Number.isNaN(occurredFrom.getTime())) {
+        throw new Error("La fecha inicial no es válida.");
+    }
+    if (occurredTo && Number.isNaN(occurredTo.getTime())) {
+        throw new Error("La fecha final no es válida.");
+    }
+    if (occurredFrom && occurredTo && occurredFrom > occurredTo) {
+        throw new Error("La fecha inicial debe ser anterior o igual a la fecha final.");
+    }
+    if (occurredFrom) {
+        query.set("occurredFrom", occurredFrom.toISOString());
+    }
+    if (occurredTo) {
+        query.set("occurredTo", occurredTo.toISOString());
+    }
+
+    return query;
+}
+
+function renderOrganizationAuditPlaceholder(message) {
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+    cell.colSpan = 6;
+    cell.className = "table-empty";
+    cell.textContent = message;
+    row.append(cell);
+    elements.organizationAuditTableBody.replaceChildren(row);
+}
+
+function renderOrganizationAuditPage(pageResponse) {
+    const entries = Array.isArray(pageResponse.content) ? pageResponse.content : [];
+    organizationAuditCurrentPage = Number(pageResponse.page) || 0;
+    organizationAuditTotalPages = Number(pageResponse.totalPages) || 0;
+    elements.organizationAuditTableBody.replaceChildren();
+
+    if (entries.length === 0) {
+        renderOrganizationAuditPlaceholder("No hay eventos que coincidan con los filtros.");
+    } else {
+        entries.forEach((entry) => {
+            const row = document.createElement("tr");
+            const occurredAtCell = createTextCell(formatDate(entry.occurredAt));
+            const findingIdCell = createTextCell(
+                entry.findingId || "—",
+                "organization-audit-id"
+            );
+            if (entry.findingId) {
+                findingIdCell.title = String(entry.findingId);
+            }
+
+            const actionCell = createTextCell(
+                auditActionLabels[entry.action] || entry.action || "Evento"
+            );
+            const actorCell = createTextCell(entry.actor || "Sistema");
+            const requestIdCell = createTextCell(
+                entry.requestId || "—",
+                "organization-audit-request-id"
+            );
+            if (entry.requestId) {
+                requestIdCell.title = entry.requestId;
+            }
+
+            const detailsCell = document.createElement("td");
+            detailsCell.className = "organization-audit-details";
+            if (entry.previousStatus || entry.newStatus) {
+                const transition = document.createElement("div");
+                transition.className = "organization-audit-transition";
+                const previous = statusLabels[entry.previousStatus]
+                    || entry.previousStatus
+                    || "—";
+                const next = statusLabels[entry.newStatus]
+                    || entry.newStatus
+                    || "—";
+                transition.textContent = `${previous} → ${next}`;
+                detailsCell.append(transition);
+            }
+            if (entry.reason) {
+                const reason = document.createElement("p");
+                reason.className = "organization-audit-reason";
+                reason.textContent = entry.reason;
+                detailsCell.append(reason);
+            }
+            if (!entry.previousStatus && !entry.newStatus && !entry.reason) {
+                detailsCell.textContent = "—";
+            }
+
+            row.append(
+                occurredAtCell,
+                findingIdCell,
+                actionCell,
+                actorCell,
+                requestIdCell,
+                detailsCell
+            );
+            elements.organizationAuditTableBody.append(row);
+        });
+    }
+
+    elements.organizationAuditPaginationLabel.textContent =
+        `Página ${organizationAuditCurrentPage + 1} de ${Math.max(1, organizationAuditTotalPages)} · `
+        + `${formatNumber(pageResponse.totalElements)} eventos`;
+    elements.organizationAuditPreviousPage.disabled = organizationAuditCurrentPage <= 0;
+    elements.organizationAuditNextPage.disabled = organizationAuditTotalPages === 0
+        || organizationAuditCurrentPage + 1 >= organizationAuditTotalPages;
+    setMessage(elements.organizationAuditMessage, "");
+}
+
+async function loadOrganizationAudit() {
+    const requestSequence = ++organizationAuditRequestSequence;
+    let query;
+
+    try {
+        query = currentOrganizationAuditFilters();
+    } catch (error) {
+        setMessage(elements.organizationAuditMessage, error.message, true);
+        return;
+    }
+
+    renderOrganizationAuditPlaceholder("Cargando auditoría de hallazgos…");
+    elements.organizationAuditRefreshButton.disabled = true;
+    elements.organizationAuditExportButton.disabled = true;
+    elements.organizationAuditPreviousPage.disabled = true;
+    elements.organizationAuditNextPage.disabled = true;
+    setMessage(elements.organizationAuditMessage, "");
+
+    try {
+        const pageResponse = await apiGet(
+            "/api/v1/organizations/current/audit?" + query
+        );
+        if (requestSequence !== organizationAuditRequestSequence) {
+            return;
+        }
+        renderOrganizationAuditPage(pageResponse);
+    } catch (error) {
+        if (requestSequence === organizationAuditRequestSequence) {
+            renderOrganizationAuditPlaceholder("No se pudo cargar la auditoría de hallazgos.");
+            organizationAuditCurrentPage = 0;
+            organizationAuditTotalPages = 0;
+            elements.organizationAuditPaginationLabel.textContent = "Página 1 de 1";
+            setMessage(
+                elements.organizationAuditMessage,
+                error.message || "No se pudo cargar la auditoría de hallazgos.",
+                true
+            );
+        }
+    } finally {
+        if (requestSequence === organizationAuditRequestSequence) {
+            elements.organizationAuditRefreshButton.disabled = false;
+            elements.organizationAuditExportButton.disabled = false;
+            elements.organizationAuditPreviousPage.disabled = organizationAuditCurrentPage <= 0;
+            elements.organizationAuditNextPage.disabled = organizationAuditTotalPages === 0
+                || organizationAuditCurrentPage + 1 >= organizationAuditTotalPages;
+        }
+    }
+}
+
+async function exportOrganizationAudit() {
+    let query;
+    try {
+        query = currentOrganizationAuditFilters(false);
+    } catch (error) {
+        setMessage(elements.organizationAuditMessage, error.message, true);
+        return;
+    }
+
+    const path = "/api/v1/organizations/current/audit/export?" + query;
+    elements.organizationAuditExportButton.disabled = true;
+    setMessage(elements.organizationAuditMessage, "Preparando la exportación CSV…");
+
+    try {
+        if (!accessToken) {
+            throw new Error("La sesión ha terminado. Inicia sesión de nuevo.");
+        }
+        if (tokenExpiresAt > 0 && Date.now() >= tokenExpiresAt - 5000) {
+            clearLocalSession();
+            throw new Error("El token ha caducado. Inicia sesión de nuevo.");
+        }
+
+        const response = await fetch(path, {
+            method: "GET",
+            cache: "no-store",
+            headers: {
+                Accept: "text/csv",
+                Authorization: "Bearer " + accessToken
+            }
+        });
+
+        if (response.status === 401) {
+            clearLocalSession();
+            throw new Error("La sesión ha caducado. Inicia sesión de nuevo.");
+        }
+        if (response.status === 403) {
+            throw new Error("Tu usuario no tiene permisos para exportar esta auditoría.");
+        }
+        if (response.status === 429) {
+            const retryAfter = response.headers.get("Retry-After");
+            throw new Error(
+                retryAfter
+                    ? `Se ha alcanzado el límite de peticiones. Espera ${retryAfter} segundos.`
+                    : "Se ha alcanzado el límite de peticiones. Inténtalo más tarde."
+            );
+        }
+        if (!response.ok) {
+            let responseBody = null;
+            try {
+                responseBody = await response.json();
+            } catch {
+                responseBody = null;
+            }
+            throw new Error(
+                responseBody?.message || `La API respondió con HTTP ${response.status}.`
+            );
+        }
+
+        const blob = await response.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = objectUrl;
+        link.download = "securefindings-finding-audit.csv";
+        link.hidden = true;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+        setMessage(elements.organizationAuditMessage, "CSV de auditoría descargado.");
+    } catch (error) {
+        setMessage(
+            elements.organizationAuditMessage,
+            error.message || "No se pudo exportar la auditoría de hallazgos.",
+            true
+        );
+    } finally {
+        elements.organizationAuditExportButton.disabled = false;
+    }
+}
+
 function currentRiskRankingFilters(includePage = true) {
     const query = new URLSearchParams();
 
@@ -4445,6 +4744,29 @@ elements.assetAuditNextPage.addEventListener("click", () => {
     if (assetAuditCurrentPage + 1 < assetAuditTotalPages) {
         assetAuditCurrentPage += 1;
         loadAssetAudit();
+    }
+});
+
+elements.organizationAuditFiltersForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    organizationAuditCurrentPage = 0;
+    loadOrganizationAudit();
+});
+
+elements.organizationAuditRefreshButton.addEventListener("click", loadOrganizationAudit);
+elements.organizationAuditExportButton.addEventListener("click", exportOrganizationAudit);
+
+elements.organizationAuditPreviousPage.addEventListener("click", () => {
+    if (organizationAuditCurrentPage > 0) {
+        organizationAuditCurrentPage -= 1;
+        loadOrganizationAudit();
+    }
+});
+
+elements.organizationAuditNextPage.addEventListener("click", () => {
+    if (organizationAuditCurrentPage + 1 < organizationAuditTotalPages) {
+        organizationAuditCurrentPage += 1;
+        loadOrganizationAudit();
     }
 });
 
