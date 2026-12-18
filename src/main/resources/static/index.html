@@ -413,6 +413,54 @@
                         </form>
                     </dialog>
 
+                    <dialog id="comment-history-dialog"
+                        class="create-finding-dialog comment-history-dialog"
+                        aria-labelledby="comment-history-heading"
+                        aria-describedby="comment-history-caption">
+                        <div class="comment-history-dialog-content">
+                            <div class="comment-history-dialog-heading">
+                                <div>
+                                    <p class="eyebrow">TRAZABILIDAD</p>
+                                    <h2 id="comment-history-heading">Historial del comentario</h2>
+                                    <p id="comment-history-caption" class="muted"></p>
+                                </div>
+                                <button id="comment-history-close" class="button button-quiet" type="button">
+                                    Cerrar
+                                </button>
+                            </div>
+
+                            <p class="muted comment-history-note">
+                                Las revisiones se muestran en orden cronológico. El contenido se puede exportar a CSV.
+                            </p>
+                            <div id="comment-history-list" class="comment-history-list" aria-live="polite">
+                                <p class="comment-history-empty muted">
+                                    Abre el historial de un comentario editado.
+                                </p>
+                            </div>
+
+                            <div class="detail-list-pagination comment-history-pagination">
+                                <button id="comment-history-previous-page" class="button button-secondary"
+                                    type="button" disabled>
+                                    Anterior
+                                </button>
+                                <span id="comment-history-page-label" class="muted">Página 1 de 1</span>
+                                <button id="comment-history-next-page" class="button button-secondary"
+                                    type="button" disabled>
+                                    Siguiente
+                                </button>
+                            </div>
+
+                            <div class="comment-history-footer">
+                                <p id="comment-history-message" class="message" role="status"
+                                    aria-live="polite"></p>
+                                <button id="comment-history-export-button" class="button button-secondary"
+                                    type="button" disabled>
+                                    Exportar CSV
+                                </button>
+                            </div>
+                        </div>
+                    </dialog>
+
                     <section id="finding-detail" class="finding-detail-view" hidden aria-labelledby="detail-title">
                         <div class="detail-toolbar">
                             <button id="detail-back-button" class="button button-secondary" type="button">

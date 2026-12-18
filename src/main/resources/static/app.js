@@ -3,6 +3,7 @@ const OIDC_CLIENT_ID = "securefindings-web";
 const REDIRECT_URI = `${window.location.origin}/`;
 const PAGE_SIZE = 10;
 const DETAIL_PAGE_SIZE = 20;
+const COMMENT_HISTORY_PAGE_SIZE = 20;
 const BULK_FINDINGS_MAX_ITEMS = 100;
 const BULK_ASSETS_MAX_ITEMS = 100;
 const ASSET_AUDIT_PAGE_SIZE = 20;
@@ -46,6 +47,11 @@ let auditCurrentPage = 0;
 let auditTotalPages = 0;
 let commentsCurrentPage = 0;
 let commentsTotalPages = 0;
+let commentHistoryFindingId = null;
+let commentHistoryCommentId = null;
+let commentHistoryCurrentPage = 0;
+let commentHistoryTotalPages = 0;
+let commentHistoryRequestSequence = 0;
 let findingListNeedsRefresh = false;
 let assetsById = new Map();
 let assetCatalogLoaded = false;
@@ -283,6 +289,15 @@ const elements = {
     commentsPageLabel: document.querySelector("#comments-page-label"),
     commentsCount: document.querySelector("#comments-count"),
     commentsList: document.querySelector("#comments-list"),
+    commentHistoryDialog: document.querySelector("#comment-history-dialog"),
+    commentHistoryCaption: document.querySelector("#comment-history-caption"),
+    commentHistoryList: document.querySelector("#comment-history-list"),
+    commentHistoryMessage: document.querySelector("#comment-history-message"),
+    commentHistoryExportButton: document.querySelector("#comment-history-export-button"),
+    commentHistoryCloseButton: document.querySelector("#comment-history-close"),
+    commentHistoryPageLabel: document.querySelector("#comment-history-page-label"),
+    commentHistoryPreviousPage: document.querySelector("#comment-history-previous-page"),
+    commentHistoryNextPage: document.querySelector("#comment-history-next-page"),
     commentForm: document.querySelector("#comment-form"),
     commentInput: document.querySelector("#comment-input"),
     commentMessage: document.querySelector("#comment-message"),
@@ -414,20 +429,30 @@ function setPageMessage(message, isError = false) {
 }
 
 function hasRealmRole(role) {
+    const roles = currentAccessTokenPayload()?.realm_access?.roles;
+    return Array.isArray(roles) && roles.includes(role);
+}
+
+function currentAccessTokenPayload() {
     if (!accessToken) {
-        return false;
+        return null;
     }
 
     try {
         const payloadPart = accessToken.split(".")[1];
         const base64 = payloadPart.replaceAll("-", "+").replaceAll("_", "/");
         const paddedBase64 = base64 + "=".repeat((4 - base64.length % 4) % 4);
-        const payload = JSON.parse(atob(paddedBase64));
-        return Array.isArray(payload.realm_access?.roles)
-            && payload.realm_access.roles.includes(role);
+        const decoded = atob(paddedBase64);
+        const bytes = Uint8Array.from(decoded, (character) => character.charCodeAt(0));
+        return JSON.parse(new TextDecoder().decode(bytes));
     } catch {
-        return false;
+        return null;
     }
+}
+
+function currentActorUsername() {
+    const username = currentAccessTokenPayload()?.preferred_username;
+    return typeof username === "string" && username.trim() ? username : null;
 }
 
 function randomBase64Url(byteLength = 32) {
@@ -515,6 +540,7 @@ function clearLocalSession() {
     if (elements.bulkAssetDialog.open) {
         elements.bulkAssetDialog.close();
     }
+    closeCommentHistoryDialog();
     elements.createFindingForm.reset();
     elements.createFindingMessage.textContent = "";
     elements.editFindingForm.reset();
@@ -4029,6 +4055,8 @@ function renderCommentsPage(commentsPage) {
     const comments = Array.isArray(commentsPage.content) ? commentsPage.content : [];
     commentsCurrentPage = Number(commentsPage.page) || 0;
     commentsTotalPages = Number(commentsPage.totalPages) || 0;
+    const actor = currentActorUsername();
+    const isAdmin = hasRealmRole("ADMIN");
 
     const totalComments = Number(commentsPage.totalElements) || 0;
     elements.commentsCount.textContent =
@@ -4073,11 +4101,413 @@ function renderCommentsPage(commentsPage) {
                 item.append(updated);
             }
 
+            const actions = document.createElement("div");
+            actions.className = "comment-item-actions";
+            const canEdit = isAdmin || !actor || comment.author === actor;
+
+            if (canEdit) {
+                const editButton = document.createElement("button");
+                editButton.type = "button";
+                editButton.className = "button button-quiet comment-action-button";
+                editButton.textContent = "Editar";
+                editButton.addEventListener("click", () => {
+                    startCommentEdit(comment, item, content, actions);
+                });
+                actions.append(editButton);
+            }
+
+            if (comment.updatedAt && comment.updatedAt !== comment.createdAt) {
+                const historyButton = document.createElement("button");
+                historyButton.type = "button";
+                historyButton.className = "button button-quiet comment-action-button";
+                historyButton.textContent = "Ver historial";
+                historyButton.addEventListener("click", () => openCommentHistory(comment));
+                actions.append(historyButton);
+            }
+
+            if (actions.childElementCount > 0) {
+                item.append(actions);
+            }
+
             elements.commentsList.append(item);
         });
     }
 
     updateDetailPaginationControls();
+}
+
+function startCommentEdit(comment, item, contentElement, actionsElement) {
+    const findingId = selectedFindingId;
+    if (!findingId || !comment?.id || item.querySelector(".comment-edit-form")) {
+        return;
+    }
+
+    const form = document.createElement("form");
+    form.className = "comment-edit-form";
+    const label = document.createElement("label");
+    const textarea = document.createElement("textarea");
+    textarea.id = `comment-edit-${comment.id}`;
+    textarea.name = "content";
+    textarea.rows = 5;
+    textarea.maxLength = 5000;
+    textarea.required = true;
+    textarea.value = comment.content || "";
+    textarea.setAttribute("aria-label", "Editar comentario");
+    label.htmlFor = textarea.id;
+    label.textContent = "Editar comentario";
+
+    const message = document.createElement("p");
+    message.className = "message comment-edit-message";
+    message.setAttribute("role", "status");
+    message.setAttribute("aria-live", "polite");
+
+    const formActions = document.createElement("div");
+    formActions.className = "comment-edit-actions";
+    const cancelButton = document.createElement("button");
+    cancelButton.type = "button";
+    cancelButton.className = "button button-secondary";
+    cancelButton.textContent = "Cancelar";
+    const saveButton = document.createElement("button");
+    saveButton.type = "submit";
+    saveButton.className = "button button-primary";
+    saveButton.textContent = "Guardar edición";
+    formActions.append(cancelButton, saveButton);
+    form.append(label, textarea, message, formActions);
+    item.append(form);
+    contentElement.hidden = true;
+    actionsElement.hidden = true;
+
+    cancelButton.addEventListener("click", () => {
+        form.remove();
+        contentElement.hidden = false;
+        actionsElement.hidden = false;
+    });
+    form.addEventListener("submit", (event) => {
+        submitCommentEdit(
+            event,
+            findingId,
+            comment,
+            textarea,
+            form,
+            saveButton,
+            cancelButton,
+            message
+        );
+    });
+    textarea.focus();
+}
+
+async function submitCommentEdit(
+    event,
+    findingId,
+    comment,
+    textarea,
+    form,
+    saveButton,
+    cancelButton,
+    message
+) {
+    event.preventDefault();
+    const content = textarea.value.trim();
+
+    if (!content) {
+        setMessage(message, "El comentario no puede estar vacío.", true);
+        return;
+    }
+    if (content === String(comment.content || "").trim()) {
+        setMessage(message, "No hay cambios para guardar.");
+        return;
+    }
+    if (selectedFindingId !== findingId) {
+        setMessage(message, "El hallazgo ya no está abierto.", true);
+        return;
+    }
+
+    saveButton.disabled = true;
+    cancelButton.disabled = true;
+    setMessage(message, "Guardando edición…");
+
+    try {
+        await apiPut(
+            `/api/v1/findings/${encodeURIComponent(findingId)}/comments/${encodeURIComponent(comment.id)}`,
+            { content }
+        );
+        if (selectedFindingId !== findingId) {
+            return;
+        }
+
+        await openFindingDetail(findingId);
+        setMessage(elements.commentMessage, "Comentario editado correctamente.");
+    } catch (error) {
+        if (selectedFindingId === findingId) {
+            setMessage(
+                message,
+                error.message || "No se pudo editar el comentario.",
+                true
+            );
+        }
+    } finally {
+        if (form.isConnected) {
+            saveButton.disabled = false;
+            cancelButton.disabled = false;
+        }
+    }
+}
+
+function renderCommentHistoryPlaceholder(message) {
+    const empty = document.createElement("p");
+    empty.className = "comment-history-empty muted";
+    empty.textContent = message;
+    elements.commentHistoryList.replaceChildren(empty);
+}
+
+function renderCommentHistoryPage(pageResponse) {
+    const revisions = Array.isArray(pageResponse.content) ? pageResponse.content : [];
+    commentHistoryCurrentPage = Number(pageResponse.page) || 0;
+    commentHistoryTotalPages = Number(pageResponse.totalPages) || 0;
+    elements.commentHistoryList.replaceChildren();
+
+    if (revisions.length === 0) {
+        renderCommentHistoryPlaceholder("Este comentario todavía no tiene revisiones.");
+    } else {
+        revisions.forEach((revision) => {
+            const item = document.createElement("article");
+            item.className = "comment-history-revision";
+
+            const heading = document.createElement("div");
+            heading.className = "comment-history-revision-heading";
+            const editor = document.createElement("strong");
+            editor.textContent = revision.editor || "Usuario";
+            const editedAt = document.createElement("time");
+            editedAt.className = "muted";
+            editedAt.textContent = formatDate(revision.editedAt);
+            if (revision.editedAt) {
+                editedAt.dateTime = revision.editedAt;
+            }
+            heading.append(editor, editedAt);
+            item.append(heading);
+
+            if (revision.requestId) {
+                const requestId = document.createElement("p");
+                requestId.className = "comment-history-request-id muted";
+                requestId.textContent = `ID de petición: ${revision.requestId}`;
+                item.append(requestId);
+            }
+
+            const details = document.createElement("details");
+            details.className = "comment-history-change-details";
+            const summary = document.createElement("summary");
+            summary.textContent = "Ver contenido anterior y nuevo";
+            const contents = document.createElement("div");
+            contents.className = "comment-history-content-grid";
+
+            const previous = document.createElement("div");
+            previous.className = "comment-history-content-block";
+            const previousLabel = document.createElement("strong");
+            previousLabel.textContent = "Antes";
+            const previousContent = document.createElement("p");
+            previousContent.textContent = revision.previousContent || "";
+            previous.append(previousLabel, previousContent);
+
+            const next = document.createElement("div");
+            next.className = "comment-history-content-block";
+            const nextLabel = document.createElement("strong");
+            nextLabel.textContent = "Después";
+            const nextContent = document.createElement("p");
+            nextContent.textContent = revision.newContent || "";
+            next.append(nextLabel, nextContent);
+
+            contents.append(previous, next);
+            details.append(summary, contents);
+            item.append(details);
+            elements.commentHistoryList.append(item);
+        });
+    }
+
+    elements.commentHistoryPageLabel.textContent =
+        `Página ${commentHistoryCurrentPage + 1} de ${Math.max(1, commentHistoryTotalPages)} · `
+        + `${formatNumber(pageResponse.totalElements)} ediciones`;
+    elements.commentHistoryPreviousPage.disabled = commentHistoryCurrentPage <= 0;
+    elements.commentHistoryNextPage.disabled = commentHistoryTotalPages === 0
+        || commentHistoryCurrentPage + 1 >= commentHistoryTotalPages;
+    elements.commentHistoryExportButton.disabled = Number(pageResponse.totalElements) === 0;
+    setMessage(elements.commentHistoryMessage, "");
+}
+
+async function loadCommentHistory() {
+    const findingId = commentHistoryFindingId;
+    const commentId = commentHistoryCommentId;
+    if (!findingId || !commentId) {
+        return;
+    }
+
+    const requestSequence = ++commentHistoryRequestSequence;
+    renderCommentHistoryPlaceholder("Cargando revisiones…");
+    elements.commentHistoryExportButton.disabled = true;
+    elements.commentHistoryPreviousPage.disabled = true;
+    elements.commentHistoryNextPage.disabled = true;
+    setMessage(elements.commentHistoryMessage, "");
+
+    const path = `/api/v1/findings/${encodeURIComponent(findingId)}/comments/${encodeURIComponent(commentId)}/history?page=${commentHistoryCurrentPage}&size=${COMMENT_HISTORY_PAGE_SIZE}`;
+    try {
+        const pageResponse = await apiGet(path);
+        if (requestSequence !== commentHistoryRequestSequence
+            || commentHistoryFindingId !== findingId
+            || commentHistoryCommentId !== commentId) {
+            return;
+        }
+        renderCommentHistoryPage(pageResponse);
+    } catch (error) {
+        if (requestSequence === commentHistoryRequestSequence) {
+            renderCommentHistoryPlaceholder("No se pudo cargar el historial del comentario.");
+            commentHistoryCurrentPage = 0;
+            commentHistoryTotalPages = 0;
+            elements.commentHistoryPageLabel.textContent = "Página 1 de 1";
+            setMessage(
+                elements.commentHistoryMessage,
+                error.message || "No se pudo cargar el historial del comentario.",
+                true
+            );
+        }
+    } finally {
+        if (requestSequence === commentHistoryRequestSequence) {
+            elements.commentHistoryExportButton.disabled = commentHistoryTotalPages === 0;
+            elements.commentHistoryPreviousPage.disabled = commentHistoryCurrentPage <= 0;
+            elements.commentHistoryNextPage.disabled = commentHistoryTotalPages === 0
+                || commentHistoryCurrentPage + 1 >= commentHistoryTotalPages;
+        }
+    }
+}
+
+function openCommentHistory(comment) {
+    const findingId = selectedFindingId;
+    if (!findingId || !comment?.id) {
+        return;
+    }
+
+    commentHistoryFindingId = findingId;
+    commentHistoryCommentId = String(comment.id);
+    commentHistoryCurrentPage = 0;
+    commentHistoryTotalPages = 0;
+    elements.commentHistoryCaption.textContent =
+        `Comentario de ${comment.author || "Usuario"}. Última edición ${formatDate(comment.updatedAt)}.`;
+    elements.commentHistoryPageLabel.textContent = "Página 1 de 1";
+    renderCommentHistoryPlaceholder("Cargando revisiones…");
+    elements.commentHistoryExportButton.disabled = true;
+    elements.commentHistoryPreviousPage.disabled = true;
+    elements.commentHistoryNextPage.disabled = true;
+    setMessage(elements.commentHistoryMessage, "");
+    if (!elements.commentHistoryDialog.open) {
+        elements.commentHistoryDialog.showModal();
+    }
+    loadCommentHistory();
+}
+
+function closeCommentHistoryDialog() {
+    commentHistoryRequestSequence += 1;
+    commentHistoryFindingId = null;
+    commentHistoryCommentId = null;
+    commentHistoryCurrentPage = 0;
+    commentHistoryTotalPages = 0;
+    if (elements.commentHistoryDialog.open) {
+        elements.commentHistoryDialog.close();
+    }
+    elements.commentHistoryCaption.textContent = "";
+    elements.commentHistoryPageLabel.textContent = "Página 1 de 1";
+    elements.commentHistoryExportButton.disabled = true;
+    elements.commentHistoryPreviousPage.disabled = true;
+    elements.commentHistoryNextPage.disabled = true;
+    renderCommentHistoryPlaceholder("Abre el historial de un comentario editado.");
+    setMessage(elements.commentHistoryMessage, "");
+}
+
+async function exportCommentHistory() {
+    const findingId = commentHistoryFindingId;
+    const commentId = commentHistoryCommentId;
+    if (!findingId || !commentId) {
+        return;
+    }
+
+    const requestSequence = commentHistoryRequestSequence;
+    const path = `/api/v1/findings/${encodeURIComponent(findingId)}/comments/${encodeURIComponent(commentId)}/history/export`;
+    elements.commentHistoryExportButton.disabled = true;
+    setMessage(elements.commentHistoryMessage, "Preparando la exportación CSV…");
+
+    try {
+        if (!accessToken) {
+            throw new Error("La sesión ha terminado. Inicia sesión de nuevo.");
+        }
+        if (tokenExpiresAt > 0 && Date.now() >= tokenExpiresAt - 5000) {
+            clearLocalSession();
+            throw new Error("El token ha caducado. Inicia sesión de nuevo.");
+        }
+
+        const response = await fetch(path, {
+            method: "GET",
+            cache: "no-store",
+            headers: {
+                Accept: "text/csv",
+                Authorization: "Bearer " + accessToken
+            }
+        });
+
+        if (response.status === 401) {
+            clearLocalSession();
+            throw new Error("La sesión ha caducado. Inicia sesión de nuevo.");
+        }
+        if (response.status === 403) {
+            throw new Error("Tu usuario no tiene permisos para exportar este historial.");
+        }
+        if (response.status === 429) {
+            const retryAfter = response.headers.get("Retry-After");
+            throw new Error(
+                retryAfter
+                    ? `Se ha alcanzado el límite de peticiones. Espera ${retryAfter} segundos.`
+                    : "Se ha alcanzado el límite de peticiones. Inténtalo más tarde."
+            );
+        }
+        if (!response.ok) {
+            let responseBody = null;
+            try {
+                responseBody = await response.json();
+            } catch {
+                responseBody = null;
+            }
+            throw new Error(
+                responseBody?.message || `La API respondió con HTTP ${response.status}.`
+            );
+        }
+
+        if (requestSequence !== commentHistoryRequestSequence) {
+            return;
+        }
+        const blob = await response.blob();
+        if (requestSequence !== commentHistoryRequestSequence) {
+            return;
+        }
+        const objectUrl = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = objectUrl;
+        link.download = `comment-history-${commentId}.csv`;
+        link.hidden = true;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+        setMessage(elements.commentHistoryMessage, "CSV del historial descargado.");
+    } catch (error) {
+        if (requestSequence === commentHistoryRequestSequence) {
+            setMessage(
+                elements.commentHistoryMessage,
+                error.message || "No se pudo exportar el historial del comentario.",
+                true
+            );
+        }
+    } finally {
+        if (requestSequence === commentHistoryRequestSequence) {
+            elements.commentHistoryExportButton.disabled = false;
+        }
+    }
 }
 
 function renderFindingDetail(finding, auditPage, commentsPage) {
@@ -4110,6 +4540,7 @@ async function openFindingDetail(findingId) {
         return;
     }
 
+    closeCommentHistoryDialog();
     selectedFindingId = findingId;
     currentFinding = null;
     auditCurrentPage = 0;
@@ -4236,6 +4667,7 @@ async function changeDetailPage(listName, direction) {
 function closeFindingDetail() {
     const shouldRefreshOverview = findingListNeedsRefresh;
     findingListNeedsRefresh = false;
+    closeCommentHistoryDialog();
     selectedFindingId = null;
     currentFinding = null;
     elements.detailMessage.textContent = "";
@@ -5110,6 +5542,25 @@ elements.commentsPreviousPage.addEventListener("click", () => changeDetailPage("
 elements.commentsNextPage.addEventListener("click", () => changeDetailPage("comments", 1));
 
 elements.commentForm.addEventListener("submit", submitFindingComment);
+
+elements.commentHistoryCloseButton.addEventListener("click", closeCommentHistoryDialog);
+elements.commentHistoryDialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    closeCommentHistoryDialog();
+});
+elements.commentHistoryPreviousPage.addEventListener("click", () => {
+    if (commentHistoryCurrentPage > 0) {
+        commentHistoryCurrentPage -= 1;
+        loadCommentHistory();
+    }
+});
+elements.commentHistoryNextPage.addEventListener("click", () => {
+    if (commentHistoryCurrentPage + 1 < commentHistoryTotalPages) {
+        commentHistoryCurrentPage += 1;
+        loadCommentHistory();
+    }
+});
+elements.commentHistoryExportButton.addEventListener("click", exportCommentHistory);
 
 elements.statusSelect.addEventListener("change", () => {
     elements.statusSubmitButton.disabled = !elements.statusSelect.value;
