@@ -262,6 +262,17 @@ La respuesta incluye `Cache-Control: no-store`.
 La exportación admite hasta 1.000 eventos. Si supera ese límite, responde `413`
 con el código `AUDIT_EXPORT_LIMIT_EXCEEDED` y el límite en `errors.limit`.
 
+#### Auditoría global de hallazgos desde el panel
+
+El panel permite consultar de forma paginada el historial completo de hallazgos
+de la organización actual, incluidos los eventos de hallazgos eliminados. Se
+puede filtrar por acción, actor, identificador de petición y rango de fechas.
+Cada fila muestra el hallazgo afectado, el evento, el responsable, la fecha y,
+cuando está disponible, el cambio de estado y su motivo.
+
+La tabla consulta 20 eventos por página. La exportación descarga el resultado
+filtrado a CSV y conserva el límite de 1.000 eventos aplicado por la API.
+
 #### Filtros de auditoría
 
 El historial puede filtrarse por:
