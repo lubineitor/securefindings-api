@@ -57,6 +57,17 @@ los hallazgos vencidos a CSV. La exportación incluye hasta 1000 filas. Si se
 supera ese límite, la API responde `413` y el panel muestra el mensaje devuelto
 por el servidor.
 
+#### Tendencia temporal de hallazgos en el panel
+
+El gráfico agrupa los hallazgos creados por severidad en intervalos diarios,
+semanales o mensuales. Se puede seleccionar un rango de fechas y limitar la
+consulta a un activo de la organización. Las fechas del panel se interpretan en
+UTC y el rango máximo es de 366 días.
+
+Los periodos sin hallazgos aparecen con recuento cero. La tabla desplegable
+ofrece el total y los recuentos por severidad de cada periodo para consultar los
+valores exactos del gráfico.
+
 ### Inventario de activos
 
 La API permite administrar un inventario de activos por organización. Cada activo
