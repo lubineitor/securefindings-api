@@ -45,6 +45,18 @@ o no incluir el campo elimina la fecha límite.
 }
 ```
 
+#### Seguimiento de hallazgos vencidos desde el panel
+
+El panel muestra los hallazgos `OPEN` o `IN_PROGRESS` cuya fecha límite ya ha
+llegado o pasado. El resumen presenta el total y los recuentos por estado y
+severidad, junto con la hora de cálculo. La tabla está paginada y permite abrir
+el detalle de cada hallazgo.
+
+Los usuarios con rol `ANALYST` o `ADMIN` pueden actualizar la vista y exportar
+los hallazgos vencidos a CSV. La exportación incluye hasta 1000 filas. Si se
+supera ese límite, la API responde `413` y el panel muestra el mensaje devuelto
+por el servidor.
+
 ### Inventario de activos
 
 La API permite administrar un inventario de activos por organización. Cada activo
