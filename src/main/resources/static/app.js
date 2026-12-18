@@ -5,6 +5,7 @@ const PAGE_SIZE = 10;
 const DETAIL_PAGE_SIZE = 20;
 const BULK_FINDINGS_MAX_ITEMS = 100;
 const BULK_ASSETS_MAX_ITEMS = 100;
+const ASSET_AUDIT_PAGE_SIZE = 20;
 
 let accessToken = null;
 let idToken = null;
@@ -17,6 +18,9 @@ let dueSoonTotalPages = 0;
 let assetsCurrentPage = 0;
 let assetsTotalPages = 0;
 let assetRequestSequence = 0;
+let assetAuditCurrentPage = 0;
+let assetAuditTotalPages = 0;
+let assetAuditRequestSequence = 0;
 let riskRankingPage = 0;
 let riskRankingTotalPages = 0;
 let riskRankingRequestSequence = 0;
@@ -150,6 +154,19 @@ const elements = {
     assetsActive: document.querySelector("#assets-active"),
     assetsArchived: document.querySelector("#assets-archived"),
     assetsMessage: document.querySelector("#assets-message"),
+    assetAuditFiltersForm: document.querySelector("#asset-audit-filters-form"),
+    assetAuditActionFilter: document.querySelector("#asset-audit-action-filter"),
+    assetAuditActorFilter: document.querySelector("#asset-audit-actor-filter"),
+    assetAuditRequestIdFilter: document.querySelector("#asset-audit-request-id-filter"),
+    assetAuditOccurredFrom: document.querySelector("#asset-audit-occurred-from"),
+    assetAuditOccurredTo: document.querySelector("#asset-audit-occurred-to"),
+    assetAuditRefreshButton: document.querySelector("#asset-audit-refresh-button"),
+    assetAuditExportButton: document.querySelector("#asset-audit-export-button"),
+    assetAuditTableBody: document.querySelector("#asset-audit-table-body"),
+    assetAuditPaginationLabel: document.querySelector("#asset-audit-pagination-label"),
+    assetAuditPreviousPage: document.querySelector("#asset-audit-previous-page"),
+    assetAuditNextPage: document.querySelector("#asset-audit-next-page"),
+    assetAuditMessage: document.querySelector("#asset-audit-message"),
     bulkAssetDialog: document.querySelector("#bulk-asset-dialog"),
     bulkAssetForm: document.querySelector("#bulk-asset-form"),
     bulkAssetDialogHeading: document.querySelector("#bulk-asset-dialog-heading"),
@@ -282,6 +299,14 @@ const assetStatusLabels = {
     ARCHIVED: "Archivado"
 };
 
+const assetAuditActionLabels = {
+    CREATED: "Activo creado",
+    UPDATED: "Activo actualizado",
+    ARCHIVED: "Activo archivado",
+    RESTORED: "Activo reactivado",
+    DELETED: "Activo eliminado"
+};
+
 const allowedStatusTransitions = {
     OPEN: ["IN_PROGRESS", "RESOLVED", "FALSE_POSITIVE"],
     IN_PROGRESS: ["OPEN", "RESOLVED", "FALSE_POSITIVE"],
@@ -396,6 +421,9 @@ function clearLocalSession() {
     currentEditingAssetId = null;
     findingAssetFilterId = null;
     assetRequestSequence += 1;
+    assetAuditRequestSequence += 1;
+    assetAuditCurrentPage = 0;
+    assetAuditTotalPages = 0;
     assetsCurrentPage = 0;
     assetsTotalPages = 0;
 
@@ -486,6 +514,14 @@ function clearLocalSession() {
     elements.assetsEnvironmentFilter.value = "";
     elements.assetsCriticalityFilter.value = "";
     elements.assetsStatusFilter.value = "";
+    elements.assetAuditFiltersForm.reset();
+    renderAssetAuditPlaceholder("Pulsa «Consultar historial» para cargar los eventos.");
+    elements.assetAuditPaginationLabel.textContent = "Página 1 de 1";
+    elements.assetAuditPreviousPage.disabled = true;
+    elements.assetAuditNextPage.disabled = true;
+    elements.assetAuditRefreshButton.disabled = false;
+    elements.assetAuditExportButton.disabled = false;
+    setMessage(elements.assetAuditMessage, "");
     riskRankingRequestSequence += 1;
     riskRankingPage = 0;
     riskRankingTotalPages = 0;
@@ -2214,6 +2250,261 @@ async function loadAssets() {
     }
 }
 
+function currentAssetAuditFilters(includePage = true) {
+    const query = new URLSearchParams();
+    if (includePage) {
+        query.set("page", String(assetAuditCurrentPage));
+        query.set("size", String(ASSET_AUDIT_PAGE_SIZE));
+    }
+
+    const action = elements.assetAuditActionFilter.value;
+    const actor = elements.assetAuditActorFilter.value.trim();
+    const requestId = elements.assetAuditRequestIdFilter.value.trim();
+    const occurredFromValue = elements.assetAuditOccurredFrom.value;
+    const occurredToValue = elements.assetAuditOccurredTo.value;
+    const occurredFrom = occurredFromValue ? new Date(occurredFromValue) : null;
+    const occurredTo = occurredToValue ? new Date(occurredToValue) : null;
+
+    if (action) {
+        if (!Object.prototype.hasOwnProperty.call(assetAuditActionLabels, action)) {
+            throw new Error("Selecciona una acción de auditoría válida.");
+        }
+        query.set("action", action);
+    }
+
+    if (actor) {
+        if (actor.length > 255) {
+            throw new Error("El actor no puede superar los 255 caracteres.");
+        }
+        query.set("actor", actor);
+    }
+
+    if (requestId) {
+        if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(requestId)) {
+            throw new Error("El identificador de petición debe tener entre 1 y 64 caracteres válidos.");
+        }
+        query.set("requestId", requestId);
+    }
+
+    if (occurredFrom && Number.isNaN(occurredFrom.getTime())) {
+        throw new Error("La fecha inicial no es válida.");
+    }
+    if (occurredTo && Number.isNaN(occurredTo.getTime())) {
+        throw new Error("La fecha final no es válida.");
+    }
+    if (occurredFrom && occurredTo && occurredFrom > occurredTo) {
+        throw new Error("La fecha inicial debe ser anterior o igual a la fecha final.");
+    }
+    if (occurredFrom) {
+        query.set("occurredFrom", occurredFrom.toISOString());
+    }
+    if (occurredTo) {
+        query.set("occurredTo", occurredTo.toISOString());
+    }
+
+    return query;
+}
+
+function renderAssetAuditPlaceholder(message) {
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+    cell.colSpan = 5;
+    cell.className = "table-empty";
+    cell.textContent = message;
+    row.append(cell);
+    elements.assetAuditTableBody.replaceChildren(row);
+}
+
+function renderAssetAuditPage(pageResponse) {
+    const entries = Array.isArray(pageResponse.content) ? pageResponse.content : [];
+    assetAuditCurrentPage = Number(pageResponse.page) || 0;
+    assetAuditTotalPages = Number(pageResponse.totalPages) || 0;
+    elements.assetAuditTableBody.replaceChildren();
+
+    if (entries.length === 0) {
+        renderAssetAuditPlaceholder("No hay eventos que coincidan con los filtros.");
+    } else {
+        entries.forEach((entry) => {
+            const row = document.createElement("tr");
+            const occurredAtCell = createTextCell(formatDate(entry.occurredAt));
+            const assetCell = document.createElement("td");
+            const asset = entry.assetId ? assetsById.get(entry.assetId) : null;
+
+            if (asset) {
+                const assetName = document.createElement("strong");
+                assetName.className = "asset-audit-name";
+                assetName.textContent = asset.name || "Activo";
+                const assetIdentifier = document.createElement("div");
+                assetIdentifier.className = "asset-audit-id muted";
+                assetIdentifier.textContent = asset.identifier || String(entry.assetId);
+                assetIdentifier.title = String(entry.assetId);
+                assetCell.append(assetName, assetIdentifier);
+            } else {
+                assetCell.textContent = entry.assetId || "Activo eliminado";
+                if (entry.assetId) {
+                    assetCell.title = String(entry.assetId);
+                    assetCell.className = "asset-audit-id";
+                }
+            }
+
+            const actionCell = createTextCell(
+                assetAuditActionLabels[entry.action] || entry.action || "Evento"
+            );
+            const actorCell = createTextCell(entry.actor || "Sistema");
+            const requestIdCell = createTextCell(entry.requestId || "—", "asset-audit-request-id");
+            if (entry.requestId) {
+                requestIdCell.title = entry.requestId;
+            }
+
+            row.append(occurredAtCell, assetCell, actionCell, actorCell, requestIdCell);
+            elements.assetAuditTableBody.append(row);
+        });
+    }
+
+    elements.assetAuditPaginationLabel.textContent =
+        `Página ${assetAuditCurrentPage + 1} de ${Math.max(1, assetAuditTotalPages)} · `
+        + `${formatNumber(pageResponse.totalElements)} eventos`;
+    elements.assetAuditPreviousPage.disabled = assetAuditCurrentPage <= 0;
+    elements.assetAuditNextPage.disabled = assetAuditTotalPages === 0
+        || assetAuditCurrentPage + 1 >= assetAuditTotalPages;
+    setMessage(elements.assetAuditMessage, "");
+}
+
+async function loadAssetAudit() {
+    const requestSequence = ++assetAuditRequestSequence;
+    let query;
+
+    try {
+        query = currentAssetAuditFilters();
+    } catch (error) {
+        setMessage(elements.assetAuditMessage, error.message, true);
+        return;
+    }
+
+    const loadingRow = document.createElement("tr");
+    const loadingCell = document.createElement("td");
+    loadingCell.colSpan = 5;
+    loadingCell.className = "table-empty";
+    loadingCell.textContent = "Cargando auditoría…";
+    loadingRow.append(loadingCell);
+    elements.assetAuditTableBody.replaceChildren(loadingRow);
+    elements.assetAuditRefreshButton.disabled = true;
+    elements.assetAuditExportButton.disabled = true;
+    elements.assetAuditPreviousPage.disabled = true;
+    elements.assetAuditNextPage.disabled = true;
+    setMessage(elements.assetAuditMessage, "");
+
+    try {
+        const pageResponse = await apiGet(
+            "/api/v1/organizations/current/audit/assets?" + query
+        );
+        if (requestSequence !== assetAuditRequestSequence) {
+            return;
+        }
+        renderAssetAuditPage(pageResponse);
+    } catch (error) {
+        if (requestSequence === assetAuditRequestSequence) {
+            renderAssetAuditPlaceholder("No se pudo cargar la auditoría de activos.");
+            assetAuditCurrentPage = 0;
+            assetAuditTotalPages = 0;
+            elements.assetAuditPaginationLabel.textContent = "Página 1 de 1";
+            setMessage(
+                elements.assetAuditMessage,
+                error.message || "No se pudo cargar la auditoría de activos.",
+                true
+            );
+        }
+    } finally {
+        if (requestSequence === assetAuditRequestSequence) {
+            elements.assetAuditRefreshButton.disabled = false;
+            elements.assetAuditExportButton.disabled = false;
+            elements.assetAuditPreviousPage.disabled = assetAuditCurrentPage <= 0;
+            elements.assetAuditNextPage.disabled = assetAuditTotalPages === 0
+                || assetAuditCurrentPage + 1 >= assetAuditTotalPages;
+        }
+    }
+}
+
+async function exportAssetAudit() {
+    let query;
+    try {
+        query = currentAssetAuditFilters(false);
+    } catch (error) {
+        setMessage(elements.assetAuditMessage, error.message, true);
+        return;
+    }
+
+    const path = "/api/v1/organizations/current/audit/assets/export?" + query;
+    elements.assetAuditExportButton.disabled = true;
+    setMessage(elements.assetAuditMessage, "Preparando la exportación CSV…");
+
+    try {
+        if (!accessToken) {
+            throw new Error("La sesión ha terminado. Inicia sesión de nuevo.");
+        }
+        if (tokenExpiresAt > 0 && Date.now() >= tokenExpiresAt - 5000) {
+            clearLocalSession();
+            throw new Error("El token ha caducado. Inicia sesión de nuevo.");
+        }
+
+        const response = await fetch(path, {
+            method: "GET",
+            cache: "no-store",
+            headers: {
+                Accept: "text/csv",
+                Authorization: "Bearer " + accessToken
+            }
+        });
+
+        if (response.status === 401) {
+            clearLocalSession();
+            throw new Error("La sesión ha caducado. Inicia sesión de nuevo.");
+        }
+        if (response.status === 403) {
+            throw new Error("Tu usuario no tiene permisos para exportar esta auditoría.");
+        }
+        if (response.status === 429) {
+            const retryAfter = response.headers.get("Retry-After");
+            throw new Error(
+                retryAfter
+                    ? `Se ha alcanzado el límite de peticiones. Espera ${retryAfter} segundos.`
+                    : "Se ha alcanzado el límite de peticiones. Inténtalo más tarde."
+            );
+        }
+        if (!response.ok) {
+            let responseBody = null;
+            try {
+                responseBody = await response.json();
+            } catch {
+                responseBody = null;
+            }
+            throw new Error(
+                responseBody?.message || `La API respondió con HTTP ${response.status}.`
+            );
+        }
+
+        const blob = await response.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = objectUrl;
+        link.download = "securefindings-asset-audit.csv";
+        link.hidden = true;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+        setMessage(elements.assetAuditMessage, "CSV de auditoría descargado.");
+    } catch (error) {
+        setMessage(
+            elements.assetAuditMessage,
+            error.message || "No se pudo exportar la auditoría de activos.",
+            true
+        );
+    } finally {
+        elements.assetAuditExportButton.disabled = false;
+    }
+}
+
 function currentRiskRankingFilters(includePage = true) {
     const query = new URLSearchParams();
 
@@ -3499,6 +3790,29 @@ elements.assetsFiltersForm.addEventListener("submit", (event) => {
     event.preventDefault();
     assetsCurrentPage = 0;
     loadAssets();
+});
+
+elements.assetAuditFiltersForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    assetAuditCurrentPage = 0;
+    loadAssetAudit();
+});
+
+elements.assetAuditRefreshButton.addEventListener("click", loadAssetAudit);
+elements.assetAuditExportButton.addEventListener("click", exportAssetAudit);
+
+elements.assetAuditPreviousPage.addEventListener("click", () => {
+    if (assetAuditCurrentPage > 0) {
+        assetAuditCurrentPage -= 1;
+        loadAssetAudit();
+    }
+});
+
+elements.assetAuditNextPage.addEventListener("click", () => {
+    if (assetAuditCurrentPage + 1 < assetAuditTotalPages) {
+        assetAuditCurrentPage += 1;
+        loadAssetAudit();
+    }
 });
 
 elements.riskRankingFiltersForm.addEventListener("submit", (event) => {

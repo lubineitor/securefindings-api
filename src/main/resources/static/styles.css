@@ -829,6 +829,31 @@ h2 {
     margin: 8px 0 0;
 }
 
+.asset-audit-filters {
+    flex-wrap: wrap;
+}
+
+.asset-audit-filters label {
+    min-width: 165px;
+    flex: 1 1 165px;
+}
+
+.asset-audit-table {
+    min-width: 820px;
+}
+
+.asset-audit-name {
+    color: #e5edf7;
+}
+
+.asset-audit-id,
+.asset-audit-request-id {
+    max-width: 240px;
+    overflow-wrap: anywhere;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9px;
+}
+
 .asset-filters {
     display: flex;
     align-items: end;

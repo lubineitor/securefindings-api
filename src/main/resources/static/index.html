@@ -1008,6 +1008,97 @@
                             </div>
                         </div>
                         <p id="assets-message" class="message assets-message" role="status" aria-live="polite"></p>
+
+                        <section class="risk-ranking-section asset-audit-section"
+                            aria-labelledby="asset-audit-heading">
+                            <div class="risk-ranking-heading">
+                                <div>
+                                    <p class="eyebrow">TRAZABILIDAD</p>
+                                    <h3 id="asset-audit-heading">Auditoría del inventario</h3>
+                                    <p class="muted">
+                                        Consulta quién cambió los activos y cuándo. Los resultados respetan la organización de tu sesión. La exportación CSV admite hasta 1000 eventos.
+                                    </p>
+                                </div>
+                                <div class="page-heading-actions">
+                                    <button id="asset-audit-refresh-button" class="button button-secondary"
+                                        type="button">
+                                        Consultar historial
+                                    </button>
+                                    <button id="asset-audit-export-button" class="button button-secondary"
+                                        type="button">
+                                        Exportar CSV
+                                    </button>
+                                </div>
+                            </div>
+
+                            <form id="asset-audit-filters-form" class="risk-ranking-filters asset-audit-filters">
+                                <label for="asset-audit-action-filter">
+                                    Acción
+                                    <select id="asset-audit-action-filter" name="action">
+                                        <option value="">Todas</option>
+                                        <option value="CREATED">Creación</option>
+                                        <option value="UPDATED">Actualización</option>
+                                        <option value="ARCHIVED">Archivado</option>
+                                        <option value="RESTORED">Reactivación</option>
+                                        <option value="DELETED">Eliminación</option>
+                                    </select>
+                                </label>
+                                <label for="asset-audit-actor-filter">
+                                    Actor
+                                    <input id="asset-audit-actor-filter" name="actor" type="search"
+                                        maxlength="255" placeholder="Usuario o servicio">
+                                </label>
+                                <label for="asset-audit-request-id-filter">
+                                    ID de petición
+                                    <input id="asset-audit-request-id-filter" name="requestId" type="text"
+                                        maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,63}"
+                                        title="Usa entre 1 y 64 letras, números, puntos, guiones o guiones bajos.">
+                                </label>
+                                <label for="asset-audit-occurred-from">
+                                    Desde
+                                    <input id="asset-audit-occurred-from" name="occurredFrom"
+                                        type="datetime-local">
+                                </label>
+                                <label for="asset-audit-occurred-to">
+                                    Hasta
+                                    <input id="asset-audit-occurred-to" name="occurredTo"
+                                        type="datetime-local">
+                                </label>
+                                <button class="button button-primary" type="submit">Aplicar filtros</button>
+                            </form>
+
+                            <div class="table-wrap">
+                                <table class="asset-audit-table">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Fecha</th>
+                                            <th scope="col">Activo</th>
+                                            <th scope="col">Evento</th>
+                                            <th scope="col">Actor</th>
+                                            <th scope="col">ID de petición</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="asset-audit-table-body">
+                                        <tr>
+                                            <td colspan="5" class="table-empty">
+                                                Pulsa «Consultar historial» para cargar los eventos.
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="pagination">
+                                <span id="asset-audit-pagination-label" class="muted">Página 1 de 1</span>
+                                <div class="pagination-actions">
+                                    <button id="asset-audit-previous-page" class="button button-secondary"
+                                        type="button" disabled>Anterior</button>
+                                    <button id="asset-audit-next-page" class="button button-secondary"
+                                        type="button" disabled>Siguiente</button>
+                                </div>
+                            </div>
+                            <p id="asset-audit-message" class="message" role="status" aria-live="polite"></p>
+                        </section>
                     </section>
 
                     <footer class="page-footer">
