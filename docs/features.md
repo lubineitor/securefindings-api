@@ -80,6 +80,19 @@ activos actualizados de los que ya tenían el estado solicitado. Archivar un
 activo conserva sus hallazgos y asociaciones existentes, aunque impide usarlo
 en nuevas asociaciones.
 
+#### Auditoría del inventario desde el panel
+
+Los usuarios con rol `ANALYST` o `ADMIN` pueden consultar los eventos de auditoría
+de los activos de su organización. El panel permite filtrar por acción, actor,
+identificador de petición y rango de fechas, además de recorrer los resultados
+paginados.
+
+La tabla muestra la fecha, el activo, el tipo de evento, el actor y el
+`X-Request-ID` asociado cuando está disponible. Se puede exportar a CSV el
+resultado filtrado, con un máximo de 1000 eventos por exportación. Los eventos de
+activos eliminados permanecen consultables aunque el activo ya no forme parte del
+inventario.
+
 ### Ciclo de vida de los hallazgos
 
 Los estados disponibles son:
