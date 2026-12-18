@@ -341,6 +341,53 @@
                         </form>
                     </dialog>
 
+                    <dialog id="bulk-finding-dialog" class="create-finding-dialog bulk-finding-dialog"
+                        aria-labelledby="bulk-finding-dialog-heading"
+                        aria-describedby="bulk-finding-dialog-description">
+                        <form id="bulk-finding-form" class="create-finding-form">
+                            <div>
+                                <p class="eyebrow">ACCIONES MASIVAS</p>
+                                <h2 id="bulk-finding-dialog-heading">Actualizar hallazgos</h2>
+                                <p id="bulk-finding-dialog-description" class="muted"></p>
+                            </div>
+
+                            <label id="bulk-finding-status-field" for="bulk-finding-status" hidden>
+                                Estado destino
+                                <select id="bulk-finding-status" name="status">
+                                    <option value="">Selecciona un estado</option>
+                                </select>
+                            </label>
+
+                            <label id="bulk-finding-reason-field" for="bulk-finding-reason" hidden>
+                                Motivo <span class="muted">(opcional)</span>
+                                <textarea id="bulk-finding-reason" name="reason" rows="4" maxlength="1000"
+                                    aria-describedby="bulk-finding-reason-hint"></textarea>
+                                <span id="bulk-finding-reason-hint" class="muted">
+                                    Si se indica, debe tener entre 10 y 500 caracteres.
+                                </span>
+                            </label>
+
+                            <label id="bulk-finding-due-at-field" for="bulk-finding-due-at" hidden>
+                                Fecha límite
+                                <input id="bulk-finding-due-at" name="dueAt" type="datetime-local" required>
+                            </label>
+
+                            <p id="bulk-finding-message" class="message" role="status" aria-live="polite"></p>
+                            <div class="create-finding-actions">
+                                <span></span>
+                                <div>
+                                    <button id="bulk-finding-cancel" class="button button-secondary" type="button">
+                                        Cancelar
+                                    </button>
+                                    <button id="bulk-finding-submit" class="button button-primary" type="submit"
+                                        disabled>
+                                        Aplicar cambios
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </dialog>
+
                     <section id="finding-detail" class="finding-detail-view" hidden aria-labelledby="detail-title">
                         <div class="detail-toolbar">
                             <button id="detail-back-button" class="button button-secondary" type="button">
@@ -658,10 +705,35 @@
                             </button>
                         </form>
 
+                        <div id="bulk-actions-toolbar" class="bulk-actions-toolbar" hidden>
+                            <div class="bulk-actions-summary" aria-live="polite">
+                                <strong id="bulk-selection-count">0 hallazgos seleccionados</strong>
+                                <span id="bulk-selection-limit" class="bulk-selection-limit" hidden>
+                                    Límite máximo de 100 hallazgos por operación.
+                                </span>
+                            </div>
+                            <div class="bulk-actions-buttons">
+                                <button id="bulk-status-button" class="button button-secondary" type="button">
+                                    Cambiar estado
+                                </button>
+                                <button id="bulk-due-date-button" class="button button-secondary" type="button">
+                                    Asignar fecha límite
+                                </button>
+                                <button id="clear-bulk-selection-button" class="button button-quiet" type="button">
+                                    Limpiar selección
+                                </button>
+                            </div>
+                        </div>
+
                         <div class="table-wrap">
                             <table>
                                 <thead>
                                     <tr>
+                                        <th id="findings-selection-header" class="finding-selection-heading"
+                                            scope="col" hidden>
+                                            <input id="select-all-findings" class="finding-selection-checkbox"
+                                                type="checkbox" aria-label="Seleccionar todos los hallazgos de esta página">
+                                        </th>
                                         <th scope="col">Hallazgo</th>
                                         <th scope="col">Severidad</th>
                                         <th scope="col">Estado</th>
@@ -671,7 +743,7 @@
                                 </thead>
                                 <tbody id="findings-table-body">
                                     <tr>
-                                        <td colspan="5" class="table-empty">
+                                        <td colspan="6" class="table-empty">
                                             Inicia sesión para cargar los hallazgos.
                                         </td>
                                     </tr>

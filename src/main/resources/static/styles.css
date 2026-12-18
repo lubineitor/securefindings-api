@@ -249,6 +249,10 @@ h2 {
     box-shadow: 0 24px 80px rgba(0, 0, 0, 0.48);
 }
 
+.bulk-finding-dialog {
+    width: min(560px, calc(100vw - 32px));
+}
+
 .csv-import-dialog {
     width: min(720px, calc(100vw - 32px));
 }
@@ -422,6 +426,20 @@ h2 {
     .csv-import-template {
         align-items: stretch;
         flex-direction: column;
+    }
+
+    .bulk-actions-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .bulk-actions-buttons {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .bulk-actions-buttons .button {
+        padding-inline: 8px;
     }
 }
 
@@ -1017,6 +1035,36 @@ select:focus {
     border-top: 1px solid rgba(145, 160, 183, 0.12);
 }
 
+.bulk-actions-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin: 14px 0;
+    padding: 12px 14px;
+    border: 1px solid rgba(85, 184, 255, 0.18);
+    border-radius: 9px;
+    background: rgba(32, 99, 155, 0.09);
+}
+
+.bulk-actions-summary {
+    display: grid;
+    gap: 4px;
+    color: #d3eaff;
+    font-size: 11px;
+}
+
+.bulk-selection-limit {
+    color: #f2bd61;
+    font-size: 10px;
+}
+
+.bulk-actions-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
 table {
     width: 100%;
     border-collapse: collapse;
@@ -1033,6 +1081,28 @@ th {
     letter-spacing: 0.1em;
     text-transform: uppercase;
     white-space: nowrap;
+}
+
+.finding-selection-heading,
+.finding-selection-cell {
+    width: 44px;
+    padding-inline: 12px;
+    text-align: center;
+}
+
+input[type="checkbox"].finding-selection-checkbox {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+    vertical-align: middle;
+}
+
+input[type="checkbox"].finding-selection-checkbox:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
 }
 
 td {
