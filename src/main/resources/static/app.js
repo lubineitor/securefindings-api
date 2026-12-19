@@ -195,6 +195,7 @@ const elements = {
     assetsEnvironmentFilter: document.querySelector("#assets-environment-filter"),
     assetsCriticalityFilter: document.querySelector("#assets-criticality-filter"),
     assetsStatusFilter: document.querySelector("#assets-status-filter"),
+    assetsExportButton: document.querySelector("#assets-export-button"),
     assetsSelectionHeader: document.querySelector("#assets-selection-header"),
     selectAllAssets: document.querySelector("#select-all-assets"),
     bulkAssetActionsToolbar: document.querySelector("#bulk-asset-actions-toolbar"),
@@ -727,6 +728,7 @@ function clearLocalSession() {
     elements.assetsPreviousPage.disabled = true;
     elements.assetsNextPage.disabled = true;
     elements.assetsMessage.textContent = "";
+    elements.assetsExportButton.disabled = false;
     elements.assetsSearch.value = "";
     elements.assetsTypeFilter.value = "";
     elements.assetsEnvironmentFilter.value = "";
@@ -3567,11 +3569,12 @@ function renderAssets(pageResponse, summary) {
     updateBulkAssetSelection();
 }
 
-function currentAssetFilters() {
-    const query = new URLSearchParams({
-        page: String(assetsCurrentPage),
-        size: String(PAGE_SIZE)
-    });
+function currentAssetFilters(includePagination = true) {
+    const query = new URLSearchParams();
+    if (includePagination) {
+        query.set("page", String(assetsCurrentPage));
+        query.set("size", String(PAGE_SIZE));
+    }
 
     const filters = [
         ["q", elements.assetsSearch.value.trim()],
@@ -3635,6 +3638,82 @@ async function loadAssets() {
                 true
             );
         }
+    }
+}
+
+async function exportAssets() {
+    elements.assetsExportButton.disabled = true;
+    setMessage(elements.assetsMessage, "Preparando la exportación CSV…");
+
+    try {
+        if (!accessToken) {
+            throw new Error("La sesión ha terminado. Inicia sesión de nuevo.");
+        }
+        if (tokenExpiresAt > 0 && Date.now() >= tokenExpiresAt - 5000) {
+            clearLocalSession();
+            throw new Error("El token ha caducado. Inicia sesión de nuevo.");
+        }
+
+        const query = currentAssetFilters(false);
+        const queryString = query.toString();
+        const endpoint = queryString
+            ? `/api/v1/assets/export?${queryString}`
+            : "/api/v1/assets/export";
+        const response = await fetch(endpoint, {
+            method: "GET",
+            cache: "no-store",
+            headers: {
+                Accept: "text/csv",
+                Authorization: "Bearer " + accessToken
+            }
+        });
+
+        if (response.status === 401) {
+            clearLocalSession();
+            throw new Error("La sesión ha caducado. Inicia sesión de nuevo.");
+        }
+        if (response.status === 403) {
+            throw new Error("Tu usuario no tiene permisos para exportar activos.");
+        }
+        if (response.status === 429) {
+            const retryAfter = response.headers.get("Retry-After");
+            throw new Error(
+                retryAfter
+                    ? `Se ha alcanzado el límite de peticiones. Espera ${retryAfter} segundos.`
+                    : "Se ha alcanzado el límite de peticiones. Inténtalo más tarde."
+            );
+        }
+        if (!response.ok) {
+            let responseBody = null;
+            try {
+                responseBody = await response.json();
+            } catch {
+                responseBody = null;
+            }
+            throw new Error(
+                responseBody?.message || `La API respondió con HTTP ${response.status}.`
+            );
+        }
+
+        const blob = await response.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = objectUrl;
+        link.download = "securefindings-assets.csv";
+        link.hidden = true;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+        setMessage(elements.assetsMessage, "CSV del inventario descargado.");
+    } catch (error) {
+        setMessage(
+            elements.assetsMessage,
+            error.message || "No se pudo exportar el inventario.",
+            true
+        );
+    } finally {
+        elements.assetsExportButton.disabled = false;
     }
 }
 
@@ -6109,6 +6188,7 @@ elements.navigation.addEventListener("click", (event) => {
 });
 
 elements.createAssetButton.addEventListener("click", openCreateAssetDialog);
+elements.assetsExportButton.addEventListener("click", exportAssets);
 
 elements.assetFormCancel.addEventListener("click", () => {
     currentEditingAssetId = null;
