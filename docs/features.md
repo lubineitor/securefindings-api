@@ -108,6 +108,15 @@ generan eventos de auditoría con acción, actor, organización, fecha y el
 `X-Request-ID` cuando está disponible. Los eventos permanecen almacenados
 aunque se elimine el activo.
 
+#### Exportación del inventario desde el panel
+
+Los usuarios con rol `ANALYST` o `ADMIN` pueden descargar el inventario en CSV
+aplicando la búsqueda por nombre o identificador y los filtros de tipo, entorno,
+criticidad y estado. La descarga incluye todos los activos que coincidan, aunque
+ocupen varias páginas. El CSV neutraliza las celdas que podrían interpretarse
+como fórmulas y admite hasta 1.000 activos. Si se supera el límite, la API
+responde `413` y el panel muestra el mensaje devuelto por el servidor.
+
 #### Cambios masivos de estado desde el panel
 
 Los usuarios con rol `ADMIN` pueden seleccionar hasta 100 activos y archivarlos
