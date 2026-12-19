@@ -32,6 +32,8 @@ let assetRequestSequence = 0;
 let assetAuditCurrentPage = 0;
 let assetAuditTotalPages = 0;
 let assetAuditRequestSequence = 0;
+let assetAuditAssetId = null;
+let assetAuditAssetName = null;
 let organizationAuditCurrentPage = 0;
 let organizationAuditTotalPages = 0;
 let organizationAuditRequestSequence = 0;
@@ -213,6 +215,11 @@ const elements = {
     assetsArchived: document.querySelector("#assets-archived"),
     assetsMessage: document.querySelector("#assets-message"),
     assetAuditFiltersForm: document.querySelector("#asset-audit-filters-form"),
+    assetAuditSection: document.querySelector("#asset-audit-section"),
+    assetAuditHeading: document.querySelector("#asset-audit-heading"),
+    assetAuditDescription: document.querySelector("#asset-audit-description"),
+    assetAuditScope: document.querySelector("#asset-audit-scope"),
+    assetAuditGlobalButton: document.querySelector("#asset-audit-global-button"),
     assetAuditActionFilter: document.querySelector("#asset-audit-action-filter"),
     assetAuditActorFilter: document.querySelector("#asset-audit-actor-filter"),
     assetAuditRequestIdFilter: document.querySelector("#asset-audit-request-id-filter"),
@@ -594,6 +601,8 @@ function clearLocalSession() {
     assetAuditRequestSequence += 1;
     assetAuditCurrentPage = 0;
     assetAuditTotalPages = 0;
+    assetAuditAssetId = null;
+    assetAuditAssetName = null;
     assetsCurrentPage = 0;
     assetsTotalPages = 0;
     organizationDirectoryRequestSequence += 1;
@@ -739,6 +748,12 @@ function clearLocalSession() {
     elements.assetsCriticalityFilter.value = "";
     elements.assetsStatusFilter.value = "";
     elements.assetAuditFiltersForm.reset();
+    elements.assetAuditHeading.textContent = "Auditoría del inventario";
+    elements.assetAuditDescription.hidden = false;
+    elements.assetAuditScope.textContent = "";
+    elements.assetAuditScope.hidden = true;
+    elements.assetAuditGlobalButton.hidden = true;
+    elements.assetAuditExportButton.hidden = false;
     renderAssetAuditPlaceholder("Pulsa «Consultar historial» para cargar los eventos.");
     elements.assetAuditPaginationLabel.textContent = "Página 1 de 1";
     elements.assetAuditPreviousPage.disabled = true;
@@ -3531,6 +3546,21 @@ function renderAssets(pageResponse, summary) {
             );
             actionsCell.append(findingsButton);
 
+            if (hasRealmRole("ANALYST") || isAdmin) {
+                const auditButton = document.createElement("button");
+                auditButton.type = "button";
+                auditButton.className = "button button-quiet asset-action-button";
+                auditButton.dataset.assetAction = "audit";
+                auditButton.dataset.assetId = assetId;
+                auditButton.disabled = !assetId;
+                auditButton.textContent = "Auditoría";
+                auditButton.setAttribute(
+                    "aria-label",
+                    `Ver auditoría del activo ${asset.name || asset.identifier || "sin nombre"}`
+                );
+                actionsCell.append(auditButton);
+            }
+
             if (isAdmin) {
                 const editButton = document.createElement("button");
                 editButton.type = "button";
@@ -3721,6 +3751,48 @@ async function exportAssets() {
     }
 }
 
+function showAssetAuditForAsset(assetId) {
+    const normalizedAssetId = String(assetId || "").trim();
+    if (!normalizedAssetId) {
+        return;
+    }
+
+    const asset = assetsById.get(normalizedAssetId);
+    assetAuditAssetId = normalizedAssetId;
+    assetAuditAssetName = asset?.name || asset?.identifier || null;
+    assetAuditCurrentPage = 0;
+    elements.assetAuditFiltersForm.reset();
+    elements.assetAuditHeading.textContent = "Historial del activo";
+    elements.assetAuditDescription.hidden = true;
+    const assetScopeParts = [assetAuditAssetName];
+    if (asset?.identifier && asset.identifier !== assetAuditAssetName) {
+        assetScopeParts.push(asset.identifier);
+    }
+    elements.assetAuditScope.textContent = assetScopeParts.filter(Boolean).join(" · ")
+        || `ID del activo: ${assetAuditAssetId}`;
+    elements.assetAuditScope.hidden = false;
+    elements.assetAuditGlobalButton.hidden = false;
+    elements.assetAuditExportButton.hidden = true;
+    setMessage(elements.assetAuditMessage, "");
+    elements.assetAuditSection.scrollIntoView({ behavior: "smooth", block: "start" });
+    loadAssetAudit();
+}
+
+function showGlobalAssetAudit() {
+    assetAuditAssetId = null;
+    assetAuditAssetName = null;
+    assetAuditCurrentPage = 0;
+    elements.assetAuditFiltersForm.reset();
+    elements.assetAuditHeading.textContent = "Auditoría del inventario";
+    elements.assetAuditDescription.hidden = false;
+    elements.assetAuditScope.textContent = "";
+    elements.assetAuditScope.hidden = true;
+    elements.assetAuditGlobalButton.hidden = true;
+    elements.assetAuditExportButton.hidden = false;
+    setMessage(elements.assetAuditMessage, "");
+    loadAssetAudit();
+}
+
 function currentAssetAuditFilters(includePage = true) {
     const query = new URLSearchParams();
     if (includePage) {
@@ -3788,6 +3860,7 @@ function renderAssetAuditPlaceholder(message) {
 
 function renderAssetAuditPage(pageResponse) {
     const entries = Array.isArray(pageResponse.content) ? pageResponse.content : [];
+    const isAssetScoped = Boolean(assetAuditAssetId);
     assetAuditCurrentPage = Number(pageResponse.page) || 0;
     assetAuditTotalPages = Number(pageResponse.totalPages) || 0;
     elements.assetAuditTableBody.replaceChildren();
@@ -3801,7 +3874,15 @@ function renderAssetAuditPage(pageResponse) {
             const assetCell = document.createElement("td");
             const asset = entry.assetId ? assetsById.get(entry.assetId) : null;
 
-            if (asset) {
+            if (asset && !isAssetScoped) {
+                const openAuditButton = document.createElement("button");
+                openAuditButton.type = "button";
+                openAuditButton.className = "asset-audit-open-button";
+                openAuditButton.dataset.auditAssetId = String(entry.assetId);
+                openAuditButton.setAttribute(
+                    "aria-label",
+                    `Abrir el historial de ${asset.name || asset.identifier || "este activo"}`
+                );
                 const assetName = document.createElement("strong");
                 assetName.className = "asset-audit-name";
                 assetName.textContent = asset.name || "Activo";
@@ -3809,13 +3890,28 @@ function renderAssetAuditPage(pageResponse) {
                 assetIdentifier.className = "asset-audit-id muted";
                 assetIdentifier.textContent = asset.identifier || String(entry.assetId);
                 assetIdentifier.title = String(entry.assetId);
-                assetCell.append(assetName, assetIdentifier);
+                openAuditButton.append(assetName, assetIdentifier);
+                assetCell.append(openAuditButton);
+            } else if (entry.assetId && !isAssetScoped) {
+                const openAuditButton = document.createElement("button");
+                openAuditButton.type = "button";
+                openAuditButton.className = "asset-audit-open-button asset-audit-id";
+                openAuditButton.dataset.auditAssetId = String(entry.assetId);
+                openAuditButton.textContent = String(entry.assetId);
+                openAuditButton.title = `Abrir el historial del activo ${entry.assetId}`;
+                openAuditButton.setAttribute(
+                    "aria-label",
+                    `Abrir el historial del activo ${entry.assetId}`
+                );
+                assetCell.append(openAuditButton);
+            } else if (asset) {
+                assetCell.textContent = asset.name || asset.identifier || String(entry.assetId);
+            } else if (entry.assetId) {
+                assetCell.textContent = String(entry.assetId);
+                assetCell.title = String(entry.assetId);
+                assetCell.className = "asset-audit-id";
             } else {
-                assetCell.textContent = entry.assetId || "Activo eliminado";
-                if (entry.assetId) {
-                    assetCell.title = String(entry.assetId);
-                    assetCell.className = "asset-audit-id";
-                }
+                assetCell.textContent = "Activo eliminado";
             }
 
             const actionCell = createTextCell(
@@ -3866,9 +3962,10 @@ async function loadAssetAudit() {
     setMessage(elements.assetAuditMessage, "");
 
     try {
-        const pageResponse = await apiGet(
-            "/api/v1/organizations/current/audit/assets?" + query
-        );
+        const endpoint = assetAuditAssetId
+            ? `/api/v1/assets/${encodeURIComponent(assetAuditAssetId)}/audit`
+            : "/api/v1/organizations/current/audit/assets";
+        const pageResponse = await apiGet(`${endpoint}?${query}`);
         if (requestSequence !== assetAuditRequestSequence) {
             return;
         }
@@ -3897,6 +3994,15 @@ async function loadAssetAudit() {
 }
 
 async function exportAssetAudit() {
+    if (assetAuditAssetId) {
+        setMessage(
+            elements.assetAuditMessage,
+            "La exportación está disponible desde la auditoría global del inventario.",
+            true
+        );
+        return;
+    }
+
     let query;
     try {
         query = currentAssetAuditFilters(false);
@@ -6312,6 +6418,15 @@ elements.assetAuditFiltersForm.addEventListener("submit", (event) => {
 
 elements.assetAuditRefreshButton.addEventListener("click", loadAssetAudit);
 elements.assetAuditExportButton.addEventListener("click", exportAssetAudit);
+elements.assetAuditGlobalButton.addEventListener("click", showGlobalAssetAudit);
+elements.assetAuditTableBody.addEventListener("click", (event) => {
+    const button = event.target instanceof Element
+        ? event.target.closest("[data-audit-asset-id]")
+        : null;
+    if (button?.dataset.auditAssetId) {
+        showAssetAuditForAsset(button.dataset.auditAssetId);
+    }
+});
 
 elements.assetAuditPreviousPage.addEventListener("click", () => {
     if (assetAuditCurrentPage > 0) {
@@ -6523,6 +6638,8 @@ elements.assetsTableBody.addEventListener("click", (event) => {
         openEditAssetDialog(button.dataset.assetId);
     } else if (button.dataset.assetAction === "findings") {
         showFindingsForAsset(button.dataset.assetId);
+    } else if (button.dataset.assetAction === "audit") {
+        showAssetAuditForAsset(button.dataset.assetId);
     }
 });
 

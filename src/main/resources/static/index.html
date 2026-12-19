@@ -1335,17 +1335,22 @@
                         </div>
                         <p id="assets-message" class="message assets-message" role="status" aria-live="polite"></p>
 
-                        <section class="risk-ranking-section asset-audit-section"
+                        <section id="asset-audit-section" class="risk-ranking-section asset-audit-section"
                             aria-labelledby="asset-audit-heading">
                             <div class="risk-ranking-heading">
                                 <div>
                                     <p class="eyebrow">TRAZABILIDAD</p>
                                     <h3 id="asset-audit-heading">Auditoría del inventario</h3>
-                                    <p class="muted">
+                                    <p id="asset-audit-description" class="muted">
                                         Consulta quién cambió los activos y cuándo. Los resultados respetan la organización de tu sesión. La exportación CSV admite hasta 1000 eventos.
                                     </p>
+                                    <p id="asset-audit-scope" class="muted" hidden></p>
                                 </div>
                                 <div class="page-heading-actions">
+                                    <button id="asset-audit-global-button" class="button button-secondary"
+                                        type="button" hidden>
+                                        Volver al historial global
+                                    </button>
                                     <button id="asset-audit-refresh-button" class="button button-secondary"
                                         type="button">
                                         Consultar historial

@@ -941,6 +941,28 @@ h2 {
     color: #e5edf7;
 }
 
+.asset-audit-open-button {
+    display: grid;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.asset-audit-open-button:hover .asset-audit-name {
+    color: #9dcfff;
+}
+
+.asset-audit-open-button:focus-visible {
+    border-radius: 4px;
+    outline: 2px solid #55b8ff;
+    outline-offset: 3px;
+}
+
 .asset-audit-id,
 .asset-audit-request-id {
     max-width: 240px;
