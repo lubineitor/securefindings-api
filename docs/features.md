@@ -116,6 +116,22 @@ resultado filtrado, con un máximo de 1000 eventos por exportación. Los eventos
 activos eliminados permanecen consultables aunque el activo ya no forme parte del
 inventario.
 
+### Administración global de organizaciones
+
+Los usuarios con rol `ADMIN` disponen de una sección global para buscar
+organizaciones por nombre o slug y recorrer el directorio paginado. Desde cada
+fila pueden actualizar el nombre visible, suspender o reactivar la organización
+y consultar su auditoría de estado.
+
+Los cambios de estado requieren un motivo de entre 10 y 500 caracteres. La
+suspensión bloquea las peticiones de esa organización que usan su claim
+`organization_id`, mientras sus datos se conservan. Tanto las suspensiones como
+las reactivaciones registran actor, fecha, `X-Request-ID` y motivo.
+
+La auditoría de estado se puede filtrar por tipo de cambio, actor, identificador
+de petición y rango de fechas. Sus resultados están paginados y se pueden
+exportar a CSV, con el máximo de filas definido por la API.
+
 ### Ciclo de vida de los hallazgos
 
 Los estados disponibles son:
