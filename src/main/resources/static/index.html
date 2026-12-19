@@ -33,6 +33,10 @@
                     <span class="nav-icon" aria-hidden="true">▣</span>
                     Activos
                 </a>
+                <a id="organization-navigation-link" class="navigation-link" href="#organizaciones" hidden>
+                    <span class="nav-icon" aria-hidden="true">◉</span>
+                    Organizaciones
+                </a>
             </nav>
 
             <div class="sidebar-bottom">
@@ -1402,8 +1406,209 @@
                         </section>
                     </section>
 
+                    <section id="organizaciones" class="panel organization-admin-panel" hidden
+                        aria-labelledby="organization-directory-heading">
+                        <div class="panel-heading">
+                            <div>
+                                <p class="eyebrow">ADMINISTRACIÓN GLOBAL</p>
+                                <h2 id="organization-directory-heading">Organizaciones</h2>
+                                <p class="muted">
+                                    Busca organizaciones, actualiza su nombre y gestiona su estado. Las suspensiones y reactivaciones quedan registradas con su motivo.
+                                </p>
+                            </div>
+                            <button id="organization-directory-refresh-button" class="button button-secondary"
+                                type="button">
+                                Actualizar
+                            </button>
+                        </div>
+
+                        <form id="organization-directory-filters-form"
+                            class="asset-filters organization-directory-filters">
+                            <label class="asset-filter-search" for="organization-directory-search">
+                                Nombre o slug
+                                <input id="organization-directory-search" name="q" type="search"
+                                    maxlength="100" placeholder="Buscar organización">
+                            </label>
+                            <button class="button button-primary" type="submit">Buscar</button>
+                        </form>
+
+                        <div class="table-wrap">
+                            <table class="organization-directory-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Organización</th>
+                                        <th scope="col">Creada</th>
+                                        <th scope="col">Estado</th>
+                                        <th scope="col">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="organization-directory-table-body">
+                                    <tr>
+                                        <td colspan="4" class="table-empty">
+                                            Pulsa «Actualizar» para consultar el directorio.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="pagination">
+                            <span id="organization-directory-pagination-label" class="muted">Página 1 de 1</span>
+                            <div class="pagination-actions">
+                                <button id="organization-directory-previous-page" class="button button-secondary"
+                                    type="button" disabled>Anterior</button>
+                                <button id="organization-directory-next-page" class="button button-secondary"
+                                    type="button" disabled>Siguiente</button>
+                            </div>
+                        </div>
+                        <p id="organization-directory-message" class="message" role="status"
+                            aria-live="polite"></p>
+                    </section>
+
+                    <dialog id="organization-name-dialog" class="create-finding-dialog organization-admin-dialog"
+                        aria-labelledby="organization-name-dialog-heading">
+                        <form id="organization-name-form" class="create-finding-form">
+                            <div>
+                                <p class="eyebrow">DIRECTORIO GLOBAL</p>
+                                <h2 id="organization-name-dialog-heading">Editar organización</h2>
+                                <p class="muted">El identificador, el slug y la fecha de creación se mantienen.</p>
+                            </div>
+                            <label for="organization-name-input">
+                                Nombre visible
+                                <input id="organization-name-input" name="name" type="text" maxlength="150"
+                                    autocomplete="off" required>
+                            </label>
+                            <p id="organization-name-message" class="message" role="status" aria-live="polite"></p>
+                            <div class="create-finding-actions">
+                                <button id="organization-name-cancel" class="button button-secondary" type="button">
+                                    Cancelar
+                                </button>
+                                <button id="organization-name-submit" class="button button-primary" type="submit">
+                                    Guardar nombre
+                                </button>
+                            </div>
+                        </form>
+                    </dialog>
+
+                    <dialog id="organization-status-dialog" class="create-finding-dialog organization-admin-dialog"
+                        aria-labelledby="organization-status-dialog-heading">
+                        <form id="organization-status-form" class="create-finding-form">
+                            <div>
+                                <p class="eyebrow">CICLO DE VIDA</p>
+                                <h2 id="organization-status-dialog-heading">Cambiar estado</h2>
+                                <p id="organization-status-dialog-description" class="muted"></p>
+                            </div>
+                            <label for="organization-status-reason">
+                                Motivo del cambio
+                                <textarea id="organization-status-reason" name="reason" rows="4" maxlength="1000"
+                                    aria-describedby="organization-status-reason-help" required></textarea>
+                            </label>
+                            <p id="organization-status-reason-help" class="muted organization-status-reason-help">
+                                Escribe entre 10 y 500 caracteres. El motivo se conservará en la auditoría.
+                            </p>
+                            <p id="organization-status-message" class="message" role="status" aria-live="polite"></p>
+                            <div class="create-finding-actions">
+                                <button id="organization-status-cancel" class="button button-secondary" type="button">
+                                    Cancelar
+                                </button>
+                                <button id="organization-status-submit" class="button button-primary" type="submit">
+                                    Confirmar cambio
+                                </button>
+                            </div>
+                        </form>
+                    </dialog>
+
+                    <dialog id="organization-status-audit-dialog"
+                        class="create-finding-dialog comment-history-dialog organization-status-audit-dialog"
+                        aria-labelledby="organization-status-audit-heading">
+                        <div class="comment-history-dialog-content">
+                            <div class="comment-history-dialog-heading">
+                                <div>
+                                    <p class="eyebrow">TRAZABILIDAD GLOBAL</p>
+                                    <h2 id="organization-status-audit-heading">Auditoría de estado</h2>
+                                    <p id="organization-status-audit-organization" class="muted"></p>
+                                </div>
+                                <button id="organization-status-audit-close" class="button button-quiet"
+                                    type="button" aria-label="Cerrar auditoría">Cerrar</button>
+                            </div>
+
+                            <form id="organization-status-audit-filters-form"
+                                class="risk-ranking-filters organization-status-audit-filters">
+                                <label for="organization-status-audit-action-filter">
+                                    Acción
+                                    <select id="organization-status-audit-action-filter" name="action">
+                                        <option value="">Todas</option>
+                                        <option value="SUSPENDED">Suspensión</option>
+                                        <option value="REACTIVATED">Reactivación</option>
+                                    </select>
+                                </label>
+                                <label for="organization-status-audit-actor-filter">
+                                    Actor
+                                    <input id="organization-status-audit-actor-filter" name="actor" type="search"
+                                        maxlength="255" placeholder="Usuario o servicio">
+                                </label>
+                                <label for="organization-status-audit-request-id-filter">
+                                    ID de petición
+                                    <input id="organization-status-audit-request-id-filter" name="requestId"
+                                        type="text" maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,63}"
+                                        title="Usa entre 1 y 64 letras, números, puntos, guiones o guiones bajos.">
+                                </label>
+                                <label for="organization-status-audit-occurred-from">
+                                    Desde
+                                    <input id="organization-status-audit-occurred-from" name="occurredFrom"
+                                        type="datetime-local">
+                                </label>
+                                <label for="organization-status-audit-occurred-to">
+                                    Hasta
+                                    <input id="organization-status-audit-occurred-to" name="occurredTo"
+                                        type="datetime-local">
+                                </label>
+                                <button class="button button-primary" type="submit">Aplicar filtros</button>
+                            </form>
+
+                            <p class="muted organization-status-audit-time-note">
+                                Las fechas se interpretan en la zona horaria local y se convierten a UTC al consultar.
+                            </p>
+                            <div class="page-heading-actions organization-status-audit-actions">
+                                <button id="organization-status-audit-refresh-button" class="button button-secondary"
+                                    type="button">Actualizar historial</button>
+                                <button id="organization-status-audit-export-button" class="button button-secondary"
+                                    type="button">Exportar CSV</button>
+                            </div>
+                            <div class="table-wrap">
+                                <table class="organization-status-audit-table">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Fecha</th>
+                                            <th scope="col">Evento</th>
+                                            <th scope="col">Actor</th>
+                                            <th scope="col">ID de petición</th>
+                                            <th scope="col">Motivo</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="organization-status-audit-table-body">
+                                        <tr>
+                                            <td colspan="5" class="table-empty">Cargando auditoría…</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="pagination">
+                                <span id="organization-status-audit-pagination-label" class="muted">Página 1 de 1</span>
+                                <div class="pagination-actions">
+                                    <button id="organization-status-audit-previous-page"
+                                        class="button button-secondary" type="button" disabled>Anterior</button>
+                                    <button id="organization-status-audit-next-page"
+                                        class="button button-secondary" type="button" disabled>Siguiente</button>
+                                </div>
+                            </div>
+                            <p id="organization-status-audit-message" class="message" role="status"
+                                aria-live="polite"></p>
+                        </div>
+                    </dialog>
+
                     <footer class="page-footer">
-                        SecureFindings · Datos limitados a la organización autenticada
+                        SecureFindings · La administración global requiere el rol ADMIN
                     </footer>
                 </section>
             </main>

@@ -8,6 +8,8 @@ const BULK_FINDINGS_MAX_ITEMS = 100;
 const BULK_ASSETS_MAX_ITEMS = 100;
 const ASSET_AUDIT_PAGE_SIZE = 20;
 const ORGANIZATION_AUDIT_PAGE_SIZE = 20;
+const ORGANIZATION_DIRECTORY_PAGE_SIZE = 20;
+const ORGANIZATION_STATUS_AUDIT_PAGE_SIZE = 20;
 const OVERDUE_PAGE_SIZE = 10;
 const FINDING_TREND_MAX_DAYS = 366;
 const FINDING_TREND_DAY_MILLISECONDS = 86_400_000;
@@ -33,6 +35,16 @@ let assetAuditRequestSequence = 0;
 let organizationAuditCurrentPage = 0;
 let organizationAuditTotalPages = 0;
 let organizationAuditRequestSequence = 0;
+let organizationDirectoryPage = 0;
+let organizationDirectoryTotalPages = 0;
+let organizationDirectoryRequestSequence = 0;
+let organizationStatusAuditOrganizationId = null;
+let organizationStatusAuditOrganizationName = null;
+let organizationStatusAuditCurrentPage = 0;
+let organizationStatusAuditTotalPages = 0;
+let organizationStatusAuditRequestSequence = 0;
+let editingOrganization = null;
+let changingOrganizationStatus = null;
 let riskRankingPage = 0;
 let riskRankingTotalPages = 0;
 let riskRankingRequestSequence = 0;
@@ -73,6 +85,8 @@ const elements = {
     loginMessage: document.querySelector("#login-message"),
     dashboard: document.querySelector("#dashboard"),
     navigation: document.querySelector(".navigation"),
+    organizationNavigationLink: document.querySelector("#organization-navigation-link"),
+    organizationAdminPanel: document.querySelector("#organizaciones"),
     connectedUser: document.querySelector("#connected-user"),
     organizationName: document.querySelector("#organization-name"),
     organizationHeading: document.querySelector("#organization-heading"),
@@ -218,6 +232,45 @@ const elements = {
     organizationAuditPreviousPage: document.querySelector("#organization-audit-previous-page"),
     organizationAuditNextPage: document.querySelector("#organization-audit-next-page"),
     organizationAuditMessage: document.querySelector("#organization-audit-message"),
+    organizationDirectoryFiltersForm: document.querySelector("#organization-directory-filters-form"),
+    organizationDirectorySearch: document.querySelector("#organization-directory-search"),
+    organizationDirectoryRefreshButton: document.querySelector("#organization-directory-refresh-button"),
+    organizationDirectoryTableBody: document.querySelector("#organization-directory-table-body"),
+    organizationDirectoryPaginationLabel: document.querySelector("#organization-directory-pagination-label"),
+    organizationDirectoryPreviousPage: document.querySelector("#organization-directory-previous-page"),
+    organizationDirectoryNextPage: document.querySelector("#organization-directory-next-page"),
+    organizationDirectoryMessage: document.querySelector("#organization-directory-message"),
+    organizationNameDialog: document.querySelector("#organization-name-dialog"),
+    organizationNameForm: document.querySelector("#organization-name-form"),
+    organizationNameInput: document.querySelector("#organization-name-input"),
+    organizationNameMessage: document.querySelector("#organization-name-message"),
+    organizationNameCancelButton: document.querySelector("#organization-name-cancel"),
+    organizationNameSubmitButton: document.querySelector("#organization-name-submit"),
+    organizationStatusDialog: document.querySelector("#organization-status-dialog"),
+    organizationStatusForm: document.querySelector("#organization-status-form"),
+    organizationStatusDialogHeading: document.querySelector("#organization-status-dialog-heading"),
+    organizationStatusDialogDescription: document.querySelector("#organization-status-dialog-description"),
+    organizationStatusReason: document.querySelector("#organization-status-reason"),
+    organizationStatusMessage: document.querySelector("#organization-status-message"),
+    organizationStatusCancelButton: document.querySelector("#organization-status-cancel"),
+    organizationStatusSubmitButton: document.querySelector("#organization-status-submit"),
+    organizationStatusAuditDialog: document.querySelector("#organization-status-audit-dialog"),
+    organizationStatusAuditHeading: document.querySelector("#organization-status-audit-heading"),
+    organizationStatusAuditOrganization: document.querySelector("#organization-status-audit-organization"),
+    organizationStatusAuditCloseButton: document.querySelector("#organization-status-audit-close"),
+    organizationStatusAuditFiltersForm: document.querySelector("#organization-status-audit-filters-form"),
+    organizationStatusAuditActionFilter: document.querySelector("#organization-status-audit-action-filter"),
+    organizationStatusAuditActorFilter: document.querySelector("#organization-status-audit-actor-filter"),
+    organizationStatusAuditRequestIdFilter: document.querySelector("#organization-status-audit-request-id-filter"),
+    organizationStatusAuditOccurredFrom: document.querySelector("#organization-status-audit-occurred-from"),
+    organizationStatusAuditOccurredTo: document.querySelector("#organization-status-audit-occurred-to"),
+    organizationStatusAuditRefreshButton: document.querySelector("#organization-status-audit-refresh-button"),
+    organizationStatusAuditExportButton: document.querySelector("#organization-status-audit-export-button"),
+    organizationStatusAuditTableBody: document.querySelector("#organization-status-audit-table-body"),
+    organizationStatusAuditPaginationLabel: document.querySelector("#organization-status-audit-pagination-label"),
+    organizationStatusAuditPreviousPage: document.querySelector("#organization-status-audit-previous-page"),
+    organizationStatusAuditNextPage: document.querySelector("#organization-status-audit-next-page"),
+    organizationStatusAuditMessage: document.querySelector("#organization-status-audit-message"),
     bulkAssetDialog: document.querySelector("#bulk-asset-dialog"),
     bulkAssetForm: document.querySelector("#bulk-asset-form"),
     bulkAssetDialogHeading: document.querySelector("#bulk-asset-dialog-heading"),
@@ -518,10 +571,22 @@ function clearLocalSession() {
     assetAuditTotalPages = 0;
     assetsCurrentPage = 0;
     assetsTotalPages = 0;
+    organizationDirectoryRequestSequence += 1;
+    organizationDirectoryPage = 0;
+    organizationDirectoryTotalPages = 0;
+    organizationStatusAuditRequestSequence += 1;
+    organizationStatusAuditOrganizationId = null;
+    organizationStatusAuditOrganizationName = null;
+    organizationStatusAuditCurrentPage = 0;
+    organizationStatusAuditTotalPages = 0;
+    editingOrganization = null;
+    changingOrganizationStatus = null;
 
     elements.dashboard.hidden = true;
     elements.connectedUser.hidden = true;
     elements.loginPanel.hidden = false;
+    elements.organizationNavigationLink.hidden = true;
+    elements.organizationAdminPanel.hidden = true;
     if (elements.createFindingDialog.open) {
         elements.createFindingDialog.close();
     }
@@ -539,6 +604,15 @@ function clearLocalSession() {
     }
     if (elements.bulkAssetDialog.open) {
         elements.bulkAssetDialog.close();
+    }
+    if (elements.organizationNameDialog.open) {
+        elements.organizationNameDialog.close();
+    }
+    if (elements.organizationStatusDialog.open) {
+        elements.organizationStatusDialog.close();
+    }
+    if (elements.organizationStatusAuditDialog.open) {
+        elements.organizationStatusAuditDialog.close();
     }
     closeCommentHistoryDialog();
     elements.createFindingForm.reset();
@@ -645,6 +719,29 @@ function clearLocalSession() {
     elements.organizationAuditRefreshButton.disabled = false;
     elements.organizationAuditExportButton.disabled = false;
     setMessage(elements.organizationAuditMessage, "");
+    elements.organizationDirectoryFiltersForm.reset();
+    renderOrganizationDirectoryPlaceholder("Pulsa «Actualizar» para consultar el directorio.");
+    elements.organizationDirectoryPaginationLabel.textContent = "Página 1 de 1";
+    elements.organizationDirectoryPreviousPage.disabled = true;
+    elements.organizationDirectoryNextPage.disabled = true;
+    elements.organizationDirectoryRefreshButton.disabled = false;
+    setMessage(elements.organizationDirectoryMessage, "");
+    elements.organizationNameForm.reset();
+    setMessage(elements.organizationNameMessage, "");
+    elements.organizationNameSubmitButton.disabled = false;
+    elements.organizationNameCancelButton.disabled = false;
+    elements.organizationStatusForm.reset();
+    setMessage(elements.organizationStatusMessage, "");
+    elements.organizationStatusSubmitButton.disabled = false;
+    elements.organizationStatusCancelButton.disabled = false;
+    elements.organizationStatusAuditFiltersForm.reset();
+    renderOrganizationStatusAuditPlaceholder("Selecciona una organización para consultar la auditoría.");
+    elements.organizationStatusAuditPaginationLabel.textContent = "Página 1 de 1";
+    elements.organizationStatusAuditPreviousPage.disabled = true;
+    elements.organizationStatusAuditNextPage.disabled = true;
+    elements.organizationStatusAuditRefreshButton.disabled = false;
+    elements.organizationStatusAuditExportButton.disabled = false;
+    setMessage(elements.organizationStatusAuditMessage, "");
     riskRankingRequestSequence += 1;
     riskRankingPage = 0;
     riskRankingTotalPages = 0;
@@ -2353,6 +2450,556 @@ function renderOrganization(organization) {
     elements.organizationHeading.textContent = name;
     elements.organizationSlug.textContent = organization.slug || "—";
     elements.organizationStatus.textContent = organization.status || "—";
+}
+
+function renderOrganizationDirectoryPlaceholder(message) {
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+    cell.colSpan = 4;
+    cell.className = "table-empty";
+    cell.textContent = message;
+    row.append(cell);
+    elements.organizationDirectoryTableBody.replaceChildren(row);
+}
+
+function currentOrganizationDirectoryQuery() {
+    const query = new URLSearchParams({
+        page: String(organizationDirectoryPage),
+        size: String(ORGANIZATION_DIRECTORY_PAGE_SIZE)
+    });
+    const search = elements.organizationDirectorySearch.value.trim();
+
+    if (search.length > 100) {
+        throw new Error("La búsqueda no puede superar los 100 caracteres.");
+    }
+    if (search) {
+        query.set("q", search);
+    }
+
+    return query;
+}
+
+function createOrganizationActionButton(label, className, action) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = className;
+    button.textContent = label;
+    button.addEventListener("click", action);
+    return button;
+}
+
+function renderOrganizationDirectory(pageResponse) {
+    const organizations = Array.isArray(pageResponse.content) ? pageResponse.content : [];
+    organizationDirectoryPage = Number(pageResponse.page) || 0;
+    organizationDirectoryTotalPages = Number(pageResponse.totalPages) || 0;
+    elements.organizationDirectoryTableBody.replaceChildren();
+
+    if (organizations.length === 0) {
+        renderOrganizationDirectoryPlaceholder("No hay organizaciones que coincidan con la búsqueda.");
+    } else {
+        organizations.forEach((organization) => {
+            const organizationId = String(organization.id || "");
+            const row = document.createElement("tr");
+            const organizationCell = document.createElement("td");
+            const name = document.createElement("strong");
+            name.className = "organization-admin-name";
+            name.textContent = organization.name || "Organización sin nombre";
+            const slug = document.createElement("span");
+            slug.className = "organization-admin-slug";
+            slug.textContent = organization.slug || "—";
+            organizationCell.append(name, slug);
+            organizationCell.title = organizationId;
+
+            const createdAtCell = createTextCell(formatDate(organization.createdAt));
+            const statusCell = document.createElement("td");
+            const status = document.createElement("span");
+            status.className = "organization-admin-status";
+            const isActive = organization.status === "ACTIVE";
+            status.classList.add(isActive ? "organization-admin-status-active" : "organization-admin-status-suspended");
+            status.textContent = isActive ? "Activa" : organization.status === "SUSPENDED" ? "Suspendida" : organization.status || "Desconocido";
+            statusCell.append(status);
+
+            const actionsCell = document.createElement("td");
+            actionsCell.className = "organization-admin-actions";
+            actionsCell.append(
+                createOrganizationActionButton(
+                    "Editar nombre",
+                    "button button-quiet organization-admin-action",
+                    () => openOrganizationNameDialog(organization)
+                ),
+                createOrganizationActionButton(
+                    isActive ? "Suspender" : "Reactivar",
+                    isActive
+                        ? "button button-quiet organization-admin-action organization-admin-suspend"
+                        : "button button-quiet organization-admin-action organization-admin-reactivate",
+                    () => openOrganizationStatusDialog(organization)
+                ),
+                createOrganizationActionButton(
+                    "Ver auditoría",
+                    "button button-quiet organization-admin-action",
+                    () => openOrganizationStatusAudit(organization)
+                )
+            );
+
+            row.append(organizationCell, createdAtCell, statusCell, actionsCell);
+            elements.organizationDirectoryTableBody.append(row);
+        });
+    }
+
+    const visibleTotalPages = Math.max(1, organizationDirectoryTotalPages);
+    elements.organizationDirectoryPaginationLabel.textContent =
+        `Página ${organizationDirectoryPage + 1} de ${visibleTotalPages} · `
+        + `${formatNumber(pageResponse.totalElements)} organizaciones`;
+    elements.organizationDirectoryPreviousPage.disabled = organizationDirectoryPage <= 0;
+    elements.organizationDirectoryNextPage.disabled = organizationDirectoryTotalPages === 0
+        || organizationDirectoryPage + 1 >= organizationDirectoryTotalPages;
+    setMessage(elements.organizationDirectoryMessage, "");
+}
+
+async function loadOrganizationDirectory() {
+    if (!hasRealmRole("ADMIN")) {
+        elements.organizationAdminPanel.hidden = true;
+        setMessage(elements.organizationDirectoryMessage, "Solo ADMIN puede consultar el directorio global.", true);
+        return;
+    }
+
+    const requestSequence = ++organizationDirectoryRequestSequence;
+    let query;
+    try {
+        query = currentOrganizationDirectoryQuery();
+    } catch (error) {
+        elements.organizationDirectoryRefreshButton.disabled = false;
+        elements.organizationDirectoryPreviousPage.disabled = organizationDirectoryPage <= 0;
+        elements.organizationDirectoryNextPage.disabled = organizationDirectoryTotalPages === 0
+            || organizationDirectoryPage + 1 >= organizationDirectoryTotalPages;
+        setMessage(elements.organizationDirectoryMessage, error.message, true);
+        return;
+    }
+
+    renderOrganizationDirectoryPlaceholder("Cargando organizaciones…");
+    elements.organizationDirectoryRefreshButton.disabled = true;
+    elements.organizationDirectoryPreviousPage.disabled = true;
+    elements.organizationDirectoryNextPage.disabled = true;
+    setMessage(elements.organizationDirectoryMessage, "");
+
+    try {
+        const pageResponse = await apiGet("/api/v1/organizations?" + query);
+        if (requestSequence !== organizationDirectoryRequestSequence) {
+            return;
+        }
+        renderOrganizationDirectory(pageResponse);
+    } catch (error) {
+        if (requestSequence === organizationDirectoryRequestSequence) {
+            renderOrganizationDirectoryPlaceholder("No se pudo cargar el directorio de organizaciones.");
+            organizationDirectoryPage = 0;
+            organizationDirectoryTotalPages = 0;
+            elements.organizationDirectoryPaginationLabel.textContent = "Página 1 de 1";
+            setMessage(
+                elements.organizationDirectoryMessage,
+                error.message || "No se pudo cargar el directorio de organizaciones.",
+                true
+            );
+        }
+    } finally {
+        if (requestSequence === organizationDirectoryRequestSequence) {
+            elements.organizationDirectoryRefreshButton.disabled = false;
+            elements.organizationDirectoryPreviousPage.disabled = organizationDirectoryPage <= 0;
+            elements.organizationDirectoryNextPage.disabled = organizationDirectoryTotalPages === 0
+                || organizationDirectoryPage + 1 >= organizationDirectoryTotalPages;
+        }
+    }
+}
+
+function openOrganizationNameDialog(organization) {
+    if (!hasRealmRole("ADMIN") || !organization?.id) {
+        setMessage(elements.organizationDirectoryMessage, "Solo ADMIN puede editar organizaciones.", true);
+        return;
+    }
+
+    editingOrganization = organization;
+    elements.organizationNameForm.reset();
+    elements.organizationNameInput.value = organization.name || "";
+    setMessage(elements.organizationNameMessage, "");
+    elements.organizationNameDialog.showModal();
+    elements.organizationNameInput.focus();
+    elements.organizationNameInput.select();
+}
+
+async function submitOrganizationName(event) {
+    event.preventDefault();
+    if (!hasRealmRole("ADMIN") || !editingOrganization?.id) {
+        setMessage(elements.organizationNameMessage, "Solo ADMIN puede editar organizaciones.", true);
+        return;
+    }
+
+    const name = elements.organizationNameInput.value.trim();
+    if (!name || name.length > 150) {
+        setMessage(elements.organizationNameMessage, "El nombre es obligatorio y admite hasta 150 caracteres.", true);
+        return;
+    }
+
+    const organizationId = String(editingOrganization.id);
+    elements.organizationNameSubmitButton.disabled = true;
+    elements.organizationNameCancelButton.disabled = true;
+    setMessage(elements.organizationNameMessage, "Guardando nombre…");
+
+    try {
+        await apiRequest(`/api/v1/organizations/${encodeURIComponent(organizationId)}`, {
+            method: "PATCH",
+            body: { name }
+        });
+        elements.organizationNameDialog.close();
+        editingOrganization = null;
+        await loadOrganizationDirectory();
+        setMessage(elements.organizationDirectoryMessage, "Nombre de organización actualizado.");
+        if (organizationStatusAuditOrganizationId === organizationId) {
+            organizationStatusAuditOrganizationName = name;
+            elements.organizationStatusAuditOrganization.textContent = name;
+        }
+    } catch (error) {
+        setMessage(
+            elements.organizationNameMessage,
+            error.message || "No se pudo actualizar el nombre de la organización.",
+            true
+        );
+    } finally {
+        elements.organizationNameSubmitButton.disabled = false;
+        elements.organizationNameCancelButton.disabled = false;
+    }
+}
+
+function openOrganizationStatusDialog(organization) {
+    if (!hasRealmRole("ADMIN") || !organization?.id) {
+        setMessage(elements.organizationDirectoryMessage, "Solo ADMIN puede cambiar el estado de organizaciones.", true);
+        return;
+    }
+
+    const targetStatus = organization.status === "ACTIVE" ? "SUSPENDED" : "ACTIVE";
+    changingOrganizationStatus = { id: String(organization.id), targetStatus };
+    elements.organizationStatusForm.reset();
+    setMessage(elements.organizationStatusMessage, "");
+    const targetLabel = targetStatus === "SUSPENDED" ? "suspender" : "reactivar";
+    elements.organizationStatusDialogHeading.textContent = targetStatus === "SUSPENDED"
+        ? "Suspender organización"
+        : "Reactivar organización";
+    elements.organizationStatusDialogDescription.textContent =
+        `Vas a ${targetLabel} «${organization.name || organization.slug || "esta organización"}». `
+        + "Sus datos se conservarán y el cambio quedará registrado en la auditoría.";
+    elements.organizationStatusDialog.showModal();
+    elements.organizationStatusReason.focus();
+}
+
+async function submitOrganizationStatusChange(event) {
+    event.preventDefault();
+    if (!hasRealmRole("ADMIN") || !changingOrganizationStatus?.id) {
+        setMessage(elements.organizationStatusMessage, "Solo ADMIN puede cambiar el estado de organizaciones.", true);
+        return;
+    }
+
+    const reason = elements.organizationStatusReason.value.trim();
+    const reasonLength = Array.from(reason).length;
+    if (reasonLength < 10 || reasonLength > 500) {
+        setMessage(elements.organizationStatusMessage, "El motivo debe tener entre 10 y 500 caracteres.", true);
+        return;
+    }
+
+    const { id: organizationId, targetStatus } = changingOrganizationStatus;
+    elements.organizationStatusSubmitButton.disabled = true;
+    elements.organizationStatusCancelButton.disabled = true;
+    setMessage(elements.organizationStatusMessage, "Guardando cambio de estado…");
+
+    try {
+        await apiRequest(
+            `/api/v1/organizations/${encodeURIComponent(organizationId)}/status`,
+            { method: "PATCH", body: { status: targetStatus, reason } }
+        );
+        elements.organizationStatusDialog.close();
+        changingOrganizationStatus = null;
+        await loadOrganizationDirectory();
+        setMessage(
+            elements.organizationDirectoryMessage,
+            targetStatus === "SUSPENDED" ? "Organización suspendida." : "Organización reactivada."
+        );
+        if (organizationStatusAuditOrganizationId === organizationId
+            && elements.organizationStatusAuditDialog.open) {
+            loadOrganizationStatusAudit();
+        }
+    } catch (error) {
+        setMessage(
+            elements.organizationStatusMessage,
+            error.message || "No se pudo cambiar el estado de la organización.",
+            true
+        );
+    } finally {
+        elements.organizationStatusSubmitButton.disabled = false;
+        elements.organizationStatusCancelButton.disabled = false;
+    }
+}
+
+function openOrganizationStatusAudit(organization) {
+    if (!hasRealmRole("ADMIN") || !organization?.id) {
+        setMessage(elements.organizationDirectoryMessage, "Solo ADMIN puede consultar esta auditoría.", true);
+        return;
+    }
+
+    organizationStatusAuditOrganizationId = String(organization.id);
+    organizationStatusAuditOrganizationName = organization.name || organization.slug || organizationStatusAuditOrganizationId;
+    organizationStatusAuditCurrentPage = 0;
+    organizationStatusAuditTotalPages = 0;
+    elements.organizationStatusAuditFiltersForm.reset();
+    elements.organizationStatusAuditHeading.textContent = "Auditoría de estado";
+    elements.organizationStatusAuditOrganization.textContent = organizationStatusAuditOrganizationName;
+    elements.organizationStatusAuditPaginationLabel.textContent = "Página 1 de 1";
+    elements.organizationStatusAuditPreviousPage.disabled = true;
+    elements.organizationStatusAuditNextPage.disabled = true;
+    renderOrganizationStatusAuditPlaceholder("Cargando auditoría…");
+    setMessage(elements.organizationStatusAuditMessage, "");
+    elements.organizationStatusAuditDialog.showModal();
+    loadOrganizationStatusAudit();
+}
+
+function currentOrganizationStatusAuditFilters(includePage = true) {
+    if (!organizationStatusAuditOrganizationId) {
+        throw new Error("Selecciona una organización para consultar la auditoría.");
+    }
+
+    const query = new URLSearchParams();
+    if (includePage) {
+        query.set("page", String(organizationStatusAuditCurrentPage));
+        query.set("size", String(ORGANIZATION_STATUS_AUDIT_PAGE_SIZE));
+    }
+
+    const action = elements.organizationStatusAuditActionFilter.value;
+    const actor = elements.organizationStatusAuditActorFilter.value.trim();
+    const requestId = elements.organizationStatusAuditRequestIdFilter.value.trim();
+    const occurredFromValue = elements.organizationStatusAuditOccurredFrom.value;
+    const occurredToValue = elements.organizationStatusAuditOccurredTo.value;
+    const occurredFrom = occurredFromValue ? new Date(occurredFromValue) : null;
+    const occurredTo = occurredToValue ? new Date(occurredToValue) : null;
+
+    if (action) {
+        if (action !== "SUSPENDED" && action !== "REACTIVATED") {
+            throw new Error("Selecciona una acción de auditoría válida.");
+        }
+        query.set("action", action);
+    }
+    if (actor) {
+        if (actor.length > 255) {
+            throw new Error("El actor no puede superar los 255 caracteres.");
+        }
+        query.set("actor", actor);
+    }
+    if (requestId) {
+        if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(requestId)) {
+            throw new Error("El identificador de petición debe tener entre 1 y 64 caracteres válidos.");
+        }
+        query.set("requestId", requestId);
+    }
+    if (occurredFrom && Number.isNaN(occurredFrom.getTime())) {
+        throw new Error("La fecha inicial no es válida.");
+    }
+    if (occurredTo && Number.isNaN(occurredTo.getTime())) {
+        throw new Error("La fecha final no es válida.");
+    }
+    if (occurredFrom && occurredTo && occurredFrom > occurredTo) {
+        throw new Error("La fecha inicial debe ser anterior o igual a la fecha final.");
+    }
+    if (occurredFrom) {
+        query.set("occurredFrom", occurredFrom.toISOString());
+    }
+    if (occurredTo) {
+        query.set("occurredTo", occurredTo.toISOString());
+    }
+
+    return query;
+}
+
+function renderOrganizationStatusAuditPlaceholder(message) {
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+    cell.colSpan = 5;
+    cell.className = "table-empty";
+    cell.textContent = message;
+    row.append(cell);
+    elements.organizationStatusAuditTableBody.replaceChildren(row);
+}
+
+function renderOrganizationStatusAuditPage(pageResponse) {
+    const entries = Array.isArray(pageResponse.content) ? pageResponse.content : [];
+    organizationStatusAuditCurrentPage = Number(pageResponse.page) || 0;
+    organizationStatusAuditTotalPages = Number(pageResponse.totalPages) || 0;
+    elements.organizationStatusAuditTableBody.replaceChildren();
+
+    if (entries.length === 0) {
+        renderOrganizationStatusAuditPlaceholder("No hay eventos que coincidan con los filtros.");
+    } else {
+        entries.forEach((entry) => {
+            const actionLabel = entry.action === "SUSPENDED"
+                ? "Organización suspendida"
+                : entry.action === "REACTIVATED"
+                    ? "Organización reactivada"
+                    : entry.action || "Evento";
+            const occurredAtCell = createTextCell(formatDate(entry.occurredAt));
+            const actionCell = createTextCell(actionLabel);
+            const actorCell = createTextCell(entry.actor || "Sistema");
+            const requestIdCell = createTextCell(entry.requestId || "—", "organization-status-audit-request-id");
+            if (entry.requestId) {
+                requestIdCell.title = entry.requestId;
+            }
+            const reasonCell = createTextCell(entry.reason || "—", "organization-status-audit-reason");
+            const row = document.createElement("tr");
+            row.append(occurredAtCell, actionCell, actorCell, requestIdCell, reasonCell);
+            elements.organizationStatusAuditTableBody.append(row);
+        });
+    }
+
+    elements.organizationStatusAuditPaginationLabel.textContent =
+        `Página ${organizationStatusAuditCurrentPage + 1} de `
+        + `${Math.max(1, organizationStatusAuditTotalPages)} · `
+        + `${formatNumber(pageResponse.totalElements)} eventos`;
+    elements.organizationStatusAuditPreviousPage.disabled = organizationStatusAuditCurrentPage <= 0;
+    elements.organizationStatusAuditNextPage.disabled = organizationStatusAuditTotalPages === 0
+        || organizationStatusAuditCurrentPage + 1 >= organizationStatusAuditTotalPages;
+    setMessage(elements.organizationStatusAuditMessage, "");
+}
+
+async function loadOrganizationStatusAudit() {
+    if (!hasRealmRole("ADMIN")) {
+        setMessage(elements.organizationStatusAuditMessage, "Solo ADMIN puede consultar esta auditoría.", true);
+        return;
+    }
+
+    const requestSequence = ++organizationStatusAuditRequestSequence;
+    let query;
+    try {
+        query = currentOrganizationStatusAuditFilters();
+    } catch (error) {
+        elements.organizationStatusAuditRefreshButton.disabled = false;
+        elements.organizationStatusAuditExportButton.disabled = false;
+        elements.organizationStatusAuditPreviousPage.disabled = organizationStatusAuditCurrentPage <= 0;
+        elements.organizationStatusAuditNextPage.disabled = organizationStatusAuditTotalPages === 0
+            || organizationStatusAuditCurrentPage + 1 >= organizationStatusAuditTotalPages;
+        setMessage(elements.organizationStatusAuditMessage, error.message, true);
+        return;
+    }
+
+    elements.organizationStatusAuditRefreshButton.disabled = true;
+    elements.organizationStatusAuditExportButton.disabled = true;
+    elements.organizationStatusAuditPreviousPage.disabled = true;
+    elements.organizationStatusAuditNextPage.disabled = true;
+    setMessage(elements.organizationStatusAuditMessage, "");
+
+    try {
+        const path = `/api/v1/organizations/${encodeURIComponent(organizationStatusAuditOrganizationId)}/status-audit?${query}`;
+        const pageResponse = await apiGet(path);
+        if (requestSequence !== organizationStatusAuditRequestSequence
+            || !elements.organizationStatusAuditDialog.open) {
+            return;
+        }
+        renderOrganizationStatusAuditPage(pageResponse);
+    } catch (error) {
+        if (requestSequence === organizationStatusAuditRequestSequence) {
+            renderOrganizationStatusAuditPlaceholder("No se pudo cargar la auditoría de estado.");
+            organizationStatusAuditCurrentPage = 0;
+            organizationStatusAuditTotalPages = 0;
+            elements.organizationStatusAuditPaginationLabel.textContent = "Página 1 de 1";
+            setMessage(
+                elements.organizationStatusAuditMessage,
+                error.message || "No se pudo cargar la auditoría de estado.",
+                true
+            );
+        }
+    } finally {
+        if (requestSequence === organizationStatusAuditRequestSequence) {
+            elements.organizationStatusAuditRefreshButton.disabled = false;
+            elements.organizationStatusAuditExportButton.disabled = false;
+            elements.organizationStatusAuditPreviousPage.disabled = organizationStatusAuditCurrentPage <= 0;
+            elements.organizationStatusAuditNextPage.disabled = organizationStatusAuditTotalPages === 0
+                || organizationStatusAuditCurrentPage + 1 >= organizationStatusAuditTotalPages;
+        }
+    }
+}
+
+async function exportOrganizationStatusAudit() {
+    let query;
+    try {
+        if (!hasRealmRole("ADMIN")) {
+            throw new Error("Solo ADMIN puede exportar esta auditoría.");
+        }
+        query = currentOrganizationStatusAuditFilters(false);
+    } catch (error) {
+        setMessage(elements.organizationStatusAuditMessage, error.message, true);
+        return;
+    }
+
+    const path = `/api/v1/organizations/${encodeURIComponent(organizationStatusAuditOrganizationId)}`
+        + `/status-audit/export?${query}`;
+    elements.organizationStatusAuditExportButton.disabled = true;
+    setMessage(elements.organizationStatusAuditMessage, "Preparando la exportación CSV…");
+
+    try {
+        if (!accessToken) {
+            throw new Error("La sesión ha terminado. Inicia sesión de nuevo.");
+        }
+        if (tokenExpiresAt > 0 && Date.now() >= tokenExpiresAt - 5000) {
+            clearLocalSession();
+            throw new Error("El token ha caducado. Inicia sesión de nuevo.");
+        }
+
+        const response = await fetch(path, {
+            method: "GET",
+            cache: "no-store",
+            headers: {
+                Accept: "text/csv",
+                Authorization: "Bearer " + accessToken
+            }
+        });
+
+        if (response.status === 401) {
+            clearLocalSession();
+            throw new Error("La sesión ha caducado. Inicia sesión de nuevo.");
+        }
+        if (response.status === 403) {
+            throw new Error("Tu usuario no tiene permisos para exportar esta auditoría.");
+        }
+        if (response.status === 429) {
+            const retryAfter = response.headers.get("Retry-After");
+            throw new Error(
+                retryAfter
+                    ? `Se ha alcanzado el límite de peticiones. Espera ${retryAfter} segundos.`
+                    : "Se ha alcanzado el límite de peticiones. Inténtalo más tarde."
+            );
+        }
+        if (!response.ok) {
+            let responseBody = null;
+            try {
+                responseBody = await response.json();
+            } catch {
+                responseBody = null;
+            }
+            throw new Error(responseBody?.message || `La API respondió con HTTP ${response.status}.`);
+        }
+
+        const blob = await response.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = objectUrl;
+        link.download = "securefindings-organization-status-audit.csv";
+        link.hidden = true;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+        setMessage(elements.organizationStatusAuditMessage, "CSV de auditoría descargado.");
+    } catch (error) {
+        setMessage(
+            elements.organizationStatusAuditMessage,
+            error.message || "No se pudo exportar la auditoría de estado.",
+            true
+        );
+    } finally {
+        elements.organizationStatusAuditExportButton.disabled = false;
+    }
 }
 
 function formatDueSoonDate(value) {
@@ -5036,6 +5683,9 @@ function showDashboard() {
     elements.loginPanel.hidden = true;
     elements.dashboard.hidden = false;
     elements.connectedUser.hidden = false;
+    const isAdmin = hasRealmRole("ADMIN");
+    elements.organizationNavigationLink.hidden = !isAdmin;
+    elements.organizationAdminPanel.hidden = !isAdmin;
     elements.importFindingsButton.hidden =
         !hasRealmRole("ANALYST") && !hasRealmRole("ADMIN");
     elements.importAssetsButton.hidden = !hasRealmRole("ADMIN");
@@ -5139,6 +5789,13 @@ elements.navigation.addEventListener("click", (event) => {
         loadAssets();
         loadAssetRiskRanking();
     }
+    if (link.hash === "#organizaciones") {
+        if (hasRealmRole("ADMIN")) {
+            loadOrganizationDirectory();
+        } else {
+            elements.organizationAdminPanel.hidden = true;
+        }
+    }
 });
 
 elements.createAssetButton.addEventListener("click", openCreateAssetDialog);
@@ -5199,6 +5856,74 @@ elements.organizationAuditNextPage.addEventListener("click", () => {
     if (organizationAuditCurrentPage + 1 < organizationAuditTotalPages) {
         organizationAuditCurrentPage += 1;
         loadOrganizationAudit();
+    }
+});
+
+elements.organizationDirectoryFiltersForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    organizationDirectoryPage = 0;
+    loadOrganizationDirectory();
+});
+
+elements.organizationDirectoryRefreshButton.addEventListener("click", loadOrganizationDirectory);
+
+elements.organizationDirectoryPreviousPage.addEventListener("click", () => {
+    if (organizationDirectoryPage > 0) {
+        organizationDirectoryPage -= 1;
+        loadOrganizationDirectory();
+    }
+});
+
+elements.organizationDirectoryNextPage.addEventListener("click", () => {
+    if (organizationDirectoryPage + 1 < organizationDirectoryTotalPages) {
+        organizationDirectoryPage += 1;
+        loadOrganizationDirectory();
+    }
+});
+
+elements.organizationNameForm.addEventListener("submit", submitOrganizationName);
+elements.organizationNameCancelButton.addEventListener("click", () => {
+    editingOrganization = null;
+    elements.organizationNameDialog.close();
+});
+elements.organizationNameDialog.addEventListener("close", () => {
+    editingOrganization = null;
+});
+
+elements.organizationStatusForm.addEventListener("submit", submitOrganizationStatusChange);
+elements.organizationStatusCancelButton.addEventListener("click", () => {
+    changingOrganizationStatus = null;
+    elements.organizationStatusDialog.close();
+});
+elements.organizationStatusDialog.addEventListener("close", () => {
+    changingOrganizationStatus = null;
+});
+
+elements.organizationStatusAuditFiltersForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    organizationStatusAuditCurrentPage = 0;
+    loadOrganizationStatusAudit();
+});
+elements.organizationStatusAuditRefreshButton.addEventListener("click", loadOrganizationStatusAudit);
+elements.organizationStatusAuditExportButton.addEventListener("click", exportOrganizationStatusAudit);
+elements.organizationStatusAuditCloseButton.addEventListener("click", () => {
+    elements.organizationStatusAuditDialog.close();
+});
+elements.organizationStatusAuditDialog.addEventListener("close", () => {
+    organizationStatusAuditRequestSequence += 1;
+    organizationStatusAuditOrganizationId = null;
+    organizationStatusAuditOrganizationName = null;
+});
+elements.organizationStatusAuditPreviousPage.addEventListener("click", () => {
+    if (organizationStatusAuditCurrentPage > 0) {
+        organizationStatusAuditCurrentPage -= 1;
+        loadOrganizationStatusAudit();
+    }
+});
+elements.organizationStatusAuditNextPage.addEventListener("click", () => {
+    if (organizationStatusAuditCurrentPage + 1 < organizationStatusAuditTotalPages) {
+        organizationStatusAuditCurrentPage += 1;
+        loadOrganizationStatusAudit();
     }
 });
 
