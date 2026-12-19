@@ -128,6 +128,10 @@ Desde cada fila se puede actualizar el nombre visible, suspender o reactivar la
 organización y consultar su auditoría de estado. Si el slug ya está registrado,
 el panel muestra el conflicto devuelto por la API para que se pueda corregir.
 
+El directorio también permite eliminar organizaciones vacías. La confirmación
+requiere escribir el slug exacto y la API rechaza la operación si detecta datos
+asociados, con una respuesta `409`.
+
 Los cambios de estado requieren un motivo de entre 10 y 500 caracteres. La
 suspensión bloquea las peticiones de esa organización que usan su claim
 `organization_id`, mientras sus datos se conservan. Tanto las suspensiones como
