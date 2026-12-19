@@ -57,6 +57,15 @@ los hallazgos vencidos a CSV. La exportación incluye hasta 1000 filas. Si se
 supera ese límite, la API responde `413` y el panel muestra el mensaje devuelto
 por el servidor.
 
+#### Carga consolidada del panel principal
+
+Al actualizar el panel, la interfaz consulta `/api/v1/organizations/current/dashboard`
+para obtener en una respuesta la organización y los resúmenes de activos,
+hallazgos, hallazgos vencidos y próximos vencimientos de siete días. Las listas
+de vencimientos y hallazgos siguen cargándose por separado para conservar su
+paginación. Si se selecciona otro plazo para los próximos vencimientos, el panel
+solicita un resumen calculado para ese periodo.
+
 #### Tendencia temporal de hallazgos en el panel
 
 El gráfico agrupa los hallazgos creados por severidad en intervalos diarios,
