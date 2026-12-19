@@ -6,6 +6,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -20,6 +22,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -28,6 +31,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import com.securefindings.api.error.GlobalExceptionHandler;
+import com.securefindings.asset.application.AssetAuditExportLimitExceededException;
 import com.securefindings.asset.application.AssetAuditQueryService;
 import com.securefindings.asset.domain.AssetAuditAction;
 import com.securefindings.asset.persistence.AssetAuditEntity;
@@ -56,6 +60,9 @@ class AssetAuditControllerTest {
 
     @MockitoBean
     private AssetAuditQueryService assetAuditQueryService;
+
+    @MockitoBean
+    private AssetAuditCsvExporter assetAuditCsvExporter;
 
     private MockMvc mockMvc;
 
@@ -123,6 +130,74 @@ class AssetAuditControllerTest {
                 "analista",
                 OCCURRED_FROM,
                 OCCURRED_TO);
+    }
+
+    @Test
+    void deberiaExportarCsvDelActivoAplicandoFiltros() throws Exception {
+        AssetAuditEntity event = mock(AssetAuditEntity.class);
+        List<AssetAuditEntity> events = List.of(event);
+        String csv = "\"id\",\"assetId\",\"action\",\"actor\",\"occurredAt\",\"requestId\"\r\n"
+                + "\"00000000-0000-0000-0000-000000000201\","
+                + "\"00000000-0000-0000-0000-000000000101\","
+                + "\"ARCHIVED\",\"analista\",\"2026-10-10T08:00:00Z\","
+                + "\"asset-request-123\"\r\n";
+
+        when(assetAuditQueryService.findForAssetExport(
+                ASSET_ID,
+                AssetAuditAction.ARCHIVED,
+                "asset-request-123",
+                "analista",
+                OCCURRED_FROM,
+                OCCURRED_TO))
+                .thenReturn(events);
+        when(assetAuditCsvExporter.toCsv(events)).thenReturn(csv);
+
+        mockMvc.perform(get("/api/v1/assets/{assetId}/audit/export", ASSET_ID)
+                .param("action", "ARCHIVED")
+                .param("requestId", "asset-request-123")
+                .param("actor", "analista")
+                .param("occurredFrom", "2026-10-01T00:00:00Z")
+                .param("occurredTo", "2026-10-31T23:59:59Z"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.parseMediaType("text/csv")))
+                .andExpect(header().string(
+                        "Content-Disposition",
+                        "attachment; filename=\"securefindings-asset-audit-"
+                                + ASSET_ID
+                                + ".csv\""))
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(content().string(csv));
+
+        verify(assetAuditQueryService).findForAssetExport(
+                ASSET_ID,
+                AssetAuditAction.ARCHIVED,
+                "asset-request-123",
+                "analista",
+                OCCURRED_FROM,
+                OCCURRED_TO);
+        verify(assetAuditCsvExporter).toCsv(events);
+    }
+
+    @Test
+    void deberiaResponder413SiLaExportacionDelActivoSuperaElLimite() throws Exception {
+        when(assetAuditQueryService.findForAssetExport(
+                ASSET_ID,
+                null,
+                null,
+                null,
+                null,
+                null))
+                .thenThrow(new AssetAuditExportLimitExceededException(
+                        AssetAuditQueryService.MAX_EXPORT_ROWS));
+
+        mockMvc.perform(get("/api/v1/assets/{assetId}/audit/export", ASSET_ID))
+                .andExpect(status().is(413))
+                .andExpect(jsonPath("$.code")
+                        .value("ASSET_AUDIT_EXPORT_LIMIT_EXCEEDED"))
+                .andExpect(jsonPath("$.errors.limit").value("1000"));
+
+        verifyNoInteractions(assetAuditCsvExporter);
     }
 
     @Test

@@ -3772,7 +3772,7 @@ function showAssetAuditForAsset(assetId) {
         || `ID del activo: ${assetAuditAssetId}`;
     elements.assetAuditScope.hidden = false;
     elements.assetAuditGlobalButton.hidden = false;
-    elements.assetAuditExportButton.hidden = true;
+    elements.assetAuditExportButton.hidden = false;
     setMessage(elements.assetAuditMessage, "");
     elements.assetAuditSection.scrollIntoView({ behavior: "smooth", block: "start" });
     loadAssetAudit();
@@ -3994,15 +3994,7 @@ async function loadAssetAudit() {
 }
 
 async function exportAssetAudit() {
-    if (assetAuditAssetId) {
-        setMessage(
-            elements.assetAuditMessage,
-            "La exportación está disponible desde la auditoría global del inventario.",
-            true
-        );
-        return;
-    }
-
+    const assetId = assetAuditAssetId;
     let query;
     try {
         query = currentAssetAuditFilters(false);
@@ -4011,7 +4003,14 @@ async function exportAssetAudit() {
         return;
     }
 
-    const path = "/api/v1/organizations/current/audit/assets/export?" + query;
+    const endpoint = assetId
+        ? `/api/v1/assets/${encodeURIComponent(assetId)}/audit/export`
+        : "/api/v1/organizations/current/audit/assets/export";
+    const queryString = query.toString();
+    const path = queryString ? `${endpoint}?${queryString}` : endpoint;
+    const downloadFileName = assetId
+        ? `securefindings-asset-audit-${assetId}.csv`
+        : "securefindings-asset-audit.csv";
     elements.assetAuditExportButton.disabled = true;
     setMessage(elements.assetAuditMessage, "Preparando la exportación CSV…");
 
@@ -4064,13 +4063,18 @@ async function exportAssetAudit() {
         const objectUrl = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.href = objectUrl;
-        link.download = "securefindings-asset-audit.csv";
+        link.download = downloadFileName;
         link.hidden = true;
         document.body.append(link);
         link.click();
         link.remove();
         window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-        setMessage(elements.assetAuditMessage, "CSV de auditoría descargado.");
+        setMessage(
+            elements.assetAuditMessage,
+            assetId
+                ? "CSV del historial del activo descargado."
+                : "CSV de auditoría descargado."
+        );
     } catch (error) {
         setMessage(
             elements.assetAuditMessage,

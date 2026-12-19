@@ -92,13 +92,6 @@ public class AssetAuditQueryService {
 
                 UUID organizationId = organizationContext.currentOrganizationId();
 
-                Pageable pageable = PageRequest.of(
-                                0,
-                                MAX_EXPORT_ROWS + 1,
-                                Sort.by(
-                                                Sort.Order.asc("occurredAt"),
-                                                Sort.Order.asc("id")));
-
                 Page<AssetAuditEntity> auditPage = assetAuditRepository.findPageByOrganizationIdAndFilters(
                                 organizationId,
                                 action,
@@ -106,14 +99,54 @@ public class AssetAuditQueryService {
                                 actor,
                                 occurredFrom,
                                 occurredTo,
-                                pageable);
+                                createExportPageable());
 
+                validateExportLimit(auditPage);
+
+                return auditPage.getContent();
+        }
+
+        public List<AssetAuditEntity> findForAssetExport(
+                        UUID assetId,
+                        AssetAuditAction action,
+                        String requestId,
+                        String actor,
+                        Instant occurredFrom,
+                        Instant occurredTo) {
+
+                validateDateRange(occurredFrom, occurredTo);
+
+                UUID organizationId = organizationContext.currentOrganizationId();
+
+                Page<AssetAuditEntity> auditPage = assetAuditRepository.findPageByAssetIdAndOrganizationIdAndFilters(
+                                assetId,
+                                organizationId,
+                                action,
+                                requestId,
+                                actor,
+                                occurredFrom,
+                                occurredTo,
+                                createExportPageable());
+
+                validateExportLimit(auditPage);
+
+                return auditPage.getContent();
+        }
+
+        private Pageable createExportPageable() {
+                return PageRequest.of(
+                                0,
+                                MAX_EXPORT_ROWS + 1,
+                                Sort.by(
+                                                Sort.Order.asc("occurredAt"),
+                                                Sort.Order.asc("id")));
+        }
+
+        private void validateExportLimit(Page<AssetAuditEntity> auditPage) {
                 if (auditPage.getTotalElements() > MAX_EXPORT_ROWS
                                 || auditPage.getContent().size() > MAX_EXPORT_ROWS) {
                         throw new AssetAuditExportLimitExceededException(MAX_EXPORT_ROWS);
                 }
-
-                return auditPage.getContent();
         }
 
         private Pageable createPageable(int page, int size) {
