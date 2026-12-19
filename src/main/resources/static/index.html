@@ -931,8 +931,21 @@
                                 </select>
                             </label>
 
+                            <label>
+                                <span>Creado desde</span>
+                                <input id="created-from-filter" name="createdFrom" type="datetime-local">
+                            </label>
+
+                            <label>
+                                <span>Creado hasta</span>
+                                <input id="created-to-filter" name="createdTo" type="datetime-local">
+                            </label>
+
                             <button class="button button-primary" type="submit">
                                 Filtrar
+                            </button>
+                            <button id="findings-export-button" class="button button-secondary" type="button">
+                                Exportar CSV
                             </button>
                         </form>
 

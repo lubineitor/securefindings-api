@@ -316,6 +316,9 @@ const elements = {
     searchInput: document.querySelector("#search-input"),
     severityFilter: document.querySelector("#severity-filter"),
     statusFilter: document.querySelector("#status-filter"),
+    createdFromFilter: document.querySelector("#created-from-filter"),
+    createdToFilter: document.querySelector("#created-to-filter"),
+    findingsExportButton: document.querySelector("#findings-export-button"),
     findingsSelectionHeader: document.querySelector("#findings-selection-header"),
     selectAllFindings: document.querySelector("#select-all-findings"),
     bulkActionsToolbar: document.querySelector("#bulk-actions-toolbar"),
@@ -719,6 +722,7 @@ function clearLocalSession() {
     elements.dueSoonPageLabel.textContent = "Página 1 de 1";
     elements.dueSoonPreviousPage.disabled = true;
     elements.dueSoonNextPage.disabled = true;
+    elements.findingsExportButton.disabled = false;
     elements.findingsTableBody.replaceChildren();
     elements.assetsTableBody.replaceChildren();
     elements.assetsTotal.textContent = "—";
@@ -4635,6 +4639,8 @@ async function showFindingsForAsset(assetId) {
     elements.searchInput.value = "";
     elements.severityFilter.value = "";
     elements.statusFilter.value = "";
+    elements.createdFromFilter.value = "";
+    elements.createdToFilter.value = "";
     currentPage = 0;
 
     const findingsLink = document.querySelector('.navigation-link[href="#hallazgos"]');
@@ -5665,17 +5671,32 @@ async function submitFindingComment(event) {
     }
 }
 
-function currentFindingFilters() {
-    const query = new URLSearchParams({
-        page: String(currentPage),
-        size: String(PAGE_SIZE),
-        sortBy: "createdAt",
-        direction: "DESC"
-    });
+function currentFindingFilters(includeListParameters = true) {
+    const query = new URLSearchParams();
+    if (includeListParameters) {
+        query.set("page", String(currentPage));
+        query.set("size", String(PAGE_SIZE));
+        query.set("sortBy", "createdAt");
+        query.set("direction", "DESC");
+    }
 
     const searchTerm = elements.searchInput.value.trim();
     const severity = elements.severityFilter.value;
     const status = elements.statusFilter.value;
+    const createdFromValue = elements.createdFromFilter.value;
+    const createdToValue = elements.createdToFilter.value;
+    const createdFrom = createdFromValue ? new Date(createdFromValue) : null;
+    const createdTo = createdToValue ? new Date(createdToValue) : null;
+
+    if (createdFrom && Number.isNaN(createdFrom.getTime())) {
+        throw new Error("La fecha inicial de creación no es válida.");
+    }
+    if (createdTo && Number.isNaN(createdTo.getTime())) {
+        throw new Error("La fecha final de creación no es válida.");
+    }
+    if (createdFrom && createdTo && createdFrom > createdTo) {
+        throw new Error("La fecha inicial debe ser anterior o igual a la fecha final.");
+    }
 
     if (searchTerm) {
         query.set("q", searchTerm);
@@ -5687,6 +5708,14 @@ function currentFindingFilters() {
 
     if (status) {
         query.set("status", status);
+    }
+
+    if (createdFrom) {
+        query.set("createdFrom", createdFrom.toISOString());
+    }
+
+    if (createdTo) {
+        query.set("createdTo", createdTo.toISOString());
     }
 
     if (findingAssetFilterId) {
@@ -5710,6 +5739,78 @@ async function loadFindings() {
     const query = currentFindingFilters();
     const response = await apiGet(`/api/v1/findings?${query}`);
     renderFindings(response);
+}
+
+async function exportFindings() {
+    elements.findingsExportButton.disabled = true;
+    setPageMessage("Preparando la exportación CSV…");
+
+    try {
+        if (!accessToken) {
+            throw new Error("La sesión ha terminado. Inicia sesión de nuevo.");
+        }
+        if (tokenExpiresAt > 0 && Date.now() >= tokenExpiresAt - 5000) {
+            clearLocalSession();
+            throw new Error("El token ha caducado. Inicia sesión de nuevo.");
+        }
+
+        const query = currentFindingFilters(false);
+        const queryString = query.toString();
+        const endpoint = queryString
+            ? `/api/v1/findings/export?${queryString}`
+            : "/api/v1/findings/export";
+        const response = await fetch(endpoint, {
+            method: "GET",
+            cache: "no-store",
+            headers: {
+                Accept: "text/csv",
+                Authorization: "Bearer " + accessToken
+            }
+        });
+
+        if (response.status === 401) {
+            clearLocalSession();
+            throw new Error("La sesión ha caducado. Inicia sesión de nuevo.");
+        }
+        if (response.status === 403) {
+            throw new Error("Tu usuario no tiene permisos para exportar hallazgos.");
+        }
+        if (response.status === 429) {
+            const retryAfter = response.headers.get("Retry-After");
+            throw new Error(
+                retryAfter
+                    ? `Se ha alcanzado el límite de peticiones. Espera ${retryAfter} segundos.`
+                    : "Se ha alcanzado el límite de peticiones. Inténtalo más tarde."
+            );
+        }
+        if (!response.ok) {
+            let responseBody = null;
+            try {
+                responseBody = await response.json();
+            } catch {
+                responseBody = null;
+            }
+            throw new Error(
+                responseBody?.message || `La API respondió con HTTP ${response.status}.`
+            );
+        }
+
+        const blob = await response.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = objectUrl;
+        link.download = "securefindings.csv";
+        link.hidden = true;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+        setPageMessage("CSV de hallazgos descargado.");
+    } catch (error) {
+        setPageMessage(error.message || "No se pudieron exportar los hallazgos.", true);
+    } finally {
+        elements.findingsExportButton.disabled = false;
+    }
 }
 
 async function loadDueSoon(options = {}) {
@@ -6582,6 +6683,8 @@ elements.filtersForm.addEventListener("submit", async (event) => {
         setPageMessage(error.message || "No se pudieron filtrar los hallazgos.", true);
     }
 });
+
+elements.findingsExportButton.addEventListener("click", exportFindings);
 
 elements.findingsTableBody.addEventListener("change", (event) => {
     const checkbox = event.target instanceof HTMLInputElement
