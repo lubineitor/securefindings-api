@@ -28,6 +28,16 @@ Cada hallazgo contiene:
 - Fecha de actualización.
 - Activo asociado, si se ha indicado.
 
+#### Filtrar y exportar hallazgos desde el panel
+
+El listado permite filtrar por texto, severidad, estado, intervalo de creación
+y activo. Las fechas se seleccionan en la zona horaria local y se envían a la
+API como instantes UTC. Los usuarios `ANALYST` y `ADMIN` pueden exportar a CSV
+todos los hallazgos que coincidan con los filtros, aunque ocupen varias páginas.
+El CSV neutraliza las celdas que podrían interpretarse como fórmulas y admite
+hasta 1.000 filas. Si se supera el límite, la API responde `413` y el panel
+muestra el mensaje devuelto por el servidor.
+
 #### Fecha límite
 
 Las peticiones de creación y actualización aceptan el campo opcional `dueAt`
