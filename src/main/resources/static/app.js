@@ -45,6 +45,8 @@ let organizationStatusAuditTotalPages = 0;
 let organizationStatusAuditRequestSequence = 0;
 let editingOrganization = null;
 let changingOrganizationStatus = null;
+let organizationCreateBusy = false;
+let organizationCreateSlugManuallyEdited = false;
 let riskRankingPage = 0;
 let riskRankingTotalPages = 0;
 let riskRankingRequestSequence = 0;
@@ -234,12 +236,20 @@ const elements = {
     organizationAuditMessage: document.querySelector("#organization-audit-message"),
     organizationDirectoryFiltersForm: document.querySelector("#organization-directory-filters-form"),
     organizationDirectorySearch: document.querySelector("#organization-directory-search"),
+    organizationCreateButton: document.querySelector("#organization-create-button"),
     organizationDirectoryRefreshButton: document.querySelector("#organization-directory-refresh-button"),
     organizationDirectoryTableBody: document.querySelector("#organization-directory-table-body"),
     organizationDirectoryPaginationLabel: document.querySelector("#organization-directory-pagination-label"),
     organizationDirectoryPreviousPage: document.querySelector("#organization-directory-previous-page"),
     organizationDirectoryNextPage: document.querySelector("#organization-directory-next-page"),
     organizationDirectoryMessage: document.querySelector("#organization-directory-message"),
+    organizationCreateDialog: document.querySelector("#organization-create-dialog"),
+    organizationCreateForm: document.querySelector("#organization-create-form"),
+    organizationCreateName: document.querySelector("#organization-create-name"),
+    organizationCreateSlug: document.querySelector("#organization-create-slug"),
+    organizationCreateMessage: document.querySelector("#organization-create-message"),
+    organizationCreateCancelButton: document.querySelector("#organization-create-cancel"),
+    organizationCreateSubmitButton: document.querySelector("#organization-create-submit"),
     organizationNameDialog: document.querySelector("#organization-name-dialog"),
     organizationNameForm: document.querySelector("#organization-name-form"),
     organizationNameInput: document.querySelector("#organization-name-input"),
@@ -581,6 +591,8 @@ function clearLocalSession() {
     organizationStatusAuditTotalPages = 0;
     editingOrganization = null;
     changingOrganizationStatus = null;
+    organizationCreateBusy = false;
+    organizationCreateSlugManuallyEdited = false;
 
     elements.dashboard.hidden = true;
     elements.connectedUser.hidden = true;
@@ -613,6 +625,9 @@ function clearLocalSession() {
     }
     if (elements.organizationStatusAuditDialog.open) {
         elements.organizationStatusAuditDialog.close();
+    }
+    if (elements.organizationCreateDialog.open) {
+        elements.organizationCreateDialog.close();
     }
     closeCommentHistoryDialog();
     elements.createFindingForm.reset();
@@ -726,6 +741,11 @@ function clearLocalSession() {
     elements.organizationDirectoryNextPage.disabled = true;
     elements.organizationDirectoryRefreshButton.disabled = false;
     setMessage(elements.organizationDirectoryMessage, "");
+    elements.organizationCreateForm.reset();
+    setMessage(elements.organizationCreateMessage, "");
+    elements.organizationCreateButton.disabled = false;
+    elements.organizationCreateSubmitButton.disabled = false;
+    elements.organizationCreateCancelButton.disabled = false;
     elements.organizationNameForm.reset();
     setMessage(elements.organizationNameMessage, "");
     elements.organizationNameSubmitButton.disabled = false;
@@ -2477,6 +2497,99 @@ function currentOrganizationDirectoryQuery() {
     }
 
     return query;
+}
+
+function suggestedOrganizationSlug(name) {
+    return String(name || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 100)
+        .replace(/-+$/g, "");
+}
+
+function openOrganizationCreateDialog() {
+    if (!hasRealmRole("ADMIN")) {
+        setMessage(elements.organizationDirectoryMessage, "Solo ADMIN puede crear organizaciones.", true);
+        return;
+    }
+    if (organizationCreateBusy) {
+        return;
+    }
+
+    elements.organizationCreateForm.reset();
+    organizationCreateSlugManuallyEdited = false;
+    setMessage(elements.organizationCreateMessage, "");
+    elements.organizationCreateDialog.showModal();
+    elements.organizationCreateName.focus();
+}
+
+async function submitOrganizationCreation(event) {
+    event.preventDefault();
+    if (!hasRealmRole("ADMIN")) {
+        setMessage(elements.organizationCreateMessage, "Solo ADMIN puede crear organizaciones.", true);
+        return;
+    }
+    if (organizationCreateBusy) {
+        return;
+    }
+
+    const name = elements.organizationCreateName.value.trim();
+    const slug = elements.organizationCreateSlug.value.trim();
+    if (!name || name.length > 150) {
+        setMessage(elements.organizationCreateMessage, "El nombre es obligatorio y admite hasta 150 caracteres.", true);
+        return;
+    }
+    if (!slug || slug.length > 100 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+        setMessage(
+            elements.organizationCreateMessage,
+            "El slug admite hasta 100 caracteres y solo letras minúsculas, números y guiones simples entre segmentos.",
+            true
+        );
+        return;
+    }
+
+    organizationCreateBusy = true;
+    elements.organizationCreateButton.disabled = true;
+    elements.organizationCreateSubmitButton.disabled = true;
+    elements.organizationCreateCancelButton.disabled = true;
+    setMessage(elements.organizationCreateMessage, "Creando organización…");
+
+    try {
+        await apiRequest("/api/v1/organizations", {
+            method: "POST",
+            body: { name, slug }
+        });
+        elements.organizationCreateDialog.close();
+        elements.organizationCreateForm.reset();
+        organizationCreateSlugManuallyEdited = false;
+        elements.organizationDirectorySearch.value = slug;
+        organizationDirectoryPage = 0;
+        await loadOrganizationDirectory();
+
+        if (elements.organizationDirectoryMessage.classList.contains("error")) {
+            setMessage(
+                elements.organizationDirectoryMessage,
+                `Organización creada, pero no se pudo actualizar el directorio. ${elements.organizationDirectoryMessage.textContent}`,
+                true
+            );
+        } else {
+            setMessage(elements.organizationDirectoryMessage, "Organización creada.");
+        }
+    } catch (error) {
+        setMessage(
+            elements.organizationCreateMessage,
+            error.message || "No se pudo crear la organización.",
+            true
+        );
+    } finally {
+        organizationCreateBusy = false;
+        elements.organizationCreateButton.disabled = false;
+        elements.organizationCreateSubmitButton.disabled = false;
+        elements.organizationCreateCancelButton.disabled = false;
+    }
 }
 
 function createOrganizationActionButton(label, className, action) {
@@ -5686,6 +5799,7 @@ function showDashboard() {
     const isAdmin = hasRealmRole("ADMIN");
     elements.organizationNavigationLink.hidden = !isAdmin;
     elements.organizationAdminPanel.hidden = !isAdmin;
+    elements.organizationCreateButton.hidden = !isAdmin;
     elements.importFindingsButton.hidden =
         !hasRealmRole("ANALYST") && !hasRealmRole("ADMIN");
     elements.importAssetsButton.hidden = !hasRealmRole("ADMIN");
@@ -5878,6 +5992,37 @@ elements.organizationDirectoryNextPage.addEventListener("click", () => {
     if (organizationDirectoryPage + 1 < organizationDirectoryTotalPages) {
         organizationDirectoryPage += 1;
         loadOrganizationDirectory();
+    }
+});
+
+elements.organizationCreateButton.addEventListener("click", openOrganizationCreateDialog);
+elements.organizationCreateForm.addEventListener("submit", submitOrganizationCreation);
+elements.organizationCreateName.addEventListener("input", () => {
+    if (!organizationCreateSlugManuallyEdited) {
+        elements.organizationCreateSlug.value = suggestedOrganizationSlug(
+            elements.organizationCreateName.value
+        );
+    }
+});
+elements.organizationCreateSlug.addEventListener("input", () => {
+    organizationCreateSlugManuallyEdited = true;
+});
+elements.organizationCreateCancelButton.addEventListener("click", () => {
+    elements.organizationCreateDialog.close();
+    elements.organizationCreateForm.reset();
+    organizationCreateSlugManuallyEdited = false;
+    setMessage(elements.organizationCreateMessage, "");
+});
+elements.organizationCreateDialog.addEventListener("close", () => {
+    organizationCreateSlugManuallyEdited = false;
+    if (!organizationCreateBusy) {
+        elements.organizationCreateForm.reset();
+        setMessage(elements.organizationCreateMessage, "");
+    }
+});
+elements.organizationCreateDialog.addEventListener("cancel", (event) => {
+    if (organizationCreateBusy) {
+        event.preventDefault();
     }
 });
 

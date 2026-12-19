@@ -1416,10 +1416,15 @@
                                     Busca organizaciones, actualiza su nombre y gestiona su estado. Las suspensiones y reactivaciones quedan registradas con su motivo.
                                 </p>
                             </div>
-                            <button id="organization-directory-refresh-button" class="button button-secondary"
-                                type="button">
-                                Actualizar
-                            </button>
+                            <div class="page-heading-actions">
+                                <button id="organization-create-button" class="button button-primary" type="button">
+                                    Nueva organización
+                                </button>
+                                <button id="organization-directory-refresh-button" class="button button-secondary"
+                                    type="button">
+                                    Actualizar
+                                </button>
+                            </div>
                         </div>
 
                         <form id="organization-directory-filters-form"
@@ -1464,6 +1469,43 @@
                         <p id="organization-directory-message" class="message" role="status"
                             aria-live="polite"></p>
                     </section>
+
+                    <dialog id="organization-create-dialog" class="create-finding-dialog organization-admin-dialog"
+                        aria-labelledby="organization-create-dialog-heading">
+                        <form id="organization-create-form" class="create-finding-form">
+                            <div>
+                                <p class="eyebrow">DIRECTORIO GLOBAL</p>
+                                <h2 id="organization-create-dialog-heading">Crear organización</h2>
+                                <p class="muted">
+                                    El slug será único y formará parte del identificador estable de la organización.
+                                </p>
+                            </div>
+                            <label for="organization-create-name">
+                                Nombre visible
+                                <input id="organization-create-name" name="name" type="text" maxlength="150"
+                                    autocomplete="organization" required>
+                            </label>
+                            <label for="organization-create-slug">
+                                Slug
+                                <input id="organization-create-slug" name="slug" type="text" maxlength="100"
+                                    pattern="[a-z0-9]+(?:-[a-z0-9]+)*" autocomplete="off" required
+                                    aria-describedby="organization-create-slug-help"
+                                    title="Usa letras minúsculas, números y guiones simples entre segmentos.">
+                            </label>
+                            <p id="organization-create-slug-help" class="muted organization-create-slug-help">
+                                Solo letras minúsculas sin acentos, números y guiones simples. No se permiten guiones al inicio, al final ni consecutivos.
+                            </p>
+                            <p id="organization-create-message" class="message" role="status" aria-live="polite"></p>
+                            <div class="create-finding-actions">
+                                <button id="organization-create-cancel" class="button button-secondary" type="button">
+                                    Cancelar
+                                </button>
+                                <button id="organization-create-submit" class="button button-primary" type="submit">
+                                    Crear organización
+                                </button>
+                            </div>
+                        </form>
+                    </dialog>
 
                     <dialog id="organization-name-dialog" class="create-finding-dialog organization-admin-dialog"
                         aria-labelledby="organization-name-dialog-heading">
