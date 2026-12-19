@@ -147,11 +147,16 @@ de los activos de su organización. El panel permite filtrar por acción, actor,
 identificador de petición y rango de fechas, además de recorrer los resultados
 paginados.
 
+Desde la fila de un activo también se puede abrir su historial individual, que
+usa los mismos filtros y paginación. La opción de volver al historial global
+restablece la consulta para toda la organización. Desde el historial global se
+puede abrir un evento por su UUID incluso si el activo ya se eliminó.
+
 La tabla muestra la fecha, el activo, el tipo de evento, el actor y el
-`X-Request-ID` asociado cuando está disponible. Se puede exportar a CSV el
-resultado filtrado, con un máximo de 1000 eventos por exportación. Los eventos de
-activos eliminados permanecen consultables aunque el activo ya no forme parte del
-inventario.
+`X-Request-ID` asociado cuando está disponible. Desde la vista global se puede
+exportar a CSV el resultado filtrado, con un máximo de 1000 eventos por
+exportación. Los eventos de activos eliminados permanecen consultables aunque el
+activo ya no forme parte del inventario.
 
 ### Administración global de organizaciones
 
