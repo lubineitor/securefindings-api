@@ -1507,6 +1507,37 @@
                         </form>
                     </dialog>
 
+                    <dialog id="organization-delete-dialog" class="create-finding-dialog organization-admin-dialog"
+                        aria-labelledby="organization-delete-dialog-heading">
+                        <form id="organization-delete-form" class="create-finding-form">
+                            <div>
+                                <p class="eyebrow">ACCIÓN PERMANENTE</p>
+                                <h2 id="organization-delete-dialog-heading">Eliminar organización</h2>
+                                <p id="organization-delete-description" class="muted">
+                                    El servidor solo permite eliminar organizaciones sin datos asociados. La operación es permanente.
+                                </p>
+                            </div>
+                            <p id="organization-delete-organization" class="organization-delete-target"></p>
+                            <label for="organization-delete-confirmation">
+                                Escribe el slug exacto para confirmar
+                                <input id="organization-delete-confirmation" name="slugConfirmation" type="text"
+                                    maxlength="100" autocomplete="off" required>
+                            </label>
+                            <p class="muted organization-delete-help">
+                                Si conserva hallazgos, comentarios, auditoría u otros datos relacionados, la API rechazará el borrado.
+                            </p>
+                            <p id="organization-delete-message" class="message" role="status" aria-live="polite"></p>
+                            <div class="create-finding-actions">
+                                <button id="organization-delete-cancel" class="button button-secondary" type="button">
+                                    Cancelar
+                                </button>
+                                <button id="organization-delete-submit" class="button button-danger" type="submit">
+                                    Eliminar permanentemente
+                                </button>
+                            </div>
+                        </form>
+                    </dialog>
+
                     <dialog id="organization-name-dialog" class="create-finding-dialog organization-admin-dialog"
                         aria-labelledby="organization-name-dialog-heading">
                         <form id="organization-name-form" class="create-finding-form">

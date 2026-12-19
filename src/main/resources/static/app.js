@@ -47,6 +47,8 @@ let editingOrganization = null;
 let changingOrganizationStatus = null;
 let organizationCreateBusy = false;
 let organizationCreateSlugManuallyEdited = false;
+let deletingOrganization = null;
+let organizationDeleteBusy = false;
 let riskRankingPage = 0;
 let riskRankingTotalPages = 0;
 let riskRankingRequestSequence = 0;
@@ -250,6 +252,14 @@ const elements = {
     organizationCreateMessage: document.querySelector("#organization-create-message"),
     organizationCreateCancelButton: document.querySelector("#organization-create-cancel"),
     organizationCreateSubmitButton: document.querySelector("#organization-create-submit"),
+    organizationDeleteDialog: document.querySelector("#organization-delete-dialog"),
+    organizationDeleteForm: document.querySelector("#organization-delete-form"),
+    organizationDeleteDescription: document.querySelector("#organization-delete-description"),
+    organizationDeleteOrganization: document.querySelector("#organization-delete-organization"),
+    organizationDeleteConfirmation: document.querySelector("#organization-delete-confirmation"),
+    organizationDeleteMessage: document.querySelector("#organization-delete-message"),
+    organizationDeleteCancelButton: document.querySelector("#organization-delete-cancel"),
+    organizationDeleteSubmitButton: document.querySelector("#organization-delete-submit"),
     organizationNameDialog: document.querySelector("#organization-name-dialog"),
     organizationNameForm: document.querySelector("#organization-name-form"),
     organizationNameInput: document.querySelector("#organization-name-input"),
@@ -593,6 +603,8 @@ function clearLocalSession() {
     changingOrganizationStatus = null;
     organizationCreateBusy = false;
     organizationCreateSlugManuallyEdited = false;
+    deletingOrganization = null;
+    organizationDeleteBusy = false;
 
     elements.dashboard.hidden = true;
     elements.connectedUser.hidden = true;
@@ -628,6 +640,9 @@ function clearLocalSession() {
     }
     if (elements.organizationCreateDialog.open) {
         elements.organizationCreateDialog.close();
+    }
+    if (elements.organizationDeleteDialog.open) {
+        elements.organizationDeleteDialog.close();
     }
     closeCommentHistoryDialog();
     elements.createFindingForm.reset();
@@ -746,6 +761,10 @@ function clearLocalSession() {
     elements.organizationCreateButton.disabled = false;
     elements.organizationCreateSubmitButton.disabled = false;
     elements.organizationCreateCancelButton.disabled = false;
+    elements.organizationDeleteForm.reset();
+    setMessage(elements.organizationDeleteMessage, "");
+    elements.organizationDeleteSubmitButton.disabled = false;
+    elements.organizationDeleteCancelButton.disabled = false;
     elements.organizationNameForm.reset();
     setMessage(elements.organizationNameMessage, "");
     elements.organizationNameSubmitButton.disabled = false;
@@ -2592,6 +2611,86 @@ async function submitOrganizationCreation(event) {
     }
 }
 
+function openOrganizationDeleteDialog(organization) {
+    if (!hasRealmRole("ADMIN")) {
+        setMessage(elements.organizationDirectoryMessage, "Solo ADMIN puede eliminar organizaciones.", true);
+        return;
+    }
+    if (!organization?.id || !organization?.slug || organizationDeleteBusy) {
+        setMessage(elements.organizationDirectoryMessage, "No se pudo preparar la confirmación de borrado.", true);
+        return;
+    }
+
+    deletingOrganization = {
+        id: String(organization.id),
+        name: organization.name || organization.slug,
+        slug: String(organization.slug)
+    };
+    elements.organizationDeleteForm.reset();
+    setMessage(elements.organizationDeleteMessage, "");
+    elements.organizationDeleteOrganization.textContent =
+        `Organización «${deletingOrganization.name}» · slug ${deletingOrganization.slug}`;
+    elements.organizationDeleteDialog.showModal();
+    elements.organizationDeleteConfirmation.focus();
+}
+
+async function submitOrganizationDelete(event) {
+    event.preventDefault();
+    if (!hasRealmRole("ADMIN") || !deletingOrganization?.id) {
+        setMessage(elements.organizationDeleteMessage, "Solo ADMIN puede eliminar organizaciones.", true);
+        return;
+    }
+    if (organizationDeleteBusy) {
+        return;
+    }
+
+    const confirmation = elements.organizationDeleteConfirmation.value.trim();
+    if (confirmation !== deletingOrganization.slug) {
+        setMessage(
+            elements.organizationDeleteMessage,
+            "El slug escrito no coincide. Comprueba el valor y vuelve a intentarlo.",
+            true
+        );
+        return;
+    }
+
+    const organizationId = deletingOrganization.id;
+    const organizationName = deletingOrganization.name;
+    organizationDeleteBusy = true;
+    elements.organizationDeleteSubmitButton.disabled = true;
+    elements.organizationDeleteCancelButton.disabled = true;
+    setMessage(elements.organizationDeleteMessage, "Comprobando datos asociados y eliminando organización…");
+
+    try {
+        await apiDelete(`/api/v1/organizations/${encodeURIComponent(organizationId)}`);
+        elements.organizationDeleteDialog.close();
+        elements.organizationDeleteForm.reset();
+        deletingOrganization = null;
+        organizationDirectoryPage = 0;
+        await loadOrganizationDirectory();
+
+        if (elements.organizationDirectoryMessage.classList.contains("error")) {
+            setMessage(
+                elements.organizationDirectoryMessage,
+                `Organización eliminada, pero no se pudo actualizar el directorio. ${elements.organizationDirectoryMessage.textContent}`,
+                true
+            );
+        } else {
+            setMessage(elements.organizationDirectoryMessage, `Organización «${organizationName}» eliminada.`);
+        }
+    } catch (error) {
+        setMessage(
+            elements.organizationDeleteMessage,
+            error.message || "No se pudo eliminar la organización.",
+            true
+        );
+    } finally {
+        organizationDeleteBusy = false;
+        elements.organizationDeleteSubmitButton.disabled = false;
+        elements.organizationDeleteCancelButton.disabled = false;
+    }
+}
+
 function createOrganizationActionButton(label, className, action) {
     const button = document.createElement("button");
     button.type = "button";
@@ -2634,6 +2733,15 @@ function renderOrganizationDirectory(pageResponse) {
 
             const actionsCell = document.createElement("td");
             actionsCell.className = "organization-admin-actions";
+            const deleteButton = createOrganizationActionButton(
+                "Eliminar",
+                "button button-quiet organization-admin-action organization-admin-delete",
+                () => openOrganizationDeleteDialog(organization)
+            );
+            deleteButton.setAttribute(
+                "aria-label",
+                `Eliminar organización ${organization.name || organization.slug || "sin nombre"}`
+            );
             actionsCell.append(
                 createOrganizationActionButton(
                     "Editar nombre",
@@ -2651,7 +2759,8 @@ function renderOrganizationDirectory(pageResponse) {
                     "Ver auditoría",
                     "button button-quiet organization-admin-action",
                     () => openOrganizationStatusAudit(organization)
-                )
+                ),
+                deleteButton
             );
 
             row.append(organizationCell, createdAtCell, statusCell, actionsCell);
@@ -6022,6 +6131,23 @@ elements.organizationCreateDialog.addEventListener("close", () => {
 });
 elements.organizationCreateDialog.addEventListener("cancel", (event) => {
     if (organizationCreateBusy) {
+        event.preventDefault();
+    }
+});
+
+elements.organizationDeleteForm.addEventListener("submit", submitOrganizationDelete);
+elements.organizationDeleteCancelButton.addEventListener("click", () => {
+    elements.organizationDeleteDialog.close();
+});
+elements.organizationDeleteDialog.addEventListener("close", () => {
+    if (!organizationDeleteBusy) {
+        deletingOrganization = null;
+        elements.organizationDeleteForm.reset();
+        setMessage(elements.organizationDeleteMessage, "");
+    }
+});
+elements.organizationDeleteDialog.addEventListener("cancel", (event) => {
+    if (organizationDeleteBusy) {
         event.preventDefault();
     }
 });
