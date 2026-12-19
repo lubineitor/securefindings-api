@@ -119,9 +119,14 @@ inventario.
 ### Administración global de organizaciones
 
 Los usuarios con rol `ADMIN` disponen de una sección global para buscar
-organizaciones por nombre o slug y recorrer el directorio paginado. Desde cada
-fila pueden actualizar el nombre visible, suspender o reactivar la organización
-y consultar su auditoría de estado.
+organizaciones por nombre o slug y recorrer el directorio paginado. También
+pueden crear organizaciones con un nombre visible y un slug único. El slug
+admite hasta 100 caracteres y solo letras minúsculas sin acentos, números y
+guiones simples entre segmentos.
+
+Desde cada fila se puede actualizar el nombre visible, suspender o reactivar la
+organización y consultar su auditoría de estado. Si el slug ya está registrado,
+el panel muestra el conflicto devuelto por la API para que se pueda corregir.
 
 Los cambios de estado requieren un motivo de entre 10 y 500 caracteres. La
 suspensión bloquea las peticiones de esa organización que usan su claim
