@@ -5631,7 +5631,7 @@ async function loadFindings() {
     renderFindings(response);
 }
 
-async function loadDueSoon() {
+async function loadDueSoon(options = {}) {
     const requestSequence = ++dueSoonRequestSequence;
     const days = Number(elements.dueSoonDays.value);
     if (!Number.isInteger(days) || days < 1 || days > 90) {
@@ -5658,10 +5658,12 @@ async function loadDueSoon() {
     elements.dueSoonList.append(loading);
 
     const query = new URLSearchParams({ days: String(days) });
+    const summaryRequest = options?.summary
+        ?? apiGet(`/api/v1/findings/due-soon/summary?${query}`);
 
     try {
         const [summary, pageResponse] = await Promise.all([
-            apiGet(`/api/v1/findings/due-soon/summary?${query}`),
+            summaryRequest,
             apiGet(`/api/v1/findings/due-soon?${query}&page=${dueSoonPage}&size=5`)
         ]);
 
@@ -5696,7 +5698,7 @@ async function loadDueSoon() {
     }
 }
 
-async function loadOverdue() {
+async function loadOverdue(options = {}) {
     const requestSequence = ++overdueRequestSequence;
     elements.overdueRefreshButton.disabled = true;
     elements.overdueExportButton.disabled = true;
@@ -5715,7 +5717,7 @@ async function loadOverdue() {
 
     try {
         const [summary, pageResponse] = await Promise.all([
-            apiGet("/api/v1/findings/overdue/summary"),
+            options?.summary ?? apiGet("/api/v1/findings/overdue/summary"),
             apiGet(`/api/v1/findings/overdue?page=${overduePage}&size=${OVERDUE_PAGE_SIZE}`)
         ]);
 
@@ -5868,10 +5870,7 @@ async function loadDashboard() {
     dueSoonPage = 0;
 
     try {
-        const [organization, summary] = await Promise.all([
-            apiGet("/api/v1/organizations/current"),
-            apiGet("/api/v1/findings/summary")
-        ]);
+        const dashboard = await apiGet("/api/v1/organizations/current/dashboard");
 
         try {
             await ensureAssetCatalogLoaded();
@@ -5883,9 +5882,17 @@ async function loadDashboard() {
         if (!elements.findingTrendFrom.value || !elements.findingTrendTo.value) {
             setDefaultFindingTrendRange();
         }
-        renderOrganization(organization);
-        renderSummary(summary);
-        await Promise.all([loadOverdue(), loadDueSoon(), loadFindingTrends()]);
+        renderOrganization(dashboard.organization);
+        renderSummary(dashboard.findings);
+        await Promise.all([
+            loadOverdue({ summary: dashboard.overdueFindings }),
+            loadDueSoon({
+                summary: Number(elements.dueSoonDays.value) === 7
+                    ? dashboard.dueSoonFindings
+                    : null
+            }),
+            loadFindingTrends()
+        ]);
         await loadFindings();
         setPageMessage("");
     } catch (error) {
