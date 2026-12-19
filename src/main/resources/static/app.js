@@ -149,6 +149,7 @@ const elements = {
     overdueMessage: document.querySelector("#overdue-message"),
     dueSoonDays: document.querySelector("#due-soon-days"),
     dueSoonRefresh: document.querySelector("#due-soon-refresh"),
+    dueSoonExportButton: document.querySelector("#due-soon-export-button"),
     dueSoonTotal: document.querySelector("#due-soon-total"),
     dueSoonOpen: document.querySelector("#due-soon-open"),
     dueSoonInProgress: document.querySelector("#due-soon-in-progress"),
@@ -707,6 +708,7 @@ function clearLocalSession() {
     elements.dueSoonDays.value = "7";
     elements.dueSoonDays.disabled = false;
     elements.dueSoonRefresh.disabled = false;
+    elements.dueSoonExportButton.disabled = false;
     elements.dueSoonTotal.textContent = "—";
     elements.dueSoonOpen.textContent = "Abiertos: —";
     elements.dueSoonInProgress.textContent = "En curso: —";
@@ -5752,6 +5754,84 @@ async function loadOverdue(options = {}) {
     }
 }
 
+async function exportDueSoonFindings() {
+    const days = Number(elements.dueSoonDays.value);
+    if (!Number.isInteger(days) || days < 1 || days > 90) {
+        setMessage(elements.dueSoonMessage, "El periodo seleccionado no es válido.", true);
+        return;
+    }
+
+    elements.dueSoonExportButton.disabled = true;
+    setMessage(elements.dueSoonMessage, "Preparando la exportación CSV…");
+
+    try {
+        if (!accessToken) {
+            throw new Error("La sesión ha terminado. Inicia sesión de nuevo.");
+        }
+        if (tokenExpiresAt > 0 && Date.now() >= tokenExpiresAt - 5000) {
+            clearLocalSession();
+            throw new Error("El token ha caducado. Inicia sesión de nuevo.");
+        }
+
+        const query = new URLSearchParams({ days: String(days) });
+        const response = await fetch(`/api/v1/findings/due-soon/export?${query}`, {
+            method: "GET",
+            cache: "no-store",
+            headers: {
+                Accept: "text/csv",
+                Authorization: "Bearer " + accessToken
+            }
+        });
+
+        if (response.status === 401) {
+            clearLocalSession();
+            throw new Error("La sesión ha caducado. Inicia sesión de nuevo.");
+        }
+        if (response.status === 403) {
+            throw new Error("Tu usuario no tiene permisos para exportar los próximos vencimientos.");
+        }
+        if (response.status === 429) {
+            const retryAfter = response.headers.get("Retry-After");
+            throw new Error(
+                retryAfter
+                    ? `Se ha alcanzado el límite de peticiones. Espera ${retryAfter} segundos.`
+                    : "Se ha alcanzado el límite de peticiones. Inténtalo más tarde."
+            );
+        }
+        if (!response.ok) {
+            let responseBody = null;
+            try {
+                responseBody = await response.json();
+            } catch {
+                responseBody = null;
+            }
+            throw new Error(
+                responseBody?.message || `La API respondió con HTTP ${response.status}.`
+            );
+        }
+
+        const blob = await response.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = objectUrl;
+        link.download = "securefindings-due-soon-findings.csv";
+        link.hidden = true;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+        setMessage(elements.dueSoonMessage, "CSV de próximos vencimientos descargado.");
+    } catch (error) {
+        setMessage(
+            elements.dueSoonMessage,
+            error.message || "No se pudieron exportar los próximos vencimientos.",
+            true
+        );
+    } finally {
+        elements.dueSoonExportButton.disabled = false;
+    }
+}
+
 async function exportOverdueFindings() {
     elements.overdueExportButton.disabled = true;
     setMessage(elements.overdueMessage, "Preparando la exportación CSV…");
@@ -6375,6 +6455,7 @@ elements.overdueTableBody.addEventListener("click", (event) => {
 });
 
 elements.dueSoonRefresh.addEventListener("click", loadDueSoon);
+elements.dueSoonExportButton.addEventListener("click", exportDueSoonFindings);
 
 elements.findingTrendForm.addEventListener("submit", (event) => {
     event.preventDefault();

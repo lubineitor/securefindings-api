@@ -1842,10 +1842,17 @@ tbody tr:hover {
 
     .due-soon-controls {
         width: 100%;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .due-soon-controls label {
-        flex: 1;
+        grid-column: 1 / -1;
+        min-width: 0;
+    }
+
+    .due-soon-controls .button {
+        width: 100%;
     }
 
     .due-soon-overview {
