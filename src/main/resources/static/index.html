@@ -1136,6 +1136,38 @@
                             Puedes consultar el inventario; la creación, edición e importación están disponibles para el rol ADMIN.
                         </p>
 
+                        <form id="assets-summary-filters-form" class="asset-summary-filters">
+                            <div class="asset-summary-filter-intro">
+                                <p class="eyebrow">RESUMEN TEMPORAL</p>
+                                <strong>Filtrar por fecha de creación</strong>
+                            </div>
+                            <label for="assets-summary-created-from">
+                                Creado desde
+                                <input id="assets-summary-created-from" name="createdFrom"
+                                    type="datetime-local">
+                            </label>
+                            <label for="assets-summary-created-to">
+                                Creado hasta
+                                <input id="assets-summary-created-to" name="createdTo"
+                                    type="datetime-local">
+                            </label>
+                            <div class="asset-summary-filter-actions">
+                                <button class="button button-primary" type="submit">
+                                    Actualizar resumen
+                                </button>
+                                <button id="assets-summary-clear-button" class="button button-quiet"
+                                    type="button">
+                                    Quitar fechas
+                                </button>
+                            </div>
+                        </form>
+                        <p id="assets-summary-caption" class="asset-summary-caption muted" role="status"
+                            aria-live="polite">
+                            El resumen abarca todas las fechas de creación. El rango no modifica el listado.
+                        </p>
+                        <p id="assets-summary-message" class="message asset-summary-message" role="status"
+                            aria-live="polite"></p>
+
                         <div class="asset-summary-grid" aria-label="Resumen del inventario">
                             <article class="asset-summary-card">
                                 <span>Total</span>

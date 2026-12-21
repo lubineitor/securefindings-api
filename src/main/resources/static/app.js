@@ -29,6 +29,7 @@ let dueSoonTotalPages = 0;
 let assetsCurrentPage = 0;
 let assetsTotalPages = 0;
 let assetRequestSequence = 0;
+let assetSummaryRequestSequence = 0;
 let assetAuditCurrentPage = 0;
 let assetAuditTotalPages = 0;
 let assetAuditRequestSequence = 0;
@@ -191,6 +192,12 @@ const elements = {
     createAssetButton: document.querySelector("#create-asset-button"),
     importAssetsButton: document.querySelector("#import-assets-button"),
     assetsReadOnlyNote: document.querySelector("#assets-read-only-note"),
+    assetsSummaryFiltersForm: document.querySelector("#assets-summary-filters-form"),
+    assetsSummaryCreatedFrom: document.querySelector("#assets-summary-created-from"),
+    assetsSummaryCreatedTo: document.querySelector("#assets-summary-created-to"),
+    assetsSummaryCaption: document.querySelector("#assets-summary-caption"),
+    assetsSummaryMessage: document.querySelector("#assets-summary-message"),
+    assetsSummaryClearButton: document.querySelector("#assets-summary-clear-button"),
     assetsFiltersForm: document.querySelector("#assets-filters-form"),
     assetsSearch: document.querySelector("#assets-search"),
     assetsTypeFilter: document.querySelector("#assets-type-filter"),
@@ -598,6 +605,7 @@ function clearLocalSession() {
     currentEditingAssetId = null;
     findingAssetFilterId = null;
     assetRequestSequence += 1;
+    assetSummaryRequestSequence += 1;
     assetAuditRequestSequence += 1;
     assetAuditCurrentPage = 0;
     assetAuditTotalPages = 0;
@@ -737,6 +745,10 @@ function clearLocalSession() {
     elements.assetsTotal.textContent = "—";
     elements.assetsActive.textContent = "—";
     elements.assetsArchived.textContent = "—";
+    elements.assetsSummaryFiltersForm.reset();
+    elements.assetsSummaryCaption.textContent =
+        "El resumen abarca todas las fechas de creación. El rango no modifica el listado.";
+    setMessage(elements.assetsSummaryMessage, "");
     elements.assetsPaginationLabel.textContent = "Página 1 de 1";
     elements.assetsPreviousPage.disabled = true;
     elements.assetsNextPage.disabled = true;
@@ -3454,17 +3466,39 @@ function createTextCell(value, className = "") {
     return cell;
 }
 
-function renderAssets(pageResponse, summary) {
-    const assets = Array.isArray(pageResponse.content) ? pageResponse.content : [];
+function renderAssetSummary(summary, filters) {
     const byStatus = summary.byStatus || {};
+    elements.assetsTotal.textContent = formatNumber(summary.total);
+    elements.assetsActive.textContent = formatNumber(byStatus.ACTIVE);
+    elements.assetsArchived.textContent = formatNumber(byStatus.ARCHIVED);
+    elements.assetsSummaryCaption.textContent = currentAssetSummaryCaption(filters);
+    setMessage(elements.assetsSummaryMessage, "");
+}
+
+function currentAssetSummaryCaption(filters) {
+    const createdFromValue = filters.get("createdFrom");
+    const createdToValue = filters.get("createdTo");
+    const range = [];
+
+    if (createdFromValue) {
+        range.push(`desde ${formatDate(new Date(createdFromValue).toISOString())}`);
+    }
+    if (createdToValue) {
+        range.push(`hasta ${formatDate(new Date(createdToValue).toISOString())}`);
+    }
+
+    return range.length > 0
+        ? `Tarjetas para activos creados ${range.join(" ")}. El listado mantiene sus filtros.`
+        : "El resumen abarca todas las fechas de creación. El rango no modifica el listado.";
+}
+
+function renderAssets(pageResponse) {
+    const assets = Array.isArray(pageResponse.content) ? pageResponse.content : [];
     const isAdmin = hasRealmRole("ADMIN");
 
     elements.createAssetButton.hidden = !isAdmin;
     elements.importAssetsButton.hidden = !isAdmin;
     elements.assetsReadOnlyNote.hidden = isAdmin;
-    elements.assetsTotal.textContent = formatNumber(summary.total);
-    elements.assetsActive.textContent = formatNumber(byStatus.ACTIVE);
-    elements.assetsArchived.textContent = formatNumber(byStatus.ARCHIVED);
     elements.assetsTableBody.replaceChildren();
 
     if (assets.length === 0) {
@@ -3627,6 +3661,66 @@ function currentAssetFilters(includePagination = true) {
     return query;
 }
 
+function currentAssetSummaryFilters() {
+    const query = new URLSearchParams();
+    const createdFromValue = elements.assetsSummaryCreatedFrom.value;
+    const createdToValue = elements.assetsSummaryCreatedTo.value;
+    const createdFrom = createdFromValue ? new Date(createdFromValue) : null;
+    const createdTo = createdToValue ? new Date(createdToValue) : null;
+
+    if (createdFrom && Number.isNaN(createdFrom.getTime())) {
+        throw new Error("La fecha inicial de creación no es válida.");
+    }
+    if (createdTo && Number.isNaN(createdTo.getTime())) {
+        throw new Error("La fecha final de creación no es válida.");
+    }
+    if (createdFrom && createdTo && createdFrom > createdTo) {
+        throw new Error("La fecha inicial debe ser anterior o igual a la fecha final.");
+    }
+    if (createdFrom) {
+        query.set("createdFrom", createdFrom.toISOString());
+    }
+    if (createdTo) {
+        query.set("createdTo", createdTo.toISOString());
+    }
+
+    return query;
+}
+
+async function loadAssetSummary() {
+    const requestSequence = ++assetSummaryRequestSequence;
+    let filters;
+
+    try {
+        filters = currentAssetSummaryFilters();
+    } catch (error) {
+        setMessage(elements.assetsSummaryMessage, error.message, true);
+        return;
+    }
+
+    const queryString = filters.toString();
+    const endpoint = queryString
+        ? `/api/v1/assets/summary?${queryString}`
+        : "/api/v1/assets/summary";
+    setMessage(elements.assetsSummaryMessage, "Actualizando resumen…");
+
+    try {
+        const summary = await apiGet(endpoint);
+        if (requestSequence !== assetSummaryRequestSequence) {
+            return;
+        }
+        renderAssetSummary(summary, filters);
+    } catch (error) {
+        if (requestSequence === assetSummaryRequestSequence) {
+            setMessage(
+                elements.assetsSummaryMessage,
+                error.message || "No se pudo cargar el resumen del inventario.",
+                true
+            );
+        }
+    }
+}
+
 async function loadAssets() {
     const requestSequence = ++assetRequestSequence;
     const query = currentAssetFilters();
@@ -3644,16 +3738,16 @@ async function loadAssets() {
     elements.assetsNextPage.disabled = true;
 
     try {
-        const [pageResponse, summary] = await Promise.all([
+        const [pageResponse] = await Promise.all([
             apiGet(`/api/v1/assets?${query}`),
-            apiGet("/api/v1/assets/summary")
+            loadAssetSummary()
         ]);
 
         if (requestSequence !== assetRequestSequence) {
             return;
         }
 
-        renderAssets(pageResponse, summary);
+        renderAssets(pageResponse);
     } catch (error) {
         if (requestSequence === assetRequestSequence) {
             const errorRow = document.createElement("tr");
@@ -6412,6 +6506,16 @@ elements.assetsFiltersForm.addEventListener("submit", (event) => {
     event.preventDefault();
     assetsCurrentPage = 0;
     loadAssets();
+});
+
+elements.assetsSummaryFiltersForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    loadAssetSummary();
+});
+
+elements.assetsSummaryClearButton.addEventListener("click", () => {
+    elements.assetsSummaryFiltersForm.reset();
+    loadAssetSummary();
 });
 
 elements.assetAuditFiltersForm.addEventListener("submit", (event) => {
