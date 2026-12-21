@@ -13,6 +13,7 @@ La API permite:
 - Listar hallazgos de forma paginada.
 - Actualizar título, descripción y severidad.
 - Actualizar el estado.
+- Cambiar el estado o asignar una fecha límite a varios hallazgos desde el panel.
 - Eliminar hallazgos.
 - Mantener los eventos de auditoría después de una eliminación.
 
@@ -26,6 +27,16 @@ Cada hallazgo contiene:
 - Fecha de creación.
 - Fecha de actualización.
 - Activo asociado, si se ha indicado.
+
+#### Filtrar y exportar hallazgos desde el panel
+
+El listado permite filtrar por texto, severidad, estado, intervalo de creación
+y activo. Las fechas se seleccionan en la zona horaria local y se envían a la
+API como instantes UTC. Los usuarios `ANALYST` y `ADMIN` pueden exportar a CSV
+todos los hallazgos que coincidan con los filtros, aunque ocupen varias páginas.
+El CSV neutraliza las celdas que podrían interpretarse como fórmulas y admite
+hasta 1.000 filas. Si se supera el límite, la API responde `413` y el panel
+muestra el mensaje devuelto por el servidor.
 
 #### Fecha límite
 
@@ -44,6 +55,47 @@ o no incluir el campo elimina la fecha límite.
 }
 ```
 
+#### Seguimiento de hallazgos vencidos desde el panel
+
+El panel muestra los hallazgos `OPEN` o `IN_PROGRESS` cuya fecha límite ya ha
+llegado o pasado. El resumen presenta el total y los recuentos por estado y
+severidad, junto con la hora de cálculo. La tabla está paginada y permite abrir
+el detalle de cada hallazgo.
+
+Los usuarios con rol `ANALYST` o `ADMIN` pueden actualizar la vista y exportar
+los hallazgos vencidos a CSV. La exportación incluye hasta 1000 filas. Si se
+supera ese límite, la API responde `413` y el panel muestra el mensaje devuelto
+por el servidor.
+
+#### Seguimiento de próximos vencimientos desde el panel
+
+La lista muestra hallazgos `OPEN` o `IN_PROGRESS` con fecha límite dentro del
+periodo seleccionado. Se pueden consultar ventanas de 7, 14, 30, 60 o 90 días,
+recorrer la lista paginada y abrir el detalle de cada hallazgo. Los usuarios
+`ANALYST` y `ADMIN` pueden descargar a CSV los próximos vencimientos del periodo
+seleccionado. La exportación admite hasta 1.000 filas; si se supera ese límite,
+la API responde `413` y el panel muestra el error.
+
+#### Carga consolidada del panel principal
+
+Al actualizar el panel, la interfaz consulta `/api/v1/organizations/current/dashboard`
+para obtener en una respuesta la organización y los resúmenes de activos,
+hallazgos, hallazgos vencidos y próximos vencimientos de siete días. Las listas
+de vencimientos y hallazgos siguen cargándose por separado para conservar su
+paginación. Si se selecciona otro plazo para los próximos vencimientos, el panel
+solicita un resumen calculado para ese periodo.
+
+#### Tendencia temporal de hallazgos en el panel
+
+El gráfico agrupa los hallazgos creados por severidad en intervalos diarios,
+semanales o mensuales. Se puede seleccionar un rango de fechas y limitar la
+consulta a un activo de la organización. Las fechas del panel se interpretan en
+UTC y el rango máximo es de 366 días.
+
+Los periodos sin hallazgos aparecen con recuento cero. La tabla desplegable
+ofrece el total y los recuentos por severidad de cada periodo para consultar los
+valores exactos del gráfico.
+
 ### Inventario de activos
 
 La API permite administrar un inventario de activos por organización. Cada activo
@@ -55,6 +107,13 @@ Los activos archivados se conservan para mantener el contexto de los hallazgos,
 pero no se pueden asociar a hallazgos nuevos. Solo se pueden eliminar si no
 tienen hallazgos asociados.
 
+#### Resumen temporal del inventario desde el panel
+
+Las tarjetas del inventario permiten limitar el recuento total, activo y
+archivado al intervalo de creación seleccionado. Las fechas locales se envían a
+la API en UTC. Este rango afecta a las tarjetas del resumen y deja intactos los
+filtros y resultados de la tabla.
+
 La API permite asociar activos al crear hallazgos, filtrar el listado y la
 exportación por `assetId`, y vincular o desvincular activos posteriormente.
 El CSV incluye la columna `assetId`; queda vacía cuando el hallazgo no tiene un
@@ -65,6 +124,71 @@ Las operaciones de alta, actualización, archivado, reactivación y eliminación
 generan eventos de auditoría con acción, actor, organización, fecha y el
 `X-Request-ID` cuando está disponible. Los eventos permanecen almacenados
 aunque se elimine el activo.
+
+#### Exportación del inventario desde el panel
+
+Los usuarios con rol `ANALYST` o `ADMIN` pueden descargar el inventario en CSV
+aplicando la búsqueda por nombre o identificador y los filtros de tipo, entorno,
+criticidad y estado. La descarga incluye todos los activos que coincidan, aunque
+ocupen varias páginas. El CSV neutraliza las celdas que podrían interpretarse
+como fórmulas y admite hasta 1.000 activos. Si se supera el límite, la API
+responde `413` y el panel muestra el mensaje devuelto por el servidor.
+
+#### Cambios masivos de estado desde el panel
+
+Los usuarios con rol `ADMIN` pueden seleccionar hasta 100 activos y archivarlos
+o reactivarlos desde el inventario. La selección se mantiene al cambiar de
+página o de filtros y se puede limpiar desde la barra de acciones.
+
+La operación valida todos los identificadores dentro de la organización actual
+antes de guardar cambios. El lote se procesa de forma atómica y genera un evento
+de auditoría por cada activo cuyo estado cambie. La respuesta distingue los
+activos actualizados de los que ya tenían el estado solicitado. Archivar un
+activo conserva sus hallazgos y asociaciones existentes, aunque impide usarlo
+en nuevas asociaciones.
+
+#### Auditoría del inventario desde el panel
+
+Los usuarios con rol `ANALYST` o `ADMIN` pueden consultar los eventos de auditoría
+de los activos de su organización. El panel permite filtrar por acción, actor,
+identificador de petición y rango de fechas, además de recorrer los resultados
+paginados.
+
+Desde la fila de un activo también se puede abrir su historial individual, que
+usa los mismos filtros y paginación. La opción de volver al historial global
+restablece la consulta para toda la organización. Desde el historial global se
+puede abrir un evento por su UUID incluso si el activo ya se eliminó.
+
+La tabla muestra la fecha, el activo, el tipo de evento, el actor y el
+`X-Request-ID` asociado cuando está disponible. Tanto la vista global como la
+individual permiten exportar a CSV el resultado filtrado, con un máximo de 1000
+eventos por exportación. Los eventos de activos eliminados permanecen
+consultables aunque el activo ya no forme parte del inventario.
+
+### Administración global de organizaciones
+
+Los usuarios con rol `ADMIN` disponen de una sección global para buscar
+organizaciones por nombre o slug y recorrer el directorio paginado. También
+pueden crear organizaciones con un nombre visible y un slug único. El slug
+admite hasta 100 caracteres y solo letras minúsculas sin acentos, números y
+guiones simples entre segmentos.
+
+Desde cada fila se puede actualizar el nombre visible, suspender o reactivar la
+organización y consultar su auditoría de estado. Si el slug ya está registrado,
+el panel muestra el conflicto devuelto por la API para que se pueda corregir.
+
+El directorio también permite eliminar organizaciones vacías. La confirmación
+requiere escribir el slug exacto y la API rechaza la operación si detecta datos
+asociados, con una respuesta `409`.
+
+Los cambios de estado requieren un motivo de entre 10 y 500 caracteres. La
+suspensión bloquea las peticiones de esa organización que usan su claim
+`organization_id`, mientras sus datos se conservan. Tanto las suspensiones como
+las reactivaciones registran actor, fecha, `X-Request-ID` y motivo.
+
+La auditoría de estado se puede filtrar por tipo de cambio, actor, identificador
+de petición y rango de fechas. Sus resultados están paginados y se pueden
+exportar a CSV, con el máximo de filas definido por la API.
 
 ### Ciclo de vida de los hallazgos
 
@@ -99,6 +223,23 @@ INVALID_STATUS_TRANSITION
 ```
 
 La validación se realiza antes de guardar el hallazgo y antes de registrar el evento de auditoría.
+
+#### Acciones masivas desde el panel
+
+Los usuarios con rol `ANALYST` o `ADMIN` pueden seleccionar hallazgos de la lista
+y aplicar una acción común. La selección se mantiene al cambiar de página o de
+filtros y se puede limpiar desde la barra de acciones. Cada operación admite
+hasta 100 hallazgos.
+
+Desde el panel se puede cambiar el estado y añadir un motivo opcional de entre
+10 y 500 caracteres. También se puede asignar o actualizar la fecha límite. Esta
+acción no elimina fechas límite.
+
+Al cambiar el estado, el panel ofrece solo los destinos permitidos para todos los
+hallazgos seleccionados. La API vuelve a validar las transiciones y aplica el
+lote de forma atómica, por lo que un error no deja cambios parciales. Las
+actualizaciones quedan registradas en auditoría. La fecha límite se envía como
+un instante ISO-8601.
 
 ### Búsqueda y filtros
 
@@ -195,6 +336,17 @@ La respuesta incluye `Cache-Control: no-store`.
 La exportación admite hasta 1.000 eventos. Si supera ese límite, responde `413`
 con el código `AUDIT_EXPORT_LIMIT_EXCEEDED` y el límite en `errors.limit`.
 
+#### Auditoría global de hallazgos desde el panel
+
+El panel permite consultar de forma paginada el historial completo de hallazgos
+de la organización actual, incluidos los eventos de hallazgos eliminados. Se
+puede filtrar por acción, actor, identificador de petición y rango de fechas.
+Cada fila muestra el hallazgo afectado, el evento, el responsable, la fecha y,
+cuando está disponible, el cambio de estado y su motivo.
+
+La tabla consulta 20 eventos por página. La exportación descarga el resultado
+filtrado a CSV y conserva el límite de 1.000 eventos aplicado por la API.
+
 #### Filtros de auditoría
 
 El historial puede filtrarse por:
@@ -253,6 +405,13 @@ Cada comentario está asociado a:
 - Un contenido validado.
 
 La creación de un comentario genera un evento de auditoría `COMMENTED`.
+
+Desde el detalle del hallazgo, el autor puede editar su comentario y los
+usuarios `ADMIN` también pueden hacerlo. El panel muestra el historial de los
+comentarios editados con el contenido anterior y nuevo, el editor, la fecha y
+el identificador de petición cuando está disponible. Las revisiones se
+consultan de forma paginada y se pueden exportar a CSV, con el límite de 1.000
+registros aplicado por la API.
 
 ### Aislamiento por organización
 
@@ -362,6 +521,21 @@ mediante `SECUREFINDINGS_REQUEST_BODY_LIMIT_MAX_BYTES`, hasta un máximo de
 
 La importación CSV usa `multipart/form-data` y mantiene sus límites propios:
 5 MiB por fichero y 6 MiB para la petición completa.
+
+#### Importación CSV desde el panel
+
+El panel permite importar hallazgos desde la cabecera **Importar hallazgos CSV**
+y activos desde **Activos de la organización**. En ambos casos se puede descargar
+la plantilla correspondiente, seleccionar un fichero y ejecutar una validación
+previa. Esta validación muestra los errores por fila y no crea registros. El
+botón de importación solo se habilita cuando la API confirma que hay filas
+válidas y no devuelve errores. La petición final vuelve a validar el fichero
+antes de guardar los datos.
+
+La importación de hallazgos está disponible para `ANALYST` y `ADMIN`. La
+importación de activos está limitada a `ADMIN`, de acuerdo con los permisos de
+la API. Los límites de tamaño y número de filas se aplican también en el
+servidor, aunque el panel comprueba el tamaño antes de enviar el fichero.
 
 #### Métricas Prometheus
 

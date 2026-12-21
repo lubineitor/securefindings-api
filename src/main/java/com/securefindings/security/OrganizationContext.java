@@ -1,5 +1,6 @@
 package com.securefindings.security;
 
+import java.util.Objects;
 import java.util.UUID;
 
 import org.springframework.security.access.AccessDeniedException;
@@ -16,13 +17,10 @@ public class OrganizationContext {
 
     private static final String ORGANIZATION_CLAIM = "organization_id";
 
-    private static final UUID SYSTEM_ORGANIZATION_ID = UUID.fromString(
-            "00000000-0000-0000-0000-000000000001");
-
     private final OrganizationRepository organizationRepository;
 
     public OrganizationContext(OrganizationRepository organizationRepository) {
-        this.organizationRepository = organizationRepository;
+        this.organizationRepository = Objects.requireNonNull(organizationRepository);
     }
 
     public UUID currentOrganizationId() {
@@ -31,7 +29,8 @@ public class OrganizationContext {
                 .getAuthentication();
 
         if (authentication == null || !authentication.isAuthenticated()) {
-            return SYSTEM_ORGANIZATION_ID;
+            throw new AccessDeniedException(
+                    "No se puede determinar la organización sin una autenticación válida");
         }
 
         if (!(authentication instanceof JwtAuthenticationToken jwtAuthentication)) {

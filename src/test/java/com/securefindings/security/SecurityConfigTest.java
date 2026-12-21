@@ -110,4 +110,15 @@ class SecurityConfigTest {
                 mockMvc.perform(post("/ruta-interna"))
                                 .andExpect(status().isForbidden());
         }
+
+        @Test
+        void deberiaServirElPanelSinAutenticacionYMantenerProtegidaLaApi()
+                        throws Exception {
+
+                mockMvc.perform(get("/"))
+                                .andExpect(status().isOk());
+
+                mockMvc.perform(get("/api/v1/findings"))
+                                .andExpect(status().isUnauthorized());
+        }
 }

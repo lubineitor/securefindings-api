@@ -226,4 +226,91 @@ class AssetAuditQueryServiceTest {
                                 AssetAuditQueryService.MAX_EXPORT_ROWS + 1,
                                 pageableCaptor.getValue().getPageSize());
         }
+
+        @Test
+        void deberiaExportarLosEventosFiltradosDelActivoEnLaOrganizacionActual() {
+                List<AssetAuditEntity> events = List.of();
+                when(organizationContext.currentOrganizationId())
+                                .thenReturn(ORGANIZATION_ID);
+                when(assetAuditRepository.findPageByAssetIdAndOrganizationIdAndFilters(
+                                eq(ASSET_ID),
+                                eq(ORGANIZATION_ID),
+                                eq(AssetAuditAction.ARCHIVED),
+                                eq("asset-request-123"),
+                                eq("analista"),
+                                eq(OCCURRED_FROM),
+                                eq(OCCURRED_TO),
+                                any(Pageable.class)))
+                                .thenReturn(new PageImpl<>(
+                                                events,
+                                                org.springframework.data.domain.PageRequest.of(
+                                                                0,
+                                                                AssetAuditQueryService.MAX_EXPORT_ROWS + 1),
+                                                0));
+
+                List<AssetAuditEntity> result = assetAuditQueryService.findForAssetExport(
+                                ASSET_ID,
+                                AssetAuditAction.ARCHIVED,
+                                "asset-request-123",
+                                "analista",
+                                OCCURRED_FROM,
+                                OCCURRED_TO);
+
+                assertEquals(events, result);
+
+                ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+                verify(assetAuditRepository).findPageByAssetIdAndOrganizationIdAndFilters(
+                                eq(ASSET_ID),
+                                eq(ORGANIZATION_ID),
+                                eq(AssetAuditAction.ARCHIVED),
+                                eq("asset-request-123"),
+                                eq("analista"),
+                                eq(OCCURRED_FROM),
+                                eq(OCCURRED_TO),
+                                pageableCaptor.capture());
+
+                assertEquals(
+                                AssetAuditQueryService.MAX_EXPORT_ROWS + 1,
+                                pageableCaptor.getValue().getPageSize());
+                assertEquals(
+                                Sort.by(
+                                                Sort.Order.asc("occurredAt"),
+                                                Sort.Order.asc("id")),
+                                pageableCaptor.getValue().getSort());
+        }
+
+        @Test
+        void deberiaRechazarLaExportacionDelActivoAlSuperarElMaximo() {
+                when(organizationContext.currentOrganizationId())
+                                .thenReturn(ORGANIZATION_ID);
+                when(assetAuditRepository.findPageByAssetIdAndOrganizationIdAndFilters(
+                                eq(ASSET_ID),
+                                eq(ORGANIZATION_ID),
+                                isNull(AssetAuditAction.class),
+                                isNull(String.class),
+                                isNull(String.class),
+                                isNull(Instant.class),
+                                isNull(Instant.class),
+                                any(Pageable.class)))
+                                .thenReturn(new PageImpl<>(
+                                                List.of(),
+                                                org.springframework.data.domain.PageRequest.of(
+                                                                0,
+                                                                AssetAuditQueryService.MAX_EXPORT_ROWS + 1),
+                                                AssetAuditQueryService.MAX_EXPORT_ROWS + 1));
+
+                AssetAuditExportLimitExceededException exception = assertThrows(
+                                AssetAuditExportLimitExceededException.class,
+                                () -> assetAuditQueryService.findForAssetExport(
+                                                ASSET_ID,
+                                                null,
+                                                null,
+                                                null,
+                                                null,
+                                                null));
+
+                assertEquals(
+                                AssetAuditQueryService.MAX_EXPORT_ROWS,
+                                exception.maximumRows());
+        }
 }

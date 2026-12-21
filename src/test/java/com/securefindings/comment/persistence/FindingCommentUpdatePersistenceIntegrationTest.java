@@ -28,9 +28,11 @@ import com.securefindings.finding.domain.Finding;
 import com.securefindings.finding.domain.FindingSeverity;
 import com.securefindings.finding.persistence.FindingEntity;
 import com.securefindings.finding.persistence.FindingRepository;
+import com.securefindings.security.WithSystemOrganization;
 
 @Testcontainers
 @SpringBootTest
+@WithSystemOrganization
 class FindingCommentUpdatePersistenceIntegrationTest {
 
         private static final UUID ORGANIZATION_ID = UUID.fromString(

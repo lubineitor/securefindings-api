@@ -344,33 +344,30 @@ Open the Keycloak administration console:
 
 http://localhost:8081/admin/
 
-The `securefindings` realm is imported automatically on the first startup.
+The `securefindings` realm is imported automatically on the first startup. After starting Keycloak, configure the protected `organization_id` user profile by running:
 
-If the `organization_id` attribute is not available in the user configuration, go to:
+```powershell
+.\scripts\configure-keycloak-user-profile.ps1
+```
 
-Realm settings → User profile → Create attribute
+The script prompts for Keycloak administrator credentials and verifies that only administrators can view or edit `organization_id`.
 
-Configure the attribute with the following values:
+#### Configure web dashboard sign-in
 
-| Property | Value |
-| :--- | :--- |
-| Attribute name | organization_id |
-| Display name | Organization ID |
-| Multivalued | No |
-| Required | No |
-| Who can edit | Admin |
-| Who can view | Admin |
+Configure the `securefindings-web` OIDC client in Keycloak:
 
-The attribute must be manageable only by users with administrative permissions in Keycloak.
+```powershell
+.\scripts\configure-keycloak-web-client.ps1
+```
 
-Users must not be allowed to change their own organization through their profile settings.
+The client uses Authorization Code with PKCE and redirects to `http://localhost:8080/`. Then create the test user and assign the required `organization_id` and roles.
 
-Within the realm:
+Within the `securefindings` realm:
 
 1. Create a test user.
 2. Set a password.
 3. Assign the `ANALYST` or `ADMIN` role.
-4. Set the `organization_id` attribute to the identifier of the local organization.
+4. Set the `organization_id` attribute to the local organization UUID:
 
 ```text
 00000000-0000-0000-0000-000000000001
@@ -496,6 +493,7 @@ Retrieve the list again to verify that the finding has been recorded successfull
 | Health check | http://localhost:8080/api/v1/health |
 | Liveness | http://localhost:8080/livez |
 | Readiness | http://localhost:8080/readyz |
+| Web dashboard | http://localhost:8080/ |
 
 Protected operations require a valid access token.
 

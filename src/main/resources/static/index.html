@@ -1,0 +1,1750 @@
+<!doctype html>
+<html lang="es">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#0b1220">
+    <title>SecureFindings · Panel</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script type="module" src="/app.js"></script>
+</head>
+
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <a class="brand" href="/" aria-label="SecureFindings, inicio">
+                <span class="brand-mark" aria-hidden="true">SF</span>
+                <span class="brand-name">SecureFindings</span>
+            </a>
+
+            <div class="sidebar-label">ESPACIO DE TRABAJO</div>
+            <nav class="navigation" aria-label="Navegación principal">
+                <a class="navigation-link active" href="#resumen">
+                    <span class="nav-icon" aria-hidden="true">◫</span>
+                    Resumen
+                </a>
+                <a class="navigation-link" href="#hallazgos">
+                    <span class="nav-icon" aria-hidden="true">⌕</span>
+                    Hallazgos
+                </a>
+                <a id="assets-navigation-link" class="navigation-link" href="#activos">
+                    <span class="nav-icon" aria-hidden="true">▣</span>
+                    Activos
+                </a>
+                <a id="organization-navigation-link" class="navigation-link" href="#organizaciones" hidden>
+                    <span class="nav-icon" aria-hidden="true">◉</span>
+                    Organizaciones
+                </a>
+            </nav>
+
+            <div class="sidebar-bottom">
+                <span class="status-dot" aria-hidden="true"></span>
+                <span>API protegida</span>
+            </div>
+        </aside>
+
+        <div class="main-column">
+            <header class="topbar">
+                <div>
+                    <div class="eyebrow">SECURITY OPERATIONS</div>
+                    <div class="topbar-title">Panel de seguridad</div>
+                </div>
+
+                <div id="connected-user" class="connected-user" hidden>
+                    <span class="status-dot" aria-hidden="true"></span>
+                    <span id="organization-name">Organización</span>
+                    <button id="logout-button" class="button button-quiet" type="button">
+                        Cerrar sesión
+                    </button>
+                </div>
+            </header>
+
+            <main>
+                <section id="login-panel" class="login-layout">
+                    <div class="login-card">
+                        <div class="login-icon" aria-hidden="true">◈</div>
+                        <p class="eyebrow">SECUREFINDINGS</p>
+                        <h1>Tu espacio de seguridad</h1>
+                        <p class="muted">
+                            Inicia sesión con Keycloak para consultar los hallazgos
+                            de tu organización.
+                        </p>
+                        <button id="login-button" class="button button-primary button-wide" type="button">
+                            Iniciar sesión
+                        </button>
+                        <p id="login-message" class="message" role="status" aria-live="polite"></p>
+                        <p class="privacy-note">
+                            La autenticación usa OIDC con PKCE. El token de acceso
+                            se mantiene en memoria durante esta sesión.
+                        </p>
+                    </div>
+                </section>
+
+                <section id="dashboard" hidden>
+                    <section id="resumen" class="page-heading">
+                        <div>
+                            <p class="eyebrow">VISTA GENERAL</p>
+                            <h1>Resumen</h1>
+                            <p class="muted">
+                                Seguimiento de los hallazgos de tu organización.
+                            </p>
+                        </div>
+                        <div class="page-heading-actions">
+                            <button id="import-findings-button" class="button button-secondary" type="button">
+                                Importar hallazgos CSV
+                            </button>
+                            <button id="create-finding-button" class="button button-primary" type="button">
+                                Nuevo hallazgo
+                            </button>
+                            <button id="refresh-button" class="button button-secondary" type="button">
+                                Actualizar
+                            </button>
+                        </div>
+                    </section>
+
+                    <div id="page-message" class="message page-message" role="status" aria-live="polite"></div>
+
+                    <dialog id="create-finding-dialog" class="create-finding-dialog"
+                        aria-labelledby="create-finding-title">
+                        <form id="create-finding-form" class="create-finding-form">
+                            <div>
+                                <p class="eyebrow">NUEVO REGISTRO</p>
+                                <h2 id="create-finding-title">Crear hallazgo</h2>
+                                <p class="muted">El hallazgo se creará en la organización de tu sesión.</p>
+                            </div>
+
+                            <label for="create-finding-name">
+                                Título
+                                <input id="create-finding-name" name="title" type="text" maxlength="200"
+                                    autocomplete="off" required>
+                            </label>
+
+                            <label for="create-finding-description">
+                                Descripción
+                                <textarea id="create-finding-description" name="description" rows="6"
+                                    maxlength="5000" required></textarea>
+                            </label>
+
+                            <label for="create-finding-asset">
+                                Activo <span class="muted">(opcional)</span>
+                                <select id="create-finding-asset" name="assetId">
+                                    <option value="">Sin activo asociado</option>
+                                </select>
+                            </label>
+
+                            <div class="create-finding-fields">
+                                <label for="create-finding-severity">
+                                    Severidad
+                                    <select id="create-finding-severity" name="severity" required>
+                                        <option value="CRITICAL">Crítica</option>
+                                        <option value="HIGH">Alta</option>
+                                        <option value="MEDIUM" selected>Media</option>
+                                        <option value="LOW">Baja</option>
+                                        <option value="INFO">Informativa</option>
+                                    </select>
+                                </label>
+
+                                <label for="create-finding-due-at">
+                                    Fecha límite <span class="muted">(opcional)</span>
+                                    <input id="create-finding-due-at" name="dueAt" type="datetime-local">
+                                </label>
+                            </div>
+
+                            <div class="create-finding-actions">
+                                <p id="create-finding-message" class="message" role="status" aria-live="polite"></p>
+                                <div>
+                                    <button id="create-finding-cancel" class="button button-secondary" type="button">
+                                        Cancelar
+                                    </button>
+                                    <button id="create-finding-submit" class="button button-primary" type="submit">
+                                        Crear hallazgo
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </dialog>
+
+                    <dialog id="edit-finding-dialog" class="create-finding-dialog"
+                        aria-labelledby="edit-finding-heading">
+                        <form id="edit-finding-form" class="create-finding-form">
+                            <div>
+                                <p class="eyebrow">EDICIÓN</p>
+                                <h2 id="edit-finding-heading">Editar hallazgo</h2>
+                                <p class="muted">Los cambios quedarán reflejados en la auditoría.</p>
+                            </div>
+
+                            <label for="edit-finding-title">
+                                Título
+                                <input id="edit-finding-title" name="title" type="text" maxlength="200"
+                                    autocomplete="off" required>
+                            </label>
+
+                            <label for="edit-finding-description">
+                                Descripción
+                                <textarea id="edit-finding-description" name="description" rows="6"
+                                    maxlength="5000" required></textarea>
+                            </label>
+
+                            <div class="create-finding-fields">
+                                <label for="edit-finding-severity">
+                                    Severidad
+                                    <select id="edit-finding-severity" name="severity" required>
+                                        <option value="CRITICAL">Crítica</option>
+                                        <option value="HIGH">Alta</option>
+                                        <option value="MEDIUM">Media</option>
+                                        <option value="LOW">Baja</option>
+                                        <option value="INFO">Informativa</option>
+                                    </select>
+                                </label>
+
+                                <label for="edit-finding-due-at">
+                                    Fecha límite <span class="muted">(opcional)</span>
+                                    <input id="edit-finding-due-at" name="dueAt" type="datetime-local">
+                                </label>
+                            </div>
+
+                            <div class="create-finding-actions">
+                                <p id="edit-finding-message" class="message" role="status" aria-live="polite"></p>
+                                <div>
+                                    <button id="edit-finding-cancel" class="button button-secondary" type="button">
+                                        Cancelar
+                                    </button>
+                                    <button id="edit-finding-submit" class="button button-primary" type="submit">
+                                        Guardar cambios
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </dialog>
+
+                    <dialog id="csv-import-dialog" class="create-finding-dialog csv-import-dialog"
+                        aria-labelledby="csv-import-heading">
+                        <form id="csv-import-form" class="create-finding-form">
+                            <div>
+                                <p class="eyebrow">IMPORTACIÓN CSV</p>
+                                <h2 id="csv-import-heading">Importar datos</h2>
+                                <p id="csv-import-description" class="muted"></p>
+                            </div>
+
+                            <label for="csv-import-file">
+                                Archivo CSV UTF-8
+                                <input id="csv-import-file" name="file" type="file" accept=".csv,text/csv"
+                                    required>
+                            </label>
+
+                            <div class="csv-import-template">
+                                <p class="muted">
+                                    Máximo 5 MiB y 1.000 filas. La validación previa no guarda cambios.
+                                </p>
+                                <button id="csv-import-template-button" class="button button-quiet" type="button">
+                                    Descargar plantilla
+                                </button>
+                            </div>
+
+                            <div id="csv-import-summary" class="csv-import-summary" role="status"
+                                aria-live="polite" hidden></div>
+
+                            <section id="csv-import-errors" class="csv-import-errors" aria-labelledby="csv-import-errors-heading"
+                                hidden>
+                                <h3 id="csv-import-errors-heading">Errores de validación</h3>
+                                <ul id="csv-import-errors-list"></ul>
+                            </section>
+
+                            <div class="create-finding-actions csv-import-actions">
+                                <p id="csv-import-message" class="message" role="status" aria-live="polite"></p>
+                                <div>
+                                    <button id="csv-import-cancel" class="button button-secondary" type="button">
+                                        Cerrar
+                                    </button>
+                                    <button id="csv-import-validate" class="button button-secondary" type="submit">
+                                        Validar archivo
+                                    </button>
+                                    <button id="csv-import-commit" class="button button-primary" type="button" hidden>
+                                        Importar filas
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </dialog>
+
+                    <dialog id="asset-dialog" class="create-finding-dialog" aria-labelledby="asset-dialog-heading">
+                        <form id="asset-form" class="create-finding-form">
+                            <div>
+                                <p id="asset-dialog-eyebrow" class="eyebrow">INVENTARIO</p>
+                                <h2 id="asset-dialog-heading">Crear activo</h2>
+                                <p class="muted">El activo quedará asociado a la organización de tu sesión.</p>
+                            </div>
+
+                            <label for="asset-name">
+                                Nombre
+                                <input id="asset-name" name="name" type="text" maxlength="150" required>
+                            </label>
+
+                            <label for="asset-identifier">
+                                Identificador
+                                <input id="asset-identifier" name="identifier" type="text" maxlength="255"
+                                    placeholder="Dominio, hostname o referencia interna" required>
+                            </label>
+
+                            <div class="create-finding-fields">
+                                <label for="asset-type">
+                                    Tipo
+                                    <select id="asset-type" name="type" required>
+                                        <option value="APPLICATION">Aplicación</option>
+                                        <option value="API">API</option>
+                                        <option value="SERVER">Servidor</option>
+                                        <option value="DATABASE">Base de datos</option>
+                                        <option value="REPOSITORY">Repositorio</option>
+                                        <option value="OTHER">Otro</option>
+                                    </select>
+                                </label>
+
+                                <label for="asset-environment">
+                                    Entorno
+                                    <select id="asset-environment" name="environment" required>
+                                        <option value="PRODUCTION">Producción</option>
+                                        <option value="STAGING">Preproducción</option>
+                                        <option value="TEST">Pruebas</option>
+                                        <option value="DEVELOPMENT">Desarrollo</option>
+                                        <option value="OTHER">Otro</option>
+                                    </select>
+                                </label>
+
+                                <label for="asset-criticality">
+                                    Criticidad
+                                    <select id="asset-criticality" name="criticality" required>
+                                        <option value="CRITICAL">Crítica</option>
+                                        <option value="HIGH">Alta</option>
+                                        <option value="MEDIUM" selected>Media</option>
+                                        <option value="LOW">Baja</option>
+                                    </select>
+                                </label>
+
+                                <label id="asset-status-field" for="asset-status" hidden>
+                                    Estado
+                                    <select id="asset-status" name="status">
+                                        <option value="ACTIVE">Activo</option>
+                                        <option value="ARCHIVED">Archivado</option>
+                                    </select>
+                                </label>
+                            </div>
+
+                            <div class="create-finding-actions">
+                                <p id="asset-form-message" class="message" role="status" aria-live="polite"></p>
+                                <div>
+                                    <button id="asset-form-cancel" class="button button-secondary" type="button">
+                                        Cancelar
+                                    </button>
+                                    <button id="asset-form-submit" class="button button-primary" type="submit">
+                                        Crear activo
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </dialog>
+
+                    <dialog id="bulk-asset-dialog" class="create-finding-dialog bulk-asset-dialog"
+                        aria-labelledby="bulk-asset-dialog-heading"
+                        aria-describedby="bulk-asset-dialog-description">
+                        <form id="bulk-asset-form" class="create-finding-form">
+                            <div>
+                                <p class="eyebrow">INVENTARIO</p>
+                                <h2 id="bulk-asset-dialog-heading">Actualizar activos</h2>
+                                <p id="bulk-asset-dialog-description" class="muted"></p>
+                            </div>
+
+                            <p id="bulk-asset-message" class="message" role="status" aria-live="polite"></p>
+                            <div class="create-finding-actions">
+                                <span></span>
+                                <div>
+                                    <button id="bulk-asset-cancel" class="button button-secondary" type="button">
+                                        Cancelar
+                                    </button>
+                                    <button id="bulk-asset-submit" class="button button-primary" type="submit">
+                                        Confirmar
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </dialog>
+
+                    <dialog id="bulk-finding-dialog" class="create-finding-dialog bulk-finding-dialog"
+                        aria-labelledby="bulk-finding-dialog-heading"
+                        aria-describedby="bulk-finding-dialog-description">
+                        <form id="bulk-finding-form" class="create-finding-form">
+                            <div>
+                                <p class="eyebrow">ACCIONES MASIVAS</p>
+                                <h2 id="bulk-finding-dialog-heading">Actualizar hallazgos</h2>
+                                <p id="bulk-finding-dialog-description" class="muted"></p>
+                            </div>
+
+                            <label id="bulk-finding-status-field" for="bulk-finding-status" hidden>
+                                Estado destino
+                                <select id="bulk-finding-status" name="status">
+                                    <option value="">Selecciona un estado</option>
+                                </select>
+                            </label>
+
+                            <label id="bulk-finding-reason-field" for="bulk-finding-reason" hidden>
+                                Motivo <span class="muted">(opcional)</span>
+                                <textarea id="bulk-finding-reason" name="reason" rows="4" maxlength="1000"
+                                    aria-describedby="bulk-finding-reason-hint"></textarea>
+                                <span id="bulk-finding-reason-hint" class="muted">
+                                    Si se indica, debe tener entre 10 y 500 caracteres.
+                                </span>
+                            </label>
+
+                            <label id="bulk-finding-due-at-field" for="bulk-finding-due-at" hidden>
+                                Fecha límite
+                                <input id="bulk-finding-due-at" name="dueAt" type="datetime-local" required>
+                            </label>
+
+                            <p id="bulk-finding-message" class="message" role="status" aria-live="polite"></p>
+                            <div class="create-finding-actions">
+                                <span></span>
+                                <div>
+                                    <button id="bulk-finding-cancel" class="button button-secondary" type="button">
+                                        Cancelar
+                                    </button>
+                                    <button id="bulk-finding-submit" class="button button-primary" type="submit"
+                                        disabled>
+                                        Aplicar cambios
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </dialog>
+
+                    <dialog id="comment-history-dialog"
+                        class="create-finding-dialog comment-history-dialog"
+                        aria-labelledby="comment-history-heading"
+                        aria-describedby="comment-history-caption">
+                        <div class="comment-history-dialog-content">
+                            <div class="comment-history-dialog-heading">
+                                <div>
+                                    <p class="eyebrow">TRAZABILIDAD</p>
+                                    <h2 id="comment-history-heading">Historial del comentario</h2>
+                                    <p id="comment-history-caption" class="muted"></p>
+                                </div>
+                                <button id="comment-history-close" class="button button-quiet" type="button">
+                                    Cerrar
+                                </button>
+                            </div>
+
+                            <p class="muted comment-history-note">
+                                Las revisiones se muestran en orden cronológico. El contenido se puede exportar a CSV.
+                            </p>
+                            <div id="comment-history-list" class="comment-history-list" aria-live="polite">
+                                <p class="comment-history-empty muted">
+                                    Abre el historial de un comentario editado.
+                                </p>
+                            </div>
+
+                            <div class="detail-list-pagination comment-history-pagination">
+                                <button id="comment-history-previous-page" class="button button-secondary"
+                                    type="button" disabled>
+                                    Anterior
+                                </button>
+                                <span id="comment-history-page-label" class="muted">Página 1 de 1</span>
+                                <button id="comment-history-next-page" class="button button-secondary"
+                                    type="button" disabled>
+                                    Siguiente
+                                </button>
+                            </div>
+
+                            <div class="comment-history-footer">
+                                <p id="comment-history-message" class="message" role="status"
+                                    aria-live="polite"></p>
+                                <button id="comment-history-export-button" class="button button-secondary"
+                                    type="button" disabled>
+                                    Exportar CSV
+                                </button>
+                            </div>
+                        </div>
+                    </dialog>
+
+                    <section id="finding-detail" class="finding-detail-view" hidden aria-labelledby="detail-title">
+                        <div class="detail-toolbar">
+                            <button id="detail-back-button" class="button button-secondary" type="button">
+                                ← Volver a hallazgos
+                            </button>
+                        </div>
+
+                        <p id="detail-message" class="message detail-message" role="status" aria-live="polite"></p>
+
+                        <article class="panel detail-main-panel">
+                            <div class="panel-heading detail-main-heading">
+                                <div>
+                                    <p class="eyebrow">DETALLE DEL HALLAZGO</p>
+                                    <h2 id="detail-title">Cargando hallazgo…</h2>
+                                </div>
+                                <div class="detail-main-controls">
+                                    <button id="edit-finding-button" class="button button-secondary" type="button"
+                                        disabled>
+                                        Editar detalles
+                                    </button>
+                                    <div id="detail-badges" class="detail-badges"></div>
+                                </div>
+                            </div>
+
+                            <div class="detail-metadata">
+                                <div>
+                                    <span>Creado</span>
+                                    <strong id="detail-created-at">—</strong>
+                                </div>
+                                <div>
+                                    <span>Actualizado</span>
+                                    <strong id="detail-updated-at">—</strong>
+                                </div>
+                                <div>
+                                    <span>Fecha límite</span>
+                                    <strong id="detail-due-at">—</strong>
+                                </div>
+                                <div>
+                                    <span>Activo asociado</span>
+                                    <strong id="detail-asset-id">—</strong>
+                                </div>
+                            </div>
+
+                            <section class="detail-status-section" aria-labelledby="asset-link-heading">
+                                <div>
+                                    <h3 id="asset-link-heading">Gestionar activo vinculado</h3>
+                                    <p class="muted">
+                                        Selecciona un activo disponible o elige «Sin activo asociado» para quitarlo.
+                                    </p>
+                                </div>
+
+                                <form id="asset-link-form" class="status-form">
+                                    <label for="asset-link-select">
+                                        Activo
+                                        <select id="asset-link-select" name="assetId" disabled>
+                                            <option value="">Sin activo asociado</option>
+                                        </select>
+                                    </label>
+
+                                    <div class="status-form-actions">
+                                        <p id="asset-link-message" class="message" role="status" aria-live="polite"></p>
+                                        <button id="asset-link-submit" class="button button-primary" type="submit"
+                                            disabled>
+                                            Guardar asociación
+                                        </button>
+                                    </div>
+                                </form>
+                            </section>
+
+                            <section class="detail-status-section" aria-labelledby="status-form-heading">
+                                <div>
+                                    <h3 id="status-form-heading">Actualizar estado</h3>
+                                    <p class="muted">
+                                        El cambio quedará registrado en la auditoría del hallazgo.
+                                    </p>
+                                </div>
+
+                                <form id="status-form" class="status-form">
+                                    <label for="status-select">
+                                        Nuevo estado
+                                        <select id="status-select" name="status" required>
+                                            <option value="" selected disabled>Selecciona un estado</option>
+                                        </select>
+                                    </label>
+
+                                    <label for="status-reason">
+                                        Motivo <span class="muted">(opcional; entre 10 y 500 caracteres)</span>
+                                        <textarea id="status-reason" name="reason" rows="3" maxlength="500"
+                                            placeholder="Explica el cambio de estado si quieres añadir contexto."></textarea>
+                                    </label>
+
+                                    <div class="status-form-actions">
+                                        <p id="status-message" class="message" role="status" aria-live="polite"></p>
+                                        <button id="status-submit-button" class="button button-primary" type="submit"
+                                            disabled>
+                                            Actualizar estado
+                                        </button>
+                                    </div>
+                                </form>
+                            </section>
+
+                            <section class="detail-description-section" aria-labelledby="detail-description-heading">
+                                <h3 id="detail-description-heading">Descripción</h3>
+                                <p id="detail-description" class="detail-description"></p>
+                            </section>
+                        </article>
+
+                        <div class="detail-columns">
+                            <section class="panel detail-panel" aria-labelledby="audit-heading">
+                                <div class="panel-heading">
+                                    <div>
+                                        <p class="eyebrow">TRAZABILIDAD</p>
+                                        <h2 id="audit-heading">Actividad</h2>
+                                    </div>
+                                </div>
+                                <ol id="audit-list" class="activity-list"></ol>
+                                <div class="detail-list-pagination">
+                                    <button id="audit-previous-page" class="button button-secondary" type="button">
+                                        Más antiguos
+                                    </button>
+                                    <span id="audit-page-label" class="muted">Página 1 de 1</span>
+                                    <button id="audit-next-page" class="button button-secondary" type="button">
+                                        Más recientes
+                                    </button>
+                                </div>
+                            </section>
+
+                            <section class="panel detail-panel" aria-labelledby="comments-heading">
+                                <div class="panel-heading comments-heading">
+                                    <div>
+                                        <p class="eyebrow">COLABORACIÓN</p>
+                                        <h2 id="comments-heading">Comentarios</h2>
+                                    </div>
+                                    <span id="comments-count" class="muted">0 comentarios</span>
+                                </div>
+
+                                <form id="comment-form" class="comment-form">
+                                    <label for="comment-input">Añadir comentario</label>
+                                    <textarea id="comment-input" name="content" rows="4" maxlength="5000"
+                                        placeholder="Comparte una actualización o una nota para tu equipo."
+                                        required></textarea>
+                                    <div class="comment-form-actions">
+                                        <p id="comment-message" class="message" role="status" aria-live="polite"></p>
+                                        <button id="comment-submit-button" class="button button-primary" type="submit">
+                                            Publicar
+                                        </button>
+                                    </div>
+                                </form>
+
+                                <div id="comments-list" class="comments-list" aria-live="polite"></div>
+                                <div class="detail-list-pagination">
+                                    <button id="comments-previous-page" class="button button-secondary" type="button">
+                                        Más antiguos
+                                    </button>
+                                    <span id="comments-page-label" class="muted">Página 1 de 1</span>
+                                    <button id="comments-next-page" class="button button-secondary" type="button">
+                                        Más recientes
+                                    </button>
+                                </div>
+                            </section>
+                        </div>
+                    </section>
+
+                    <section class="summary-grid" aria-label="Resumen de hallazgos">
+                        <article class="summary-card summary-card-total">
+                            <div class="summary-card-label">Total de hallazgos</div>
+                            <div id="total-findings" class="summary-card-value">—</div>
+                            <div class="summary-card-caption">En la organización actual</div>
+                        </article>
+                        <article class="summary-card">
+                            <div class="summary-card-label">Abiertos</div>
+                            <div id="open-findings" class="summary-card-value">—</div>
+                            <div class="summary-card-caption">Pendientes de revisión</div>
+                        </article>
+                        <article class="summary-card">
+                            <div class="summary-card-label">En curso</div>
+                            <div id="in-progress-findings" class="summary-card-value">—</div>
+                            <div class="summary-card-caption">Con trabajo iniciado</div>
+                        </article>
+                        <article class="summary-card">
+                            <div class="summary-card-label">Resueltos</div>
+                            <div id="resolved-findings" class="summary-card-value">—</div>
+                            <div class="summary-card-caption">Cerrados correctamente</div>
+                        </article>
+                    </section>
+
+                    <section id="overdue-panel" class="panel overdue-panel" aria-labelledby="overdue-heading">
+                        <div class="panel-heading overdue-heading">
+                            <div>
+                                <p class="eyebrow">PRIORIZACIÓN</p>
+                                <h2 id="overdue-heading">Hallazgos vencidos</h2>
+                                <p id="overdue-caption" class="muted">
+                                    Hallazgos abiertos o en curso con fecha límite alcanzada o superada.
+                                </p>
+                            </div>
+                            <div class="overdue-controls">
+                                <button id="overdue-refresh-button" class="button button-secondary" type="button">
+                                    Actualizar
+                                </button>
+                                <button id="overdue-export-button" class="button button-secondary" type="button">
+                                    Exportar CSV
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="overdue-overview">
+                            <div class="overdue-total-card">
+                                <span>Vencidos</span>
+                                <strong id="overdue-total">—</strong>
+                            </div>
+                            <div id="overdue-status-summary" class="overdue-summary-badges"
+                                aria-label="Hallazgos vencidos por estado">
+                                <span>Abiertos: —</span>
+                                <span>En curso: —</span>
+                            </div>
+                            <div id="overdue-severity-summary" class="overdue-summary-badges"
+                                aria-label="Hallazgos vencidos por severidad">
+                                <span>Crítica: —</span>
+                                <span>Alta: —</span>
+                                <span>Media: —</span>
+                                <span>Baja: —</span>
+                                <span>Informativa: —</span>
+                            </div>
+                        </div>
+
+                        <div class="table-wrap">
+                            <table class="overdue-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Hallazgo</th>
+                                        <th scope="col">Activo</th>
+                                        <th scope="col">Fecha límite</th>
+                                        <th scope="col">Severidad</th>
+                                        <th scope="col">Estado</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="overdue-table-body">
+                                    <tr>
+                                        <td colspan="5" class="table-empty">
+                                            Inicia sesión para consultar los hallazgos vencidos.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="pagination">
+                            <span id="overdue-page-label" class="muted">Página 1 de 1</span>
+                            <div class="pagination-actions">
+                                <button id="overdue-previous-page" class="button button-secondary" type="button"
+                                    disabled>Anterior</button>
+                                <button id="overdue-next-page" class="button button-secondary" type="button"
+                                    disabled>Siguiente</button>
+                            </div>
+                        </div>
+                        <p id="overdue-message" class="message overdue-message" role="status"
+                            aria-live="polite"></p>
+                    </section>
+
+                    <section id="due-soon-panel" class="panel due-soon-panel" aria-labelledby="due-soon-heading">
+                        <div class="panel-heading due-soon-heading">
+                            <div>
+                                <p class="eyebrow">PRIORIZACIÓN</p>
+                                <h2 id="due-soon-heading">Próximos a vencer</h2>
+                                <p id="due-soon-caption" class="muted">
+                                    Hallazgos abiertos o en curso con fecha límite durante los próximos 7 días.
+                                </p>
+                            </div>
+                            <div class="due-soon-controls">
+                                <label for="due-soon-days">
+                                    Periodo
+                                    <select id="due-soon-days" name="days">
+                                        <option value="7" selected>7 días</option>
+                                        <option value="14">14 días</option>
+                                        <option value="30">30 días</option>
+                                        <option value="60">60 días</option>
+                                        <option value="90">90 días</option>
+                                    </select>
+                                </label>
+                                <button id="due-soon-refresh" class="button button-secondary" type="button">
+                                    Actualizar
+                                </button>
+                                <button id="due-soon-export-button" class="button button-secondary" type="button">
+                                    Exportar CSV
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="due-soon-overview">
+                            <div class="due-soon-total-card">
+                                <span>En el periodo</span>
+                                <strong id="due-soon-total">—</strong>
+                            </div>
+                            <div class="due-soon-status-summary" aria-label="Hallazgos por estado">
+                                <span id="due-soon-open">Abiertos: —</span>
+                                <span id="due-soon-in-progress">En curso: —</span>
+                            </div>
+                        </div>
+
+                        <ul id="due-soon-list" class="due-soon-list" aria-live="polite">
+                            <li class="due-soon-empty">Cargando vencimientos…</li>
+                        </ul>
+                        <div class="due-soon-pagination">
+                            <span id="due-soon-page-label" class="muted">Página 1 de 1</span>
+                            <div>
+                                <button id="due-soon-previous-page" class="button button-secondary" type="button"
+                                    disabled>Anterior</button>
+                                <button id="due-soon-next-page" class="button button-secondary" type="button"
+                                    disabled>Siguiente</button>
+                            </div>
+                        </div>
+                        <p id="due-soon-message" class="message due-soon-message" role="status"
+                            aria-live="polite"></p>
+                    </section>
+
+                    <section class="content-grid">
+                        <article class="panel severity-panel">
+                            <div class="panel-heading">
+                                <div>
+                                    <p class="eyebrow">DISTRIBUCIÓN</p>
+                                    <h2>Por severidad</h2>
+                                </div>
+                                <span class="panel-icon" aria-hidden="true">▥</span>
+                            </div>
+                            <div id="severity-chart" class="severity-chart"></div>
+                        </article>
+
+                        <article class="panel organization-panel">
+                            <div class="panel-heading">
+                                <div>
+                                    <p class="eyebrow">ORGANIZACIÓN ACTUAL</p>
+                                    <h2 id="organization-heading">—</h2>
+                                </div>
+                                <span class="panel-icon" aria-hidden="true">⌂</span>
+                            </div>
+                            <div class="organization-detail">
+                                <span>Slug</span>
+                                <strong id="organization-slug">—</strong>
+                            </div>
+                            <div class="organization-detail">
+                                <span>Estado</span>
+                                <strong id="organization-status">—</strong>
+                            </div>
+                        </article>
+                    </section>
+
+                    <section id="finding-trends-panel" class="panel finding-trends-panel"
+                        aria-labelledby="finding-trends-heading">
+                        <div class="panel-heading finding-trends-heading">
+                            <div>
+                                <p class="eyebrow">ANÁLISIS TEMPORAL</p>
+                                <h2 id="finding-trends-heading">Evolución de hallazgos</h2>
+                                <p class="muted">
+                                    Consulta la creación de hallazgos por periodo UTC y severidad. El rango admite hasta 366 días.
+                                </p>
+                            </div>
+                        </div>
+
+                        <form id="finding-trend-form" class="finding-trend-filters">
+                            <label for="finding-trend-from">
+                                Desde, incluido
+                                <input id="finding-trend-from" name="from" type="date" required>
+                            </label>
+                            <label for="finding-trend-to">
+                                Hasta, incluido
+                                <input id="finding-trend-to" name="to" type="date" required>
+                            </label>
+                            <label for="finding-trend-interval">
+                                Agrupar por
+                                <select id="finding-trend-interval" name="interval">
+                                    <option value="DAY">Día</option>
+                                    <option value="WEEK">Semana</option>
+                                    <option value="MONTH">Mes</option>
+                                </select>
+                            </label>
+                            <label for="finding-trend-asset">
+                                Activo
+                                <select id="finding-trend-asset" name="assetId">
+                                    <option value="">Todos los activos</option>
+                                </select>
+                            </label>
+                            <button id="finding-trend-submit" class="button button-primary" type="submit">
+                                Actualizar gráfico
+                            </button>
+                        </form>
+
+                        <p id="finding-trend-caption" class="finding-trend-caption muted">
+                            Las fechas seleccionadas se interpretan en UTC.
+                        </p>
+                        <div id="finding-trend-legend" class="finding-trend-legend"
+                            aria-label="Leyenda de severidades"></div>
+                        <div id="finding-trend-chart" class="finding-trend-chart" aria-live="polite">
+                            <p class="finding-trend-empty">Inicia sesión para consultar la tendencia.</p>
+                        </div>
+
+                        <details class="finding-trend-data-details">
+                            <summary>Ver datos por periodo</summary>
+                            <div class="table-wrap finding-trend-data-wrap">
+                                <table class="finding-trend-data-table">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Periodo UTC</th>
+                                            <th scope="col">Total</th>
+                                            <th scope="col">Crítica</th>
+                                            <th scope="col">Alta</th>
+                                            <th scope="col">Media</th>
+                                            <th scope="col">Baja</th>
+                                            <th scope="col">Informativa</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="finding-trend-data-body">
+                                        <tr>
+                                            <td colspan="7" class="table-empty">Sin datos para mostrar.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </details>
+                        <p id="finding-trend-message" class="message finding-trend-message" role="status"
+                            aria-live="polite"></p>
+                    </section>
+
+                    <section id="hallazgos" class="panel findings-panel">
+                        <div class="panel-heading findings-heading">
+                            <div>
+                                <p class="eyebrow">SEGUIMIENTO</p>
+                                <h2>Hallazgos recientes</h2>
+                                <p id="finding-asset-filter" class="finding-asset-filter" hidden>
+                                    Activo: <strong id="finding-asset-filter-name"></strong>
+                                    <button id="clear-finding-asset-filter" class="button button-quiet" type="button">
+                                        Quitar filtro
+                                    </button>
+                                </p>
+                            </div>
+                        </div>
+
+                        <form id="filters-form" class="filters">
+                            <label class="filter-search">
+                                <span>Buscar</span>
+                                <input id="search-input" name="q" type="search" maxlength="100"
+                                    placeholder="Título o descripción">
+                            </label>
+
+                            <label>
+                                <span>Severidad</span>
+                                <select id="severity-filter" name="severity">
+                                    <option value="">Todas</option>
+                                    <option value="CRITICAL">Crítica</option>
+                                    <option value="HIGH">Alta</option>
+                                    <option value="MEDIUM">Media</option>
+                                    <option value="LOW">Baja</option>
+                                    <option value="INFO">Informativa</option>
+                                </select>
+                            </label>
+
+                            <label>
+                                <span>Estado</span>
+                                <select id="status-filter" name="status">
+                                    <option value="">Todos</option>
+                                    <option value="OPEN">Abierto</option>
+                                    <option value="IN_PROGRESS">En curso</option>
+                                    <option value="RESOLVED">Resuelto</option>
+                                    <option value="FALSE_POSITIVE">Falso positivo</option>
+                                </select>
+                            </label>
+
+                            <label>
+                                <span>Creado desde</span>
+                                <input id="created-from-filter" name="createdFrom" type="datetime-local">
+                            </label>
+
+                            <label>
+                                <span>Creado hasta</span>
+                                <input id="created-to-filter" name="createdTo" type="datetime-local">
+                            </label>
+
+                            <button class="button button-primary" type="submit">
+                                Filtrar
+                            </button>
+                            <button id="findings-export-button" class="button button-secondary" type="button">
+                                Exportar CSV
+                            </button>
+                        </form>
+
+                        <div id="bulk-actions-toolbar" class="bulk-actions-toolbar" hidden>
+                            <div class="bulk-actions-summary" aria-live="polite">
+                                <strong id="bulk-selection-count">0 hallazgos seleccionados</strong>
+                                <span id="bulk-selection-limit" class="bulk-selection-limit" hidden>
+                                    Límite máximo de 100 hallazgos por operación.
+                                </span>
+                            </div>
+                            <div class="bulk-actions-buttons">
+                                <button id="bulk-status-button" class="button button-secondary" type="button">
+                                    Cambiar estado
+                                </button>
+                                <button id="bulk-due-date-button" class="button button-secondary" type="button">
+                                    Asignar fecha límite
+                                </button>
+                                <button id="clear-bulk-selection-button" class="button button-quiet" type="button">
+                                    Limpiar selección
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="table-wrap">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th id="findings-selection-header" class="finding-selection-heading"
+                                            scope="col" hidden>
+                                            <input id="select-all-findings" class="finding-selection-checkbox"
+                                                type="checkbox" aria-label="Seleccionar todos los hallazgos de esta página">
+                                        </th>
+                                        <th scope="col">Hallazgo</th>
+                                        <th scope="col">Severidad</th>
+                                        <th scope="col">Estado</th>
+                                        <th scope="col">Creado</th>
+                                        <th scope="col">Activo</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="findings-table-body">
+                                    <tr>
+                                        <td colspan="6" class="table-empty">
+                                            Inicia sesión para cargar los hallazgos.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="pagination">
+                            <span id="pagination-label" class="muted">Página 1 de 1</span>
+                            <div class="pagination-actions">
+                                <button id="previous-page" class="button button-secondary" type="button">
+                                    Anterior
+                                </button>
+                                <button id="next-page" class="button button-secondary" type="button">
+                                    Siguiente
+                                </button>
+                            </div>
+                        </div>
+
+                        <section class="risk-ranking-section organization-audit-section"
+                            aria-labelledby="organization-audit-heading">
+                            <div class="risk-ranking-heading">
+                                <div>
+                                    <p class="eyebrow">TRAZABILIDAD</p>
+                                    <h3 id="organization-audit-heading">Auditoría de hallazgos</h3>
+                                    <p class="muted">
+                                        Consulta las operaciones de los hallazgos de tu organización, incluidos los eliminados. La exportación CSV admite hasta 1000 eventos.
+                                    </p>
+                                </div>
+                                <div class="page-heading-actions">
+                                    <button id="organization-audit-refresh-button" class="button button-secondary"
+                                        type="button">
+                                        Consultar historial
+                                    </button>
+                                    <button id="organization-audit-export-button" class="button button-secondary"
+                                        type="button">
+                                        Exportar CSV
+                                    </button>
+                                </div>
+                            </div>
+
+                            <form id="organization-audit-filters-form"
+                                class="risk-ranking-filters organization-audit-filters">
+                                <label for="organization-audit-action-filter">
+                                    Acción
+                                    <select id="organization-audit-action-filter" name="action">
+                                        <option value="">Todas</option>
+                                        <option value="CREATED">Creación</option>
+                                        <option value="UPDATED">Actualización</option>
+                                        <option value="STATUS_CHANGED">Cambio de estado</option>
+                                        <option value="DELETED">Eliminación</option>
+                                        <option value="COMMENTED">Comentario añadido</option>
+                                        <option value="COMMENT_EDITED">Comentario editado</option>
+                                    </select>
+                                </label>
+                                <label for="organization-audit-actor-filter">
+                                    Actor
+                                    <input id="organization-audit-actor-filter" name="actor" type="search"
+                                        maxlength="255" placeholder="Usuario o servicio">
+                                </label>
+                                <label for="organization-audit-request-id-filter">
+                                    ID de petición
+                                    <input id="organization-audit-request-id-filter" name="requestId" type="text"
+                                        maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,63}"
+                                        title="Usa entre 1 y 64 letras, números, puntos, guiones o guiones bajos.">
+                                </label>
+                                <label for="organization-audit-occurred-from">
+                                    Desde
+                                    <input id="organization-audit-occurred-from" name="occurredFrom"
+                                        type="datetime-local">
+                                </label>
+                                <label for="organization-audit-occurred-to">
+                                    Hasta
+                                    <input id="organization-audit-occurred-to" name="occurredTo"
+                                        type="datetime-local">
+                                </label>
+                                <button class="button button-primary" type="submit">Aplicar filtros</button>
+                            </form>
+
+                            <p class="muted organization-audit-time-note">
+                                Las fechas se interpretan en la zona horaria local y se convierten a UTC al consultar.
+                            </p>
+                            <div class="table-wrap">
+                                <table class="organization-audit-table">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Fecha</th>
+                                            <th scope="col">ID de hallazgo</th>
+                                            <th scope="col">Evento</th>
+                                            <th scope="col">Actor</th>
+                                            <th scope="col">ID de petición</th>
+                                            <th scope="col">Cambio o motivo</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="organization-audit-table-body">
+                                        <tr>
+                                            <td colspan="6" class="table-empty">
+                                                Pulsa «Consultar historial» para cargar los eventos.
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="pagination">
+                                <span id="organization-audit-pagination-label" class="muted">
+                                    Página 1 de 1
+                                </span>
+                                <div class="pagination-actions">
+                                    <button id="organization-audit-previous-page"
+                                        class="button button-secondary" type="button" disabled>
+                                        Anterior
+                                    </button>
+                                    <button id="organization-audit-next-page"
+                                        class="button button-secondary" type="button" disabled>
+                                        Siguiente
+                                    </button>
+                                </div>
+                            </div>
+                            <p id="organization-audit-message" class="message" role="status"
+                                aria-live="polite"></p>
+                        </section>
+                    </section>
+
+                    <section id="activos" class="panel assets-panel" aria-labelledby="assets-heading">
+                        <div class="panel-heading assets-heading">
+                            <div>
+                                <p class="eyebrow">INVENTARIO</p>
+                                <h2 id="assets-heading">Activos de la organización</h2>
+                                <p class="muted">Consulta los sistemas y recursos asociados a los hallazgos.</p>
+                            </div>
+                            <div class="page-heading-actions">
+                                <button id="assets-export-button" class="button button-secondary" type="button">
+                                    Exportar CSV
+                                </button>
+                                <button id="import-assets-button" class="button button-secondary" type="button" hidden>
+                                    Importar activos CSV
+                                </button>
+                                <button id="create-asset-button" class="button button-primary" type="button" hidden>
+                                    Nuevo activo
+                                </button>
+                            </div>
+                        </div>
+
+                        <p id="assets-read-only-note" class="assets-read-only-note muted" hidden>
+                            Puedes consultar el inventario; la creación, edición e importación están disponibles para el rol ADMIN.
+                        </p>
+
+                        <form id="assets-summary-filters-form" class="asset-summary-filters">
+                            <div class="asset-summary-filter-intro">
+                                <p class="eyebrow">RESUMEN TEMPORAL</p>
+                                <strong>Filtrar por fecha de creación</strong>
+                            </div>
+                            <label for="assets-summary-created-from">
+                                Creado desde
+                                <input id="assets-summary-created-from" name="createdFrom"
+                                    type="datetime-local">
+                            </label>
+                            <label for="assets-summary-created-to">
+                                Creado hasta
+                                <input id="assets-summary-created-to" name="createdTo"
+                                    type="datetime-local">
+                            </label>
+                            <div class="asset-summary-filter-actions">
+                                <button class="button button-primary" type="submit">
+                                    Actualizar resumen
+                                </button>
+                                <button id="assets-summary-clear-button" class="button button-quiet"
+                                    type="button">
+                                    Quitar fechas
+                                </button>
+                            </div>
+                        </form>
+                        <p id="assets-summary-caption" class="asset-summary-caption muted" role="status"
+                            aria-live="polite">
+                            El resumen abarca todas las fechas de creación. El rango no modifica el listado.
+                        </p>
+                        <p id="assets-summary-message" class="message asset-summary-message" role="status"
+                            aria-live="polite"></p>
+
+                        <div class="asset-summary-grid" aria-label="Resumen del inventario">
+                            <article class="asset-summary-card">
+                                <span>Total</span>
+                                <strong id="assets-total">—</strong>
+                            </article>
+                            <article class="asset-summary-card">
+                                <span>Activos</span>
+                                <strong id="assets-active">—</strong>
+                            </article>
+                            <article class="asset-summary-card">
+                                <span>Archivados</span>
+                                <strong id="assets-archived">—</strong>
+                            </article>
+                        </div>
+
+                        <section class="risk-ranking-section" aria-labelledby="risk-ranking-heading">
+                            <div class="risk-ranking-heading">
+                                <div>
+                                    <p class="eyebrow">PRIORIZACIÓN</p>
+                                    <h3 id="risk-ranking-heading">Ranking de riesgo</h3>
+                                    <p class="muted">
+                                        Recursos activos ordenados por número de hallazgos abiertos y severidad.
+                                    </p>
+                                </div>
+                                <button id="risk-ranking-export-button" class="button button-secondary" type="button">
+                                    Exportar CSV
+                                </button>
+                            </div>
+
+                            <form id="risk-ranking-filters-form" class="risk-ranking-filters">
+                                <label for="risk-ranking-environment">
+                                    Entorno
+                                    <select id="risk-ranking-environment" name="environment">
+                                        <option value="">Todos</option>
+                                        <option value="PRODUCTION">Producción</option>
+                                        <option value="STAGING">Preproducción</option>
+                                        <option value="TEST">Pruebas</option>
+                                        <option value="DEVELOPMENT">Desarrollo</option>
+                                        <option value="OTHER">Otro</option>
+                                    </select>
+                                </label>
+                                <label for="risk-ranking-criticality">
+                                    Criticidad del activo
+                                    <select id="risk-ranking-criticality" name="criticality">
+                                        <option value="">Todas</option>
+                                        <option value="CRITICAL">Crítica</option>
+                                        <option value="HIGH">Alta</option>
+                                        <option value="MEDIUM">Media</option>
+                                        <option value="LOW">Baja</option>
+                                    </select>
+                                </label>
+                                <button class="button button-primary" type="submit">Aplicar</button>
+                            </form>
+
+                            <div class="table-wrap">
+                                <table class="risk-ranking-table">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Posición</th>
+                                            <th scope="col">Activo</th>
+                                            <th scope="col">Criticidad</th>
+                                            <th scope="col">Abiertos</th>
+                                            <th scope="col">Críticos</th>
+                                            <th scope="col">Altos</th>
+                                            <th scope="col">Medios</th>
+                                            <th scope="col">Bajos</th>
+                                            <th scope="col">Acción</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="risk-ranking-table-body">
+                                        <tr>
+                                            <td colspan="9" class="table-empty">
+                                                Abre Activos para calcular el ranking.
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="pagination risk-ranking-pagination">
+                                <span id="risk-ranking-page-label" class="muted">Página 1 de 1</span>
+                                <div class="pagination-actions">
+                                    <button id="risk-ranking-previous-page" class="button button-secondary"
+                                        type="button" disabled>Anterior</button>
+                                    <button id="risk-ranking-next-page" class="button button-secondary"
+                                        type="button" disabled>Siguiente</button>
+                                </div>
+                            </div>
+                            <p id="risk-ranking-message" class="message risk-ranking-message"
+                                role="status" aria-live="polite"></p>
+                        </section>
+
+                        <form id="assets-filters-form" class="asset-filters">
+                            <label class="asset-filter-search">
+                                <span>Buscar</span>
+                                <input id="assets-search" name="q" type="search" maxlength="100"
+                                    placeholder="Nombre o identificador">
+                            </label>
+                            <label>
+                                <span>Tipo</span>
+                                <select id="assets-type-filter" name="type">
+                                    <option value="">Todos</option>
+                                    <option value="APPLICATION">Aplicación</option>
+                                    <option value="API">API</option>
+                                    <option value="SERVER">Servidor</option>
+                                    <option value="DATABASE">Base de datos</option>
+                                    <option value="REPOSITORY">Repositorio</option>
+                                    <option value="OTHER">Otro</option>
+                                </select>
+                            </label>
+                            <label>
+                                <span>Entorno</span>
+                                <select id="assets-environment-filter" name="environment">
+                                    <option value="">Todos</option>
+                                    <option value="PRODUCTION">Producción</option>
+                                    <option value="STAGING">Preproducción</option>
+                                    <option value="TEST">Pruebas</option>
+                                    <option value="DEVELOPMENT">Desarrollo</option>
+                                    <option value="OTHER">Otro</option>
+                                </select>
+                            </label>
+                            <label>
+                                <span>Criticidad</span>
+                                <select id="assets-criticality-filter" name="criticality">
+                                    <option value="">Todas</option>
+                                    <option value="CRITICAL">Crítica</option>
+                                    <option value="HIGH">Alta</option>
+                                    <option value="MEDIUM">Media</option>
+                                    <option value="LOW">Baja</option>
+                                </select>
+                            </label>
+                            <label>
+                                <span>Estado</span>
+                                <select id="assets-status-filter" name="status">
+                                    <option value="">Todos</option>
+                                    <option value="ACTIVE">Activo</option>
+                                    <option value="ARCHIVED">Archivado</option>
+                                </select>
+                            </label>
+                            <button class="button button-primary" type="submit">Filtrar</button>
+                        </form>
+
+                        <div id="bulk-asset-actions-toolbar" class="bulk-actions-toolbar" hidden>
+                            <div class="bulk-actions-summary" aria-live="polite">
+                                <strong id="bulk-asset-selection-count">0 activos seleccionados</strong>
+                                <span id="bulk-asset-selection-limit" class="bulk-selection-limit" hidden>
+                                    Límite máximo de 100 activos por operación.
+                                </span>
+                            </div>
+                            <div class="bulk-actions-buttons">
+                                <button id="bulk-archive-assets-button" class="button button-secondary" type="button">
+                                    Archivar
+                                </button>
+                                <button id="bulk-activate-assets-button" class="button button-secondary" type="button">
+                                    Reactivar
+                                </button>
+                                <button id="clear-bulk-asset-selection-button" class="button button-quiet" type="button">
+                                    Limpiar selección
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="table-wrap">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th id="assets-selection-header" class="asset-selection-heading"
+                                            scope="col" hidden>
+                                            <input id="select-all-assets" class="asset-selection-checkbox"
+                                                type="checkbox" aria-label="Seleccionar todos los activos de esta página">
+                                        </th>
+                                        <th scope="col">Activo</th>
+                                        <th scope="col">Tipo</th>
+                                        <th scope="col">Entorno</th>
+                                        <th scope="col">Criticidad</th>
+                                        <th scope="col">Estado</th>
+                                        <th scope="col">Actualizado</th>
+                                        <th scope="col">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="assets-table-body">
+                                    <tr>
+                                        <td colspan="8" class="table-empty">Abre Activos para cargar el inventario.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="pagination">
+                            <span id="assets-pagination-label" class="muted">Página 1 de 1</span>
+                            <div class="pagination-actions">
+                                <button id="assets-previous-page" class="button button-secondary" type="button"
+                                    disabled>Anterior</button>
+                                <button id="assets-next-page" class="button button-secondary" type="button"
+                                    disabled>Siguiente</button>
+                            </div>
+                        </div>
+                        <p id="assets-message" class="message assets-message" role="status" aria-live="polite"></p>
+
+                        <section id="asset-audit-section" class="risk-ranking-section asset-audit-section"
+                            aria-labelledby="asset-audit-heading">
+                            <div class="risk-ranking-heading">
+                                <div>
+                                    <p class="eyebrow">TRAZABILIDAD</p>
+                                    <h3 id="asset-audit-heading">Auditoría del inventario</h3>
+                                    <p id="asset-audit-description" class="muted">
+                                        Consulta quién cambió los activos y cuándo. Los resultados respetan la organización de tu sesión. La exportación CSV admite hasta 1000 eventos.
+                                    </p>
+                                    <p id="asset-audit-scope" class="muted" hidden></p>
+                                </div>
+                                <div class="page-heading-actions">
+                                    <button id="asset-audit-global-button" class="button button-secondary"
+                                        type="button" hidden>
+                                        Volver al historial global
+                                    </button>
+                                    <button id="asset-audit-refresh-button" class="button button-secondary"
+                                        type="button">
+                                        Consultar historial
+                                    </button>
+                                    <button id="asset-audit-export-button" class="button button-secondary"
+                                        type="button">
+                                        Exportar CSV
+                                    </button>
+                                </div>
+                            </div>
+
+                            <form id="asset-audit-filters-form" class="risk-ranking-filters asset-audit-filters">
+                                <label for="asset-audit-action-filter">
+                                    Acción
+                                    <select id="asset-audit-action-filter" name="action">
+                                        <option value="">Todas</option>
+                                        <option value="CREATED">Creación</option>
+                                        <option value="UPDATED">Actualización</option>
+                                        <option value="ARCHIVED">Archivado</option>
+                                        <option value="RESTORED">Reactivación</option>
+                                        <option value="DELETED">Eliminación</option>
+                                    </select>
+                                </label>
+                                <label for="asset-audit-actor-filter">
+                                    Actor
+                                    <input id="asset-audit-actor-filter" name="actor" type="search"
+                                        maxlength="255" placeholder="Usuario o servicio">
+                                </label>
+                                <label for="asset-audit-request-id-filter">
+                                    ID de petición
+                                    <input id="asset-audit-request-id-filter" name="requestId" type="text"
+                                        maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,63}"
+                                        title="Usa entre 1 y 64 letras, números, puntos, guiones o guiones bajos.">
+                                </label>
+                                <label for="asset-audit-occurred-from">
+                                    Desde
+                                    <input id="asset-audit-occurred-from" name="occurredFrom"
+                                        type="datetime-local">
+                                </label>
+                                <label for="asset-audit-occurred-to">
+                                    Hasta
+                                    <input id="asset-audit-occurred-to" name="occurredTo"
+                                        type="datetime-local">
+                                </label>
+                                <button class="button button-primary" type="submit">Aplicar filtros</button>
+                            </form>
+
+                            <div class="table-wrap">
+                                <table class="asset-audit-table">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Fecha</th>
+                                            <th scope="col">Activo</th>
+                                            <th scope="col">Evento</th>
+                                            <th scope="col">Actor</th>
+                                            <th scope="col">ID de petición</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="asset-audit-table-body">
+                                        <tr>
+                                            <td colspan="5" class="table-empty">
+                                                Pulsa «Consultar historial» para cargar los eventos.
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="pagination">
+                                <span id="asset-audit-pagination-label" class="muted">Página 1 de 1</span>
+                                <div class="pagination-actions">
+                                    <button id="asset-audit-previous-page" class="button button-secondary"
+                                        type="button" disabled>Anterior</button>
+                                    <button id="asset-audit-next-page" class="button button-secondary"
+                                        type="button" disabled>Siguiente</button>
+                                </div>
+                            </div>
+                            <p id="asset-audit-message" class="message" role="status" aria-live="polite"></p>
+                        </section>
+                    </section>
+
+                    <section id="organizaciones" class="panel organization-admin-panel" hidden
+                        aria-labelledby="organization-directory-heading">
+                        <div class="panel-heading">
+                            <div>
+                                <p class="eyebrow">ADMINISTRACIÓN GLOBAL</p>
+                                <h2 id="organization-directory-heading">Organizaciones</h2>
+                                <p class="muted">
+                                    Busca organizaciones, actualiza su nombre y gestiona su estado. Las suspensiones y reactivaciones quedan registradas con su motivo.
+                                </p>
+                            </div>
+                            <div class="page-heading-actions">
+                                <button id="organization-create-button" class="button button-primary" type="button">
+                                    Nueva organización
+                                </button>
+                                <button id="organization-directory-refresh-button" class="button button-secondary"
+                                    type="button">
+                                    Actualizar
+                                </button>
+                            </div>
+                        </div>
+
+                        <form id="organization-directory-filters-form"
+                            class="asset-filters organization-directory-filters">
+                            <label class="asset-filter-search" for="organization-directory-search">
+                                Nombre o slug
+                                <input id="organization-directory-search" name="q" type="search"
+                                    maxlength="100" placeholder="Buscar organización">
+                            </label>
+                            <button class="button button-primary" type="submit">Buscar</button>
+                        </form>
+
+                        <div class="table-wrap">
+                            <table class="organization-directory-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Organización</th>
+                                        <th scope="col">Creada</th>
+                                        <th scope="col">Estado</th>
+                                        <th scope="col">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="organization-directory-table-body">
+                                    <tr>
+                                        <td colspan="4" class="table-empty">
+                                            Pulsa «Actualizar» para consultar el directorio.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="pagination">
+                            <span id="organization-directory-pagination-label" class="muted">Página 1 de 1</span>
+                            <div class="pagination-actions">
+                                <button id="organization-directory-previous-page" class="button button-secondary"
+                                    type="button" disabled>Anterior</button>
+                                <button id="organization-directory-next-page" class="button button-secondary"
+                                    type="button" disabled>Siguiente</button>
+                            </div>
+                        </div>
+                        <p id="organization-directory-message" class="message" role="status"
+                            aria-live="polite"></p>
+                    </section>
+
+                    <dialog id="organization-create-dialog" class="create-finding-dialog organization-admin-dialog"
+                        aria-labelledby="organization-create-dialog-heading">
+                        <form id="organization-create-form" class="create-finding-form">
+                            <div>
+                                <p class="eyebrow">DIRECTORIO GLOBAL</p>
+                                <h2 id="organization-create-dialog-heading">Crear organización</h2>
+                                <p class="muted">
+                                    El slug será único y formará parte del identificador estable de la organización.
+                                </p>
+                            </div>
+                            <label for="organization-create-name">
+                                Nombre visible
+                                <input id="organization-create-name" name="name" type="text" maxlength="150"
+                                    autocomplete="organization" required>
+                            </label>
+                            <label for="organization-create-slug">
+                                Slug
+                                <input id="organization-create-slug" name="slug" type="text" maxlength="100"
+                                    pattern="[a-z0-9]+(?:-[a-z0-9]+)*" autocomplete="off" required
+                                    aria-describedby="organization-create-slug-help"
+                                    title="Usa letras minúsculas, números y guiones simples entre segmentos.">
+                            </label>
+                            <p id="organization-create-slug-help" class="muted organization-create-slug-help">
+                                Solo letras minúsculas sin acentos, números y guiones simples. No se permiten guiones al inicio, al final ni consecutivos.
+                            </p>
+                            <p id="organization-create-message" class="message" role="status" aria-live="polite"></p>
+                            <div class="create-finding-actions">
+                                <button id="organization-create-cancel" class="button button-secondary" type="button">
+                                    Cancelar
+                                </button>
+                                <button id="organization-create-submit" class="button button-primary" type="submit">
+                                    Crear organización
+                                </button>
+                            </div>
+                        </form>
+                    </dialog>
+
+                    <dialog id="organization-delete-dialog" class="create-finding-dialog organization-admin-dialog"
+                        aria-labelledby="organization-delete-dialog-heading">
+                        <form id="organization-delete-form" class="create-finding-form">
+                            <div>
+                                <p class="eyebrow">ACCIÓN PERMANENTE</p>
+                                <h2 id="organization-delete-dialog-heading">Eliminar organización</h2>
+                                <p id="organization-delete-description" class="muted">
+                                    El servidor solo permite eliminar organizaciones sin datos asociados. La operación es permanente.
+                                </p>
+                            </div>
+                            <p id="organization-delete-organization" class="organization-delete-target"></p>
+                            <label for="organization-delete-confirmation">
+                                Escribe el slug exacto para confirmar
+                                <input id="organization-delete-confirmation" name="slugConfirmation" type="text"
+                                    maxlength="100" autocomplete="off" required>
+                            </label>
+                            <p class="muted organization-delete-help">
+                                Si conserva hallazgos, comentarios, auditoría u otros datos relacionados, la API rechazará el borrado.
+                            </p>
+                            <p id="organization-delete-message" class="message" role="status" aria-live="polite"></p>
+                            <div class="create-finding-actions">
+                                <button id="organization-delete-cancel" class="button button-secondary" type="button">
+                                    Cancelar
+                                </button>
+                                <button id="organization-delete-submit" class="button button-danger" type="submit">
+                                    Eliminar permanentemente
+                                </button>
+                            </div>
+                        </form>
+                    </dialog>
+
+                    <dialog id="organization-name-dialog" class="create-finding-dialog organization-admin-dialog"
+                        aria-labelledby="organization-name-dialog-heading">
+                        <form id="organization-name-form" class="create-finding-form">
+                            <div>
+                                <p class="eyebrow">DIRECTORIO GLOBAL</p>
+                                <h2 id="organization-name-dialog-heading">Editar organización</h2>
+                                <p class="muted">El identificador, el slug y la fecha de creación se mantienen.</p>
+                            </div>
+                            <label for="organization-name-input">
+                                Nombre visible
+                                <input id="organization-name-input" name="name" type="text" maxlength="150"
+                                    autocomplete="off" required>
+                            </label>
+                            <p id="organization-name-message" class="message" role="status" aria-live="polite"></p>
+                            <div class="create-finding-actions">
+                                <button id="organization-name-cancel" class="button button-secondary" type="button">
+                                    Cancelar
+                                </button>
+                                <button id="organization-name-submit" class="button button-primary" type="submit">
+                                    Guardar nombre
+                                </button>
+                            </div>
+                        </form>
+                    </dialog>
+
+                    <dialog id="organization-status-dialog" class="create-finding-dialog organization-admin-dialog"
+                        aria-labelledby="organization-status-dialog-heading">
+                        <form id="organization-status-form" class="create-finding-form">
+                            <div>
+                                <p class="eyebrow">CICLO DE VIDA</p>
+                                <h2 id="organization-status-dialog-heading">Cambiar estado</h2>
+                                <p id="organization-status-dialog-description" class="muted"></p>
+                            </div>
+                            <label for="organization-status-reason">
+                                Motivo del cambio
+                                <textarea id="organization-status-reason" name="reason" rows="4" maxlength="1000"
+                                    aria-describedby="organization-status-reason-help" required></textarea>
+                            </label>
+                            <p id="organization-status-reason-help" class="muted organization-status-reason-help">
+                                Escribe entre 10 y 500 caracteres. El motivo se conservará en la auditoría.
+                            </p>
+                            <p id="organization-status-message" class="message" role="status" aria-live="polite"></p>
+                            <div class="create-finding-actions">
+                                <button id="organization-status-cancel" class="button button-secondary" type="button">
+                                    Cancelar
+                                </button>
+                                <button id="organization-status-submit" class="button button-primary" type="submit">
+                                    Confirmar cambio
+                                </button>
+                            </div>
+                        </form>
+                    </dialog>
+
+                    <dialog id="organization-status-audit-dialog"
+                        class="create-finding-dialog comment-history-dialog organization-status-audit-dialog"
+                        aria-labelledby="organization-status-audit-heading">
+                        <div class="comment-history-dialog-content">
+                            <div class="comment-history-dialog-heading">
+                                <div>
+                                    <p class="eyebrow">TRAZABILIDAD GLOBAL</p>
+                                    <h2 id="organization-status-audit-heading">Auditoría de estado</h2>
+                                    <p id="organization-status-audit-organization" class="muted"></p>
+                                </div>
+                                <button id="organization-status-audit-close" class="button button-quiet"
+                                    type="button" aria-label="Cerrar auditoría">Cerrar</button>
+                            </div>
+
+                            <form id="organization-status-audit-filters-form"
+                                class="risk-ranking-filters organization-status-audit-filters">
+                                <label for="organization-status-audit-action-filter">
+                                    Acción
+                                    <select id="organization-status-audit-action-filter" name="action">
+                                        <option value="">Todas</option>
+                                        <option value="SUSPENDED">Suspensión</option>
+                                        <option value="REACTIVATED">Reactivación</option>
+                                    </select>
+                                </label>
+                                <label for="organization-status-audit-actor-filter">
+                                    Actor
+                                    <input id="organization-status-audit-actor-filter" name="actor" type="search"
+                                        maxlength="255" placeholder="Usuario o servicio">
+                                </label>
+                                <label for="organization-status-audit-request-id-filter">
+                                    ID de petición
+                                    <input id="organization-status-audit-request-id-filter" name="requestId"
+                                        type="text" maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,63}"
+                                        title="Usa entre 1 y 64 letras, números, puntos, guiones o guiones bajos.">
+                                </label>
+                                <label for="organization-status-audit-occurred-from">
+                                    Desde
+                                    <input id="organization-status-audit-occurred-from" name="occurredFrom"
+                                        type="datetime-local">
+                                </label>
+                                <label for="organization-status-audit-occurred-to">
+                                    Hasta
+                                    <input id="organization-status-audit-occurred-to" name="occurredTo"
+                                        type="datetime-local">
+                                </label>
+                                <button class="button button-primary" type="submit">Aplicar filtros</button>
+                            </form>
+
+                            <p class="muted organization-status-audit-time-note">
+                                Las fechas se interpretan en la zona horaria local y se convierten a UTC al consultar.
+                            </p>
+                            <div class="page-heading-actions organization-status-audit-actions">
+                                <button id="organization-status-audit-refresh-button" class="button button-secondary"
+                                    type="button">Actualizar historial</button>
+                                <button id="organization-status-audit-export-button" class="button button-secondary"
+                                    type="button">Exportar CSV</button>
+                            </div>
+                            <div class="table-wrap">
+                                <table class="organization-status-audit-table">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Fecha</th>
+                                            <th scope="col">Evento</th>
+                                            <th scope="col">Actor</th>
+                                            <th scope="col">ID de petición</th>
+                                            <th scope="col">Motivo</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="organization-status-audit-table-body">
+                                        <tr>
+                                            <td colspan="5" class="table-empty">Cargando auditoría…</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="pagination">
+                                <span id="organization-status-audit-pagination-label" class="muted">Página 1 de 1</span>
+                                <div class="pagination-actions">
+                                    <button id="organization-status-audit-previous-page"
+                                        class="button button-secondary" type="button" disabled>Anterior</button>
+                                    <button id="organization-status-audit-next-page"
+                                        class="button button-secondary" type="button" disabled>Siguiente</button>
+                                </div>
+                            </div>
+                            <p id="organization-status-audit-message" class="message" role="status"
+                                aria-live="polite"></p>
+                        </div>
+                    </dialog>
+
+                    <footer class="page-footer">
+                        SecureFindings · La administración global requiere el rol ADMIN
+                    </footer>
+                </section>
+            </main>
+        </div>
+    </div>
+</body>
+
+</html>

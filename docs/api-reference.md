@@ -143,6 +143,7 @@ GET /api/v1/findings/due-soon?days=14&severity=HIGH&assetId=00000000-0000-0000-0
 | `GET` | `/api/v1/assets/export` | Exporta activos filtrados a CSV | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/assets/import/template` | Descarga la plantilla CSV de importación | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/assets/{id}/audit` | Consulta el historial paginado del activo | `ANALYST`, `ADMIN` |
+| `GET` | `/api/v1/assets/{id}/audit/export` | Exporta el historial filtrado del activo a CSV | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/assets/summary` | Resume activos por estado, tipo, entorno y criticidad | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/assets/risk-ranking` | Lista activos por hallazgos abiertos; admite filtros de entorno y criticidad | `ANALYST`, `ADMIN` |
 | `GET` | `/api/v1/assets/risk-ranking/export` | Exporta a CSV el ranking filtrado, con límite de 1.000 filas | `ANALYST`, `ADMIN` |
@@ -265,6 +266,16 @@ Ejemplo:
 
 ```text
 GET /api/v1/assets/22222222-2222-2222-2222-222222222222/audit?page=0&size=20&action=ARCHIVED
+```
+
+`GET /api/v1/assets/{id}/audit/export` descarga en CSV UTF-8 los eventos del
+activo que coincidan con los filtros de acción, `requestId`, actor y fechas.
+La descarga no incluye paginación. Está limitada a 1.000 eventos y responde
+`413` con el código `ASSET_AUDIT_EXPORT_LIMIT_EXCEEDED` si se supera el máximo.
+La organización se determina a partir del token.
+
+```text
+GET /api/v1/assets/22222222-2222-2222-2222-222222222222/audit/export?action=ARCHIVED&actor=analista
 ```
 
 #### Crear un activo
