@@ -107,6 +107,13 @@ Los activos archivados se conservan para mantener el contexto de los hallazgos,
 pero no se pueden asociar a hallazgos nuevos. Solo se pueden eliminar si no
 tienen hallazgos asociados.
 
+#### Resumen temporal del inventario desde el panel
+
+Las tarjetas del inventario permiten limitar el recuento total, activo y
+archivado al intervalo de creación seleccionado. Las fechas locales se envían a
+la API en UTC. Este rango afecta a las tarjetas del resumen y deja intactos los
+filtros y resultados de la tabla.
+
 La API permite asociar activos al crear hallazgos, filtrar el listado y la
 exportación por `assetId`, y vincular o desvincular activos posteriormente.
 El CSV incluye la columna `assetId`; queda vacía cuando el hallazgo no tiene un
