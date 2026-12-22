@@ -232,8 +232,8 @@ filtros y se puede limpiar desde la barra de acciones. Cada operación admite
 hasta 100 hallazgos.
 
 Desde el panel se puede cambiar el estado y añadir un motivo opcional de entre
-10 y 500 caracteres. También se puede asignar o actualizar la fecha límite. Esta
-acción no elimina fechas límite.
+10 y 500 caracteres. También se puede asignar o actualizar la fecha límite, o
+quitarla de todos los hallazgos seleccionados.
 
 Al cambiar el estado, el panel ofrece solo los destinos permitidos para todos los
 hallazgos seleccionados. La API vuelve a validar las transiciones y aplica el
