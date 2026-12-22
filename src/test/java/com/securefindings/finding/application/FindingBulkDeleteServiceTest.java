@@ -52,11 +52,13 @@ class FindingBulkDeleteServiceTest {
     @Test
     void deberiaEliminarLosHallazgosEnElOrdenSolicitado() {
         List<UUID> requestedIds = List.of(FIRST_ID, SECOND_ID);
+        FindingEntity secondEntity = entity(SECOND_ID);
+        FindingEntity firstEntity = entity(FIRST_ID);
         when(organizationContext.currentOrganizationId()).thenReturn(ORGANIZATION_ID);
         when(findingRepository.findAllByIdsAndOrganizationId(
                 requestedIds,
                 ORGANIZATION_ID))
-                .thenReturn(List.of(entity(SECOND_ID), entity(FIRST_ID)));
+                .thenReturn(List.of(secondEntity, firstEntity));
 
         List<UUID> deletedIds = bulkDeleteService.delete(requestedIds);
 
@@ -69,11 +71,12 @@ class FindingBulkDeleteServiceTest {
     @Test
     void noDeberiaEliminarSiFaltaUnHallazgoDeLaOrganizacion() {
         List<UUID> requestedIds = List.of(FIRST_ID, SECOND_ID);
+        FindingEntity firstEntity = entity(FIRST_ID);
         when(organizationContext.currentOrganizationId()).thenReturn(ORGANIZATION_ID);
         when(findingRepository.findAllByIdsAndOrganizationId(
                 requestedIds,
                 ORGANIZATION_ID))
-                .thenReturn(List.of(entity(FIRST_ID)));
+                .thenReturn(List.of(firstEntity));
 
         assertThrows(
                 FindingNotFoundException.class,
