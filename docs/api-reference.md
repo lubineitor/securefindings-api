@@ -45,6 +45,7 @@ Las pruebas públicas devuelven únicamente el estado, sin mostrar componentes n
 | `POST` | `/api/v1/findings` | Crea un hallazgo; admite la fecha límite opcional `dueAt` | `ANALYST`, `ADMIN` |
 | `PUT` | `/api/v1/findings/{id}` | Actualiza los datos y la fecha límite del hallazgo | `ANALYST`, `ADMIN` |
 | `PATCH` | `/api/v1/findings/{id}/status` | Actualiza el estado | `ANALYST`, `ADMIN` |
+| `PATCH` | `/api/v1/findings/asset/bulk` | Asocia o desvincula un activo para hasta 100 hallazgos | `ANALYST`, `ADMIN` |
 | `PATCH` | `/api/v1/findings/due-at/bulk` | Asigna o elimina de forma atómica la fecha límite de hasta 100 hallazgos | `ANALYST`, `ADMIN` |
 | `DELETE` | `/api/v1/findings/{id}` | Elimina un hallazgo | `ADMIN` |
 
@@ -854,6 +855,41 @@ Ejemplo para quitar la fecha límite del lote:
     "22222222-2222-2222-2222-222222222222"
   ],
   "dueAt": null
+}
+```
+
+#### Actualización masiva del activo asociado
+
+`PATCH /api/v1/findings/asset/bulk` permite asociar el mismo activo en estado
+`ACTIVE` a entre 1 y 100 hallazgos de la organización actual. El campo `assetId` debe
+aparecer en la petición. Para desvincular los hallazgos seleccionados, envíalo
+como `null`. El activo debe pertenecer a la organización actual y estar activo.
+La operación es atómica, rechaza identificadores duplicados y registra un
+evento `UPDATED` por cada asociación que cambie. Si falta un hallazgo o el
+activo no está disponible, no se actualiza ningún hallazgo. La API devuelve
+`404` si falta el hallazgo o el activo y `409` si el activo está archivado.
+
+Ejemplo para asociar un activo:
+
+```json
+{
+  "findingIds": [
+    "11111111-1111-1111-1111-111111111111",
+    "22222222-2222-2222-2222-222222222222"
+  ],
+  "assetId": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+}
+```
+
+Ejemplo para desvincular los activos actuales:
+
+```json
+{
+  "findingIds": [
+    "11111111-1111-1111-1111-111111111111",
+    "22222222-2222-2222-2222-222222222222"
+  ],
+  "assetId": null
 }
 ```
 

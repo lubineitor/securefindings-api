@@ -233,13 +233,16 @@ hasta 100 hallazgos.
 
 Desde el panel se puede cambiar el estado y añadir un motivo opcional de entre
 10 y 500 caracteres. También se puede asignar o actualizar la fecha límite, o
-quitarla de todos los hallazgos seleccionados.
+quitarla de todos los hallazgos seleccionados. Se puede asociar un activo
+disponible a todo el lote o retirar el activo asociado de los hallazgos
+seleccionados.
 
 Al cambiar el estado, el panel ofrece solo los destinos permitidos para todos los
 hallazgos seleccionados. La API vuelve a validar las transiciones y aplica el
 lote de forma atómica, por lo que un error no deja cambios parciales. Las
 actualizaciones quedan registradas en auditoría. La fecha límite se envía como
-un instante ISO-8601.
+un instante ISO-8601. La asociación masiva verifica la organización y el estado
+activo antes de modificar el lote.
 
 ### Búsqueda y filtros
 
