@@ -340,6 +340,7 @@ const elements = {
     bulkSelectionLimit: document.querySelector("#bulk-selection-limit"),
     bulkStatusButton: document.querySelector("#bulk-status-button"),
     bulkDueDateButton: document.querySelector("#bulk-due-date-button"),
+    bulkAssetButton: document.querySelector("#bulk-asset-button"),
     clearBulkSelectionButton: document.querySelector("#clear-bulk-selection-button"),
     findingsTableBody: document.querySelector("#findings-table-body"),
     bulkFindingDialog: document.querySelector("#bulk-finding-dialog"),
@@ -354,6 +355,10 @@ const elements = {
     bulkFindingDueAt: document.querySelector("#bulk-finding-due-at"),
     bulkFindingClearDueAtOption: document.querySelector("#bulk-finding-clear-due-at-option"),
     bulkFindingClearDueAt: document.querySelector("#bulk-finding-clear-due-at"),
+    bulkFindingAssetField: document.querySelector("#bulk-finding-asset-field"),
+    bulkFindingAsset: document.querySelector("#bulk-finding-asset"),
+    bulkFindingClearAssetOption: document.querySelector("#bulk-finding-clear-asset-option"),
+    bulkFindingClearAsset: document.querySelector("#bulk-finding-clear-asset"),
     bulkFindingMessage: document.querySelector("#bulk-finding-message"),
     bulkFindingCancel: document.querySelector("#bulk-finding-cancel"),
     bulkFindingSubmitButton: document.querySelector("#bulk-finding-submit"),
@@ -1127,6 +1132,7 @@ function updateBulkFindingSelection() {
         || visibleCheckboxes.length === 0;
     elements.bulkStatusButton.disabled = bulkFindingBusy;
     elements.bulkDueDateButton.disabled = bulkFindingBusy;
+    elements.bulkAssetButton.disabled = bulkFindingBusy;
     elements.clearBulkSelectionButton.disabled = bulkFindingBusy;
 }
 
@@ -1163,6 +1169,9 @@ function updateBulkFindingSubmitButton() {
         : bulkFindingAction === "dueAt"
             ? elements.bulkFindingClearDueAt.checked
                 || elements.bulkFindingDueAt.validity.valid
+            : bulkFindingAction === "asset"
+                ? elements.bulkFindingClearAsset.checked
+                    || Boolean(elements.bulkFindingAsset.value)
             : false;
 
     elements.bulkFindingSubmitButton.disabled = bulkFindingBusy
@@ -1171,7 +1180,42 @@ function updateBulkFindingSubmitButton() {
         || !actionIsReady;
 }
 
-function openBulkFindingDialog(action) {
+function configureBulkFindingAssetOptions() {
+    const selectedAssetId = elements.bulkFindingAsset.value;
+    const activeAssets = [...assetsById.values()]
+        .filter((asset) => asset?.id && asset.status === "ACTIVE")
+        .sort((left, right) => {
+            const nameOrder = String(left.name || "").localeCompare(String(right.name || ""), "es");
+            return nameOrder || String(left.identifier || "").localeCompare(String(right.identifier || ""), "es");
+        });
+    const placeholder = new Option(
+        activeAssets.length ? "Selecciona un activo" : "No hay activos activos disponibles",
+        "",
+        true,
+        true
+    );
+
+    placeholder.disabled = true;
+    const options = [placeholder];
+    activeAssets.forEach((asset) => {
+        const label = asset.identifier
+            ? `${asset.name || "Activo"} · ${asset.identifier}`
+            : asset.name || "Activo";
+        options.push(new Option(label, String(asset.id)));
+    });
+
+    elements.bulkFindingAsset.replaceChildren(...options);
+    elements.bulkFindingAsset.value = activeAssets.some((asset) => String(asset.id) === selectedAssetId)
+        ? selectedAssetId
+        : "";
+    elements.bulkFindingAsset.disabled = activeAssets.length === 0
+        || elements.bulkFindingClearAsset.checked;
+    elements.bulkFindingAsset.required = activeAssets.length > 0
+        && !elements.bulkFindingClearAsset.checked;
+    updateBulkFindingSubmitButton();
+}
+
+async function openBulkFindingDialog(action) {
     if (!canManageBulkFindingActions()) {
         setPageMessage("Solo ANALYST y ADMIN pueden modificar hallazgos.", true);
         return;
@@ -1189,27 +1233,57 @@ function openBulkFindingDialog(action) {
     elements.bulkFindingReasonField.hidden = action !== "status";
     elements.bulkFindingDueAtField.hidden = action !== "dueAt";
     elements.bulkFindingClearDueAtOption.hidden = action !== "dueAt";
+    elements.bulkFindingAssetField.hidden = action !== "asset";
+    elements.bulkFindingClearAssetOption.hidden = action !== "asset";
     elements.bulkFindingDueAt.disabled = false;
     elements.bulkFindingClearDueAt.checked = false;
     elements.bulkFindingDueAt.required = action === "dueAt";
+    elements.bulkFindingAsset.disabled = action !== "asset";
+    elements.bulkFindingClearAsset.checked = false;
+    elements.bulkFindingAsset.required = action === "asset";
 
     if (action === "status") {
         elements.bulkFindingDialogHeading.textContent = "Cambiar estado en lote";
         elements.bulkFindingDialogDescription.textContent =
             `Selecciona el nuevo estado para ${selectedFindingIds.size} hallazgos. El servidor valida todas las transiciones antes de aplicar el cambio.`;
         configureBulkFindingStatusOptions();
-    } else {
+    } else if (action === "dueAt") {
         elements.bulkFindingDialogHeading.textContent = "Actualizar fecha límite en lote";
         elements.bulkFindingDialogDescription.textContent =
             `Puedes asignar una fecha límite o quitarla de ${selectedFindingIds.size} hallazgos. La operación es atómica y queda registrada en auditoría.`;
+    } else {
+        elements.bulkFindingDialogHeading.textContent = "Actualizar activo asociado en lote";
+        elements.bulkFindingDialogDescription.textContent =
+            `Puedes asociar un activo disponible o quitar la asociación de ${selectedFindingIds.size} hallazgos. La operación es atómica y queda registrada en auditoría.`;
+        elements.bulkFindingAsset.disabled = true;
+        elements.bulkFindingAsset.replaceChildren(new Option("Cargando activos…", ""));
     }
 
     updateBulkFindingSubmitButton();
     elements.bulkFindingDialog.showModal();
     if (action === "status") {
         elements.bulkFindingStatus.focus();
-    } else {
+    } else if (action === "dueAt") {
         elements.bulkFindingDueAt.focus();
+    } else {
+        elements.bulkFindingClearAsset.focus();
+        try {
+            await ensureAssetCatalogLoaded();
+            if (elements.bulkFindingDialog.open) {
+                configureBulkFindingAssetOptions();
+                if (!elements.bulkFindingClearAsset.checked) {
+                    elements.bulkFindingAsset.focus();
+                }
+            }
+        } catch (error) {
+            if (elements.bulkFindingDialog.open) {
+                setMessage(
+                    elements.bulkFindingMessage,
+                    error.message || "No se pudieron cargar los activos.",
+                    true
+                );
+            }
+        }
     }
 }
 
@@ -1279,6 +1353,20 @@ async function submitBulkFindingAction(event) {
         successMessage = clearDueAt
             ? `Se quitó la fecha límite a ${findingIds.length} ${findingIds.length === 1 ? "hallazgo" : "hallazgos"}.`
             : `Se asignó la nueva fecha límite a ${findingIds.length} ${findingIds.length === 1 ? "hallazgo" : "hallazgos"}.`;
+    } else if (bulkFindingAction === "asset") {
+        const clearAsset = elements.bulkFindingClearAsset.checked;
+        const assetId = clearAsset ? null : elements.bulkFindingAsset.value || null;
+        if (!clearAsset && !assetId) {
+            setMessage(elements.bulkFindingMessage, "Selecciona un activo o marca la opción para quitarlo.", true);
+            elements.bulkFindingAsset.focus();
+            return;
+        }
+
+        path = "/api/v1/findings/asset/bulk";
+        body = { findingIds, assetId };
+        successMessage = clearAsset
+            ? `Se desvinculó el activo de ${findingIds.length} ${findingIds.length === 1 ? "hallazgo" : "hallazgos"}.`
+            : `Se asoció el activo a ${findingIds.length} ${findingIds.length === 1 ? "hallazgo" : "hallazgos"}.`;
     } else {
         setMessage(elements.bulkFindingMessage, "Selecciona una acción válida.", true);
         return;
@@ -6980,6 +7068,7 @@ elements.selectAllFindings.addEventListener("change", () => {
 
 elements.bulkStatusButton.addEventListener("click", () => openBulkFindingDialog("status"));
 elements.bulkDueDateButton.addEventListener("click", () => openBulkFindingDialog("dueAt"));
+elements.bulkAssetButton.addEventListener("click", () => openBulkFindingDialog("asset"));
 elements.clearBulkSelectionButton.addEventListener("click", clearBulkFindingSelection);
 elements.bulkFindingCancel.addEventListener("click", () => {
     if (!bulkFindingBusy) {
@@ -7020,6 +7109,21 @@ elements.bulkFindingClearDueAt.addEventListener("change", () => {
     updateBulkFindingSubmitButton();
     if (!clearDueAt) {
         elements.bulkFindingDueAt.focus();
+    }
+});
+elements.bulkFindingAsset.addEventListener("change", () => {
+    setMessage(elements.bulkFindingMessage, "");
+    updateBulkFindingSubmitButton();
+});
+elements.bulkFindingClearAsset.addEventListener("change", () => {
+    const clearAsset = elements.bulkFindingClearAsset.checked;
+    const hasActiveAssets = [...assetsById.values()].some((asset) => asset?.status === "ACTIVE");
+    elements.bulkFindingAsset.disabled = clearAsset || !hasActiveAssets;
+    elements.bulkFindingAsset.required = !clearAsset && hasActiveAssets;
+    setMessage(elements.bulkFindingMessage, "");
+    updateBulkFindingSubmitButton();
+    if (!clearAsset && hasActiveAssets) {
+        elements.bulkFindingAsset.focus();
     }
 });
 

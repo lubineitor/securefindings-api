@@ -409,6 +409,21 @@
                                 <p class="muted">Esta acción elimina la fecha límite actual de cada hallazgo del lote.</p>
                             </div>
 
+                            <label id="bulk-finding-asset-field" for="bulk-finding-asset" hidden>
+                                Activo disponible
+                                <select id="bulk-finding-asset" name="assetId" required>
+                                    <option value="">Selecciona un activo</option>
+                                </select>
+                            </label>
+
+                            <div id="bulk-finding-clear-asset-option" class="bulk-clear-asset-option" hidden>
+                                <label for="bulk-finding-clear-asset">
+                                    <input id="bulk-finding-clear-asset" name="clearAsset" type="checkbox">
+                                    Quitar el activo asociado de todos los hallazgos seleccionados
+                                </label>
+                                <p class="muted">Esta acción elimina la asociación actual del lote.</p>
+                            </div>
+
                             <p id="bulk-finding-message" class="message" role="status" aria-live="polite"></p>
                             <div class="create-finding-actions">
                                 <span></span>
@@ -970,6 +985,9 @@
                                 </button>
                                 <button id="bulk-due-date-button" class="button button-secondary" type="button">
                                     Asignar fecha límite
+                                </button>
+                                <button id="bulk-asset-button" class="button button-secondary" type="button">
+                                    Gestionar activo
                                 </button>
                                 <button id="clear-bulk-selection-button" class="button button-quiet" type="button">
                                     Limpiar selección
