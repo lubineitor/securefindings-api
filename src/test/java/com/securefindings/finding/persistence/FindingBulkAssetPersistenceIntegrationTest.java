@@ -126,7 +126,7 @@ class FindingBulkAssetPersistenceIntegrationTest {
         assertEquals(
                 Set.of(first.id(), second.id()),
                 auditEvents.stream()
-                        .map(FindingAuditEntity::getFindingId)
+                        .map(event -> event.getFindingId())
                         .collect(Collectors.toSet()));
     }
 }
