@@ -237,6 +237,12 @@ quitarla de todos los hallazgos seleccionados. Se puede asociar un activo
 disponible a todo el lote o retirar el activo asociado de los hallazgos
 seleccionados.
 
+Los usuarios con rol `ADMIN` también pueden eliminar hasta 100 hallazgos
+seleccionados en una operación. El panel exige escribir `ELIMINAR` antes de
+continuar y avisa que se retirarán los comentarios asociados. La API valida
+primero la pertenencia de todos los hallazgos a la organización y aplica el lote
+de forma atómica. Se conservan los eventos de auditoría.
+
 Al cambiar el estado, el panel ofrece solo los destinos permitidos para todos los
 hallazgos seleccionados. La API vuelve a validar las transiciones y aplica el
 lote de forma atómica, por lo que un error no deja cambios parciales. Las

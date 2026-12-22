@@ -47,6 +47,7 @@ Las pruebas públicas devuelven únicamente el estado, sin mostrar componentes n
 | `PATCH` | `/api/v1/findings/{id}/status` | Actualiza el estado | `ANALYST`, `ADMIN` |
 | `PATCH` | `/api/v1/findings/asset/bulk` | Asocia o desvincula un activo para hasta 100 hallazgos | `ANALYST`, `ADMIN` |
 | `PATCH` | `/api/v1/findings/due-at/bulk` | Asigna o elimina de forma atómica la fecha límite de hasta 100 hallazgos | `ANALYST`, `ADMIN` |
+| `DELETE` | `/api/v1/findings/bulk` | Elimina de forma atómica hasta 100 hallazgos | `ADMIN` |
 | `DELETE` | `/api/v1/findings/{id}` | Elimina un hallazgo | `ADMIN` |
 
 #### Tendencia temporal de hallazgos
@@ -890,6 +891,42 @@ Ejemplo para desvincular los activos actuales:
     "22222222-2222-2222-2222-222222222222"
   ],
   "assetId": null
+}
+```
+
+#### Eliminación masiva de hallazgos
+
+`DELETE /api/v1/findings/bulk` permite eliminar entre 1 y 100 hallazgos de la
+organización actual. Solo está disponible para `ADMIN`. La petición debe incluir
+`findingIds` y no puede repetir identificadores. Antes de borrar, la API valida
+que todos los hallazgos pertenezcan a la organización actual. Si falta uno, la
+operación devuelve `404` y no elimina ninguno.
+
+La operación es atómica. Se eliminan los comentarios asociados y se conservan
+los eventos de auditoría de cada hallazgo. La respuesta devuelve el número de
+hallazgos eliminados y sus identificadores.
+
+```http
+DELETE /api/v1/findings/bulk
+Content-Type: application/json
+```
+
+```json
+{
+  "findingIds": [
+    "11111111-1111-1111-1111-111111111111",
+    "22222222-2222-2222-2222-222222222222"
+  ]
+}
+```
+
+```json
+{
+  "deletedCount": 2,
+  "findingIds": [
+    "11111111-1111-1111-1111-111111111111",
+    "22222222-2222-2222-2222-222222222222"
+  ]
 }
 ```
 
