@@ -8,13 +8,14 @@ import java.util.UUID;
 
 import com.securefindings.finding.domain.Finding;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 public record BulkFindingDueDateResponse(
         int updatedCount,
-        Instant dueAt,
+        @Schema(description = "Nueva fecha límite o null cuando se ha eliminado", nullable = true) Instant dueAt,
         List<UUID> findingIds) {
 
     public BulkFindingDueDateResponse {
-        Objects.requireNonNull(dueAt, "La fecha límite no puede ser nula");
         findingIds = List.copyOf(
                 Objects.requireNonNull(findingIds));
     }
@@ -23,7 +24,6 @@ public record BulkFindingDueDateResponse(
             Instant dueAt,
             List<Finding> findings) {
 
-        Objects.requireNonNull(dueAt, "La fecha límite no puede ser nula");
         Objects.requireNonNull(findings, "La lista no puede ser nula");
 
         List<UUID> ids = new ArrayList<>(findings.size());

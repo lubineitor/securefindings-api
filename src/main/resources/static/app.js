@@ -352,6 +352,8 @@ const elements = {
     bulkFindingReason: document.querySelector("#bulk-finding-reason"),
     bulkFindingDueAtField: document.querySelector("#bulk-finding-due-at-field"),
     bulkFindingDueAt: document.querySelector("#bulk-finding-due-at"),
+    bulkFindingClearDueAtOption: document.querySelector("#bulk-finding-clear-due-at-option"),
+    bulkFindingClearDueAt: document.querySelector("#bulk-finding-clear-due-at"),
     bulkFindingMessage: document.querySelector("#bulk-finding-message"),
     bulkFindingCancel: document.querySelector("#bulk-finding-cancel"),
     bulkFindingSubmitButton: document.querySelector("#bulk-finding-submit"),
@@ -1159,7 +1161,8 @@ function updateBulkFindingSubmitButton() {
     const actionIsReady = bulkFindingAction === "status"
         ? Boolean(elements.bulkFindingStatus.value)
         : bulkFindingAction === "dueAt"
-            ? elements.bulkFindingDueAt.validity.valid
+            ? elements.bulkFindingClearDueAt.checked
+                || elements.bulkFindingDueAt.validity.valid
             : false;
 
     elements.bulkFindingSubmitButton.disabled = bulkFindingBusy
@@ -1185,6 +1188,9 @@ function openBulkFindingDialog(action) {
     elements.bulkFindingStatusField.hidden = action !== "status";
     elements.bulkFindingReasonField.hidden = action !== "status";
     elements.bulkFindingDueAtField.hidden = action !== "dueAt";
+    elements.bulkFindingClearDueAtOption.hidden = action !== "dueAt";
+    elements.bulkFindingDueAt.disabled = false;
+    elements.bulkFindingClearDueAt.checked = false;
     elements.bulkFindingDueAt.required = action === "dueAt";
 
     if (action === "status") {
@@ -1193,9 +1199,9 @@ function openBulkFindingDialog(action) {
             `Selecciona el nuevo estado para ${selectedFindingIds.size} hallazgos. El servidor valida todas las transiciones antes de aplicar el cambio.`;
         configureBulkFindingStatusOptions();
     } else {
-        elements.bulkFindingDialogHeading.textContent = "Asignar fecha límite en lote";
+        elements.bulkFindingDialogHeading.textContent = "Actualizar fecha límite en lote";
         elements.bulkFindingDialogDescription.textContent =
-            `La fecha se asignará a ${selectedFindingIds.size} hallazgos. La operación se aplica de forma atómica y queda registrada en auditoría.`;
+            `Puedes asignar una fecha límite o quitarla de ${selectedFindingIds.size} hallazgos. La operación es atómica y queda registrada en auditoría.`;
     }
 
     updateBulkFindingSubmitButton();
@@ -1254,19 +1260,25 @@ async function submitBulkFindingAction(event) {
         }
         successMessage = `Se actualizó el estado de ${findingIds.length} ${findingIds.length === 1 ? "hallazgo" : "hallazgos"}.`;
     } else if (bulkFindingAction === "dueAt") {
-        const dueAt = new Date(elements.bulkFindingDueAt.value);
-        if (!elements.bulkFindingDueAt.value || Number.isNaN(dueAt.getTime())) {
-            setMessage(elements.bulkFindingMessage, "Indica una fecha límite válida.", true);
-            elements.bulkFindingDueAt.focus();
-            return;
+        const clearDueAt = elements.bulkFindingClearDueAt.checked;
+        let dueAt = null;
+        if (!clearDueAt) {
+            const selectedDueAt = new Date(elements.bulkFindingDueAt.value);
+            if (!elements.bulkFindingDueAt.value || Number.isNaN(selectedDueAt.getTime())) {
+                setMessage(elements.bulkFindingMessage, "Indica una fecha límite válida o marca la opción para quitarla.", true);
+                elements.bulkFindingDueAt.focus();
+                return;
+            }
+            dueAt = selectedDueAt.toISOString();
         }
-
         path = "/api/v1/findings/due-at/bulk";
         body = {
             findingIds,
-            dueAt: dueAt.toISOString()
+            dueAt
         };
-        successMessage = `Se asignó la nueva fecha límite a ${findingIds.length} ${findingIds.length === 1 ? "hallazgo" : "hallazgos"}.`;
+        successMessage = clearDueAt
+            ? `Se quitó la fecha límite a ${findingIds.length} ${findingIds.length === 1 ? "hallazgo" : "hallazgos"}.`
+            : `Se asignó la nueva fecha límite a ${findingIds.length} ${findingIds.length === 1 ? "hallazgo" : "hallazgos"}.`;
     } else {
         setMessage(elements.bulkFindingMessage, "Selecciona una acción válida.", true);
         return;
@@ -6999,6 +7011,16 @@ elements.bulkFindingReason.addEventListener("input", () => {
 elements.bulkFindingDueAt.addEventListener("input", () => {
     setMessage(elements.bulkFindingMessage, "");
     updateBulkFindingSubmitButton();
+});
+elements.bulkFindingClearDueAt.addEventListener("change", () => {
+    const clearDueAt = elements.bulkFindingClearDueAt.checked;
+    elements.bulkFindingDueAt.disabled = clearDueAt;
+    elements.bulkFindingDueAt.required = !clearDueAt && bulkFindingAction === "dueAt";
+    setMessage(elements.bulkFindingMessage, "");
+    updateBulkFindingSubmitButton();
+    if (!clearDueAt) {
+        elements.bulkFindingDueAt.focus();
+    }
 });
 
 elements.previousPage.addEventListener("click", async () => {

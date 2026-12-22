@@ -1,6 +1,7 @@
 package com.securefindings.finding.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -172,17 +173,63 @@ class FindingBulkDueDateServiceTest {
     }
 
     @Test
-    void noDeberiaAceptarUnaFechaLimiteNula() {
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> bulkDueDateService.updateDueDates(
-                        List.of(FIRST_ID),
-                        null));
+    void deberiaEliminarLasFechasLimiteEnElOrdenSolicitado() {
+        List<UUID> requestedIds = List.of(FIRST_ID, SECOND_ID);
+        Finding first = finding(
+                FIRST_ID,
+                "Primer hallazgo",
+                FindingSeverity.HIGH,
+                FindingStatus.OPEN).withDueAt(TARGET_DUE_AT);
+        Finding second = finding(
+                SECOND_ID,
+                "Segundo hallazgo",
+                FindingSeverity.MEDIUM,
+                FindingStatus.IN_PROGRESS).withDueAt(TARGET_DUE_AT);
 
-        verifyNoInteractions(
-                organizationContext,
-                findingRepository,
-                findingService);
+        when(organizationContext.currentOrganizationId())
+                .thenReturn(ORGANIZATION_ID);
+        when(findingRepository.findAllByIdsAndOrganizationId(
+                requestedIds,
+                ORGANIZATION_ID))
+                .thenReturn(List.of(
+                        new FindingEntity(second, ORGANIZATION_ID),
+                        new FindingEntity(first, ORGANIZATION_ID)));
+        when(findingService.update(
+                FIRST_ID,
+                first.title(),
+                first.description(),
+                first.severity(),
+                null))
+                .thenReturn(first.withDueAt(null));
+        when(findingService.update(
+                SECOND_ID,
+                second.title(),
+                second.description(),
+                second.severity(),
+                null))
+                .thenReturn(second.withDueAt(null));
+
+        List<Finding> result = bulkDueDateService.updateDueDates(
+                requestedIds,
+                null);
+
+        assertEquals(2, result.size());
+        assertEquals(FIRST_ID, result.get(0).id());
+        assertEquals(SECOND_ID, result.get(1).id());
+        assertNull(result.get(0).dueAt());
+        assertNull(result.get(1).dueAt());
+        verify(findingService).update(
+                FIRST_ID,
+                first.title(),
+                first.description(),
+                first.severity(),
+                null);
+        verify(findingService).update(
+                SECOND_ID,
+                second.title(),
+                second.description(),
+                second.severity(),
+                null);
     }
 
     private Finding finding(

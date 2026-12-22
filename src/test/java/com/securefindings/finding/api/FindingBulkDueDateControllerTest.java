@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -120,6 +121,56 @@ class FindingBulkDueDateControllerTest {
                         """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        verifyNoInteractions(bulkDueDateService);
+    }
+
+    @Test
+    void deberiaPermitirEliminarLaFechaLimiteEnLote() throws Exception {
+        List<UUID> ids = List.of(FIRST_ID, SECOND_ID);
+        when(bulkDueDateService.updateDueDates(ids, null))
+                .thenReturn(List.of(
+                        finding(FIRST_ID, "Primer hallazgo", FindingSeverity.HIGH),
+                        finding(SECOND_ID, "Segundo hallazgo", FindingSeverity.MEDIUM)));
+
+        mockMvc.perform(patch(ENDPOINT)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "findingIds": [
+                            "11111111-1111-1111-1111-111111111111",
+                            "22222222-2222-2222-2222-222222222222"
+                          ],
+                          "dueAt": null
+                        }
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(content().json("""
+                        {
+                          "updatedCount": 2,
+                          "dueAt": null,
+                          "findingIds": [
+                            "11111111-1111-1111-1111-111111111111",
+                            "22222222-2222-2222-2222-222222222222"
+                          ]
+                        }
+                        """));
+
+        verify(bulkDueDateService).updateDueDates(ids, null);
+    }
+
+    @Test
+    void deberiaRechazarLaFechaLimiteOmitida() throws Exception {
+        mockMvc.perform(patch(ENDPOINT)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "findingIds": [
+                            "11111111-1111-1111-1111-111111111111"
+                          ]
+                        }
+                        """))
+                .andExpect(status().isBadRequest());
 
         verifyNoInteractions(bulkDueDateService);
     }

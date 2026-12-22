@@ -121,9 +121,5 @@ public class FindingBulkDueDateService {
             }
         }
 
-        if (dueAt == null) {
-            throw new IllegalArgumentException(
-                    "La fecha límite es obligatoria");
-        }
     }
 }

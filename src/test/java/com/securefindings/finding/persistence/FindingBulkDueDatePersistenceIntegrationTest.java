@@ -1,6 +1,7 @@
 package com.securefindings.finding.persistence;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
@@ -122,6 +123,56 @@ class FindingBulkDueDatePersistenceIntegrationTest {
                 assertEquals(
                                 Set.of(first.id(), second.id()),
                                 auditedFindingIds);
+                assertTrue(auditEvents.stream()
+                                .allMatch(event -> event.getOrganizationId()
+                                                .equals(ORGANIZATION_ID)));
+        }
+
+        @Test
+        void deberiaEliminarYAuditarTodasLasFechasEnPostgreSQL() {
+                Finding first = findingService.create(
+                                "Primer hallazgo de integración",
+                                "Descripción del primer hallazgo",
+                                FindingSeverity.HIGH);
+                Finding second = findingService.create(
+                                "Segundo hallazgo de integración",
+                                "Descripción del segundo hallazgo",
+                                FindingSeverity.MEDIUM);
+
+                findingService.update(
+                                first.id(),
+                                first.title(),
+                                first.description(),
+                                first.severity(),
+                                TARGET_DUE_AT);
+                findingService.update(
+                                second.id(),
+                                second.title(),
+                                second.description(),
+                                second.severity(),
+                                TARGET_DUE_AT);
+                findingAuditRepository.deleteAll();
+
+                List<Finding> updatedFindings = bulkDueDateService.updateDueDates(
+                                List.of(first.id(), second.id()),
+                                null);
+
+                assertEquals(2, updatedFindings.size());
+                assertTrue(updatedFindings.stream()
+                                .allMatch(finding -> finding.dueAt() == null));
+                assertNull(findingRepository.findByIdAndOrganizationId(
+                                first.id(), ORGANIZATION_ID)
+                                .orElseThrow()
+                                .getDueAt());
+                assertNull(findingRepository.findByIdAndOrganizationId(
+                                second.id(), ORGANIZATION_ID)
+                                .orElseThrow()
+                                .getDueAt());
+
+                List<FindingAuditEntity> auditEvents = findingAuditRepository.findAll();
+                assertEquals(2, auditEvents.size());
+                assertTrue(auditEvents.stream()
+                                .allMatch(event -> event.getAction() == AuditAction.UPDATED));
                 assertTrue(auditEvents.stream()
                                 .allMatch(event -> event.getOrganizationId()
                                                 .equals(ORGANIZATION_ID)));

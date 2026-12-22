@@ -401,6 +401,14 @@
                                 <input id="bulk-finding-due-at" name="dueAt" type="datetime-local" required>
                             </label>
 
+                            <div id="bulk-finding-clear-due-at-option" class="bulk-clear-due-at-option" hidden>
+                                <label for="bulk-finding-clear-due-at">
+                                    <input id="bulk-finding-clear-due-at" name="clearDueAt" type="checkbox">
+                                    Quitar la fecha límite a todos los hallazgos seleccionados
+                                </label>
+                                <p class="muted">Esta acción elimina la fecha límite actual de cada hallazgo del lote.</p>
+                            </div>
+
                             <p id="bulk-finding-message" class="message" role="status" aria-live="polite"></p>
                             <div class="create-finding-actions">
                                 <span></span>

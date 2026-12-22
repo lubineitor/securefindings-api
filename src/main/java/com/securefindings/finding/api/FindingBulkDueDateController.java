@@ -32,7 +32,7 @@ public class FindingBulkDueDateController {
     }
 
     @PatchMapping(path = "/due-at/bulk", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Actualizar en lote las fechas límite", description = "Actualiza de forma atómica la fecha límite de entre "
+    @Operation(summary = "Actualizar en lote las fechas límite", description = "Asigna o elimina de forma atómica la fecha límite de entre "
             + "1 y 100 hallazgos de la organización actual y audita "
             + "cada cambio")
     @ApiResponses({

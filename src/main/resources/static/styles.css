@@ -253,6 +253,30 @@ h2 {
     width: min(560px, calc(100vw - 32px));
 }
 
+.bulk-clear-due-at-option {
+    display: grid;
+    gap: 4px;
+}
+
+.create-finding-form .bulk-clear-due-at-option label {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    cursor: pointer;
+}
+
+.create-finding-form .bulk-clear-due-at-option input {
+    width: auto;
+    min-height: 0;
+    margin: 2px 0 0;
+    accent-color: #419fe0;
+}
+
+.bulk-clear-due-at-option .muted {
+    margin: 0 0 0 24px;
+    font-size: 10px;
+}
+
 .bulk-asset-dialog {
     width: min(560px, calc(100vw - 32px));
 }
