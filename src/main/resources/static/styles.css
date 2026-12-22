@@ -253,6 +253,10 @@ h2 {
     width: min(560px, calc(100vw - 32px));
 }
 
+.bulk-finding-delete-dialog {
+    width: min(520px, calc(100vw - 32px));
+}
+
 .bulk-clear-due-at-option {
     display: grid;
     gap: 4px;

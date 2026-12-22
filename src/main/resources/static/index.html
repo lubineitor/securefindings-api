@@ -440,6 +440,40 @@
                         </form>
                     </dialog>
 
+                    <dialog id="bulk-delete-finding-dialog"
+                        class="create-finding-dialog bulk-finding-delete-dialog"
+                        aria-labelledby="bulk-delete-finding-heading"
+                        aria-describedby="bulk-delete-finding-description">
+                        <form id="bulk-delete-finding-form" class="create-finding-form">
+                            <div>
+                                <p class="eyebrow">ELIMINACIÓN PERMANENTE</p>
+                                <h2 id="bulk-delete-finding-heading">Eliminar hallazgos seleccionados</h2>
+                                <p id="bulk-delete-finding-description" class="muted"></p>
+                            </div>
+
+                            <label for="bulk-delete-finding-confirmation">
+                                Escribe ELIMINAR para confirmar
+                                <input id="bulk-delete-finding-confirmation" name="confirmation" type="text"
+                                    autocomplete="off" autocapitalize="characters" spellcheck="false"
+                                    minlength="7" maxlength="7" pattern="ELIMINAR" required>
+                            </label>
+
+                            <p id="bulk-delete-finding-message" class="message" role="status" aria-live="polite"></p>
+                            <div class="create-finding-actions">
+                                <span></span>
+                                <div>
+                                    <button id="bulk-delete-finding-cancel" class="button button-secondary" type="button">
+                                        Cancelar
+                                    </button>
+                                    <button id="bulk-delete-finding-submit" class="button button-danger" type="submit"
+                                        disabled>
+                                        Eliminar hallazgos
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </dialog>
+
                     <dialog id="comment-history-dialog"
                         class="create-finding-dialog comment-history-dialog"
                         aria-labelledby="comment-history-heading"
@@ -988,6 +1022,10 @@
                                 </button>
                                 <button id="bulk-asset-button" class="button button-secondary" type="button">
                                     Gestionar activo
+                                </button>
+                                <button id="bulk-delete-findings-button" class="button button-danger" type="button"
+                                    hidden>
+                                    Eliminar seleccionados
                                 </button>
                                 <button id="clear-bulk-selection-button" class="button button-quiet" type="button">
                                     Limpiar selección

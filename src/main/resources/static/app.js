@@ -341,6 +341,7 @@ const elements = {
     bulkStatusButton: document.querySelector("#bulk-status-button"),
     bulkDueDateButton: document.querySelector("#bulk-due-date-button"),
     bulkAssetButton: document.querySelector("#bulk-asset-button"),
+    bulkDeleteFindingsButton: document.querySelector("#bulk-delete-findings-button"),
     clearBulkSelectionButton: document.querySelector("#clear-bulk-selection-button"),
     findingsTableBody: document.querySelector("#findings-table-body"),
     bulkFindingDialog: document.querySelector("#bulk-finding-dialog"),
@@ -362,6 +363,13 @@ const elements = {
     bulkFindingMessage: document.querySelector("#bulk-finding-message"),
     bulkFindingCancel: document.querySelector("#bulk-finding-cancel"),
     bulkFindingSubmitButton: document.querySelector("#bulk-finding-submit"),
+    bulkDeleteFindingDialog: document.querySelector("#bulk-delete-finding-dialog"),
+    bulkDeleteFindingForm: document.querySelector("#bulk-delete-finding-form"),
+    bulkDeleteFindingDescription: document.querySelector("#bulk-delete-finding-description"),
+    bulkDeleteFindingConfirmation: document.querySelector("#bulk-delete-finding-confirmation"),
+    bulkDeleteFindingMessage: document.querySelector("#bulk-delete-finding-message"),
+    bulkDeleteFindingCancel: document.querySelector("#bulk-delete-finding-cancel"),
+    bulkDeleteFindingSubmitButton: document.querySelector("#bulk-delete-finding-submit"),
     paginationLabel: document.querySelector("#pagination-label"),
     previousPage: document.querySelector("#previous-page"),
     nextPage: document.querySelector("#next-page"),
@@ -655,6 +663,9 @@ function clearLocalSession() {
     if (elements.bulkFindingDialog.open) {
         elements.bulkFindingDialog.close();
     }
+    if (elements.bulkDeleteFindingDialog.open) {
+        elements.bulkDeleteFindingDialog.close();
+    }
     if (elements.bulkAssetDialog.open) {
         elements.bulkAssetDialog.close();
     }
@@ -696,6 +707,10 @@ function clearLocalSession() {
     elements.bulkFindingForm.reset();
     setMessage(elements.bulkFindingMessage, "");
     elements.bulkFindingCancel.disabled = false;
+    elements.bulkDeleteFindingForm.reset();
+    setMessage(elements.bulkDeleteFindingMessage, "");
+    elements.bulkDeleteFindingCancel.disabled = false;
+    elements.bulkDeleteFindingSubmitButton.disabled = true;
     updateBulkFindingSelection();
     elements.bulkAssetForm.reset();
     setMessage(elements.bulkAssetMessage, "");
@@ -1053,8 +1068,8 @@ function apiPut(path, body) {
     return apiRequest(path, { method: "PUT", body });
 }
 
-function apiDelete(path) {
-    return apiRequest(path, { method: "DELETE" });
+function apiDelete(path, body) {
+    return apiRequest(path, { method: "DELETE", body });
 }
 
 function csvImportConfig(type = csvImportType) {
@@ -1133,6 +1148,8 @@ function updateBulkFindingSelection() {
     elements.bulkStatusButton.disabled = bulkFindingBusy;
     elements.bulkDueDateButton.disabled = bulkFindingBusy;
     elements.bulkAssetButton.disabled = bulkFindingBusy;
+    elements.bulkDeleteFindingsButton.hidden = !hasRealmRole("ADMIN");
+    elements.bulkDeleteFindingsButton.disabled = bulkFindingBusy;
     elements.clearBulkSelectionButton.disabled = bulkFindingBusy;
 }
 
@@ -1413,6 +1430,103 @@ async function submitBulkFindingAction(event) {
         bulkFindingBusy = false;
         elements.bulkFindingCancel.disabled = false;
         updateBulkFindingSubmitButton();
+        updateBulkFindingSelection();
+    }
+}
+
+function updateBulkFindingDeleteSubmitButton() {
+    const hasSelection = selectedFindingIds.size > 0
+        && selectedFindingIds.size <= BULK_FINDINGS_MAX_ITEMS;
+    const isConfirmed = elements.bulkDeleteFindingConfirmation.value.trim() === "ELIMINAR";
+
+    elements.bulkDeleteFindingSubmitButton.disabled = bulkFindingBusy
+        || !hasRealmRole("ADMIN")
+        || !hasSelection
+        || !isConfirmed;
+}
+
+function openBulkFindingDeleteDialog() {
+    if (!hasRealmRole("ADMIN")) {
+        setPageMessage("Solo ADMIN puede eliminar hallazgos.", true);
+        return;
+    }
+
+    if (selectedFindingIds.size === 0 || selectedFindingIds.size > BULK_FINDINGS_MAX_ITEMS) {
+        setPageMessage("Selecciona entre 1 y 100 hallazgos para continuar.", true);
+        return;
+    }
+
+    elements.bulkDeleteFindingForm.reset();
+    setMessage(elements.bulkDeleteFindingMessage, "");
+    elements.bulkDeleteFindingDescription.textContent =
+        `Se eliminarán permanentemente ${formatNumber(selectedFindingIds.size)} hallazgos y sus comentarios. Los eventos de auditoría se conservarán. Esta operación no se puede deshacer.`;
+    updateBulkFindingDeleteSubmitButton();
+    elements.bulkDeleteFindingDialog.showModal();
+    elements.bulkDeleteFindingConfirmation.focus();
+}
+
+async function submitBulkFindingDeletion(event) {
+    event.preventDefault();
+
+    if (!hasRealmRole("ADMIN")) {
+        setMessage(elements.bulkDeleteFindingMessage, "Solo ADMIN puede eliminar hallazgos.", true);
+        return;
+    }
+
+    const findingIds = Array.from(selectedFindingIds.keys());
+    if (findingIds.length === 0 || findingIds.length > BULK_FINDINGS_MAX_ITEMS) {
+        setMessage(elements.bulkDeleteFindingMessage, "Selecciona entre 1 y 100 hallazgos para continuar.", true);
+        return;
+    }
+
+    if (elements.bulkDeleteFindingConfirmation.value.trim() !== "ELIMINAR") {
+        setMessage(elements.bulkDeleteFindingMessage, "Escribe ELIMINAR para confirmar la operación.", true);
+        elements.bulkDeleteFindingConfirmation.focus();
+        return;
+    }
+
+    bulkFindingBusy = true;
+    elements.bulkDeleteFindingCancel.disabled = true;
+    updateBulkFindingDeleteSubmitButton();
+    updateBulkFindingSelection();
+
+    const successMessage = `Se eliminaron ${findingIds.length} ${findingIds.length === 1 ? "hallazgo" : "hallazgos"}.`;
+    try {
+        const response = await apiDelete("/api/v1/findings/bulk", { findingIds });
+        const deletedCount = Number(response?.deletedCount);
+        if (!Number.isInteger(deletedCount) || deletedCount !== findingIds.length) {
+            throw new Error("La API no confirmó la eliminación de todos los hallazgos.");
+        }
+
+        elements.bulkDeleteFindingDialog.close();
+        elements.bulkDeleteFindingForm.reset();
+        selectedFindingIds.clear();
+        currentPage = 0;
+        updateBulkFindingSelection();
+
+        try {
+            const summary = await apiGet("/api/v1/findings/summary");
+            renderSummary(summary);
+            await loadFindings();
+            await loadOverdue();
+            await loadDueSoon();
+            setPageMessage(successMessage);
+        } catch (error) {
+            setPageMessage(
+                `${successMessage} No se pudo actualizar toda la vista. ${error.message || "Actualiza el panel para consultar los datos recientes."}`,
+                true
+            );
+        }
+    } catch (error) {
+        setMessage(
+            elements.bulkDeleteFindingMessage,
+            error.message || "No se pudo completar la eliminación en lote.",
+            true
+        );
+    } finally {
+        bulkFindingBusy = false;
+        elements.bulkDeleteFindingCancel.disabled = false;
+        updateBulkFindingDeleteSubmitButton();
         updateBulkFindingSelection();
     }
 }
@@ -7069,6 +7183,7 @@ elements.selectAllFindings.addEventListener("change", () => {
 elements.bulkStatusButton.addEventListener("click", () => openBulkFindingDialog("status"));
 elements.bulkDueDateButton.addEventListener("click", () => openBulkFindingDialog("dueAt"));
 elements.bulkAssetButton.addEventListener("click", () => openBulkFindingDialog("asset"));
+elements.bulkDeleteFindingsButton.addEventListener("click", openBulkFindingDeleteDialog);
 elements.clearBulkSelectionButton.addEventListener("click", clearBulkFindingSelection);
 elements.bulkFindingCancel.addEventListener("click", () => {
     if (!bulkFindingBusy) {
@@ -7089,6 +7204,28 @@ elements.bulkFindingDialog.addEventListener("close", () => {
     }
 });
 elements.bulkFindingForm.addEventListener("submit", submitBulkFindingAction);
+elements.bulkDeleteFindingCancel.addEventListener("click", () => {
+    if (!bulkFindingBusy) {
+        elements.bulkDeleteFindingDialog.close();
+    }
+});
+elements.bulkDeleteFindingDialog.addEventListener("cancel", (event) => {
+    if (bulkFindingBusy) {
+        event.preventDefault();
+    }
+});
+elements.bulkDeleteFindingDialog.addEventListener("close", () => {
+    if (!bulkFindingBusy) {
+        elements.bulkDeleteFindingForm.reset();
+        setMessage(elements.bulkDeleteFindingMessage, "");
+        updateBulkFindingDeleteSubmitButton();
+    }
+});
+elements.bulkDeleteFindingForm.addEventListener("submit", submitBulkFindingDeletion);
+elements.bulkDeleteFindingConfirmation.addEventListener("input", () => {
+    setMessage(elements.bulkDeleteFindingMessage, "");
+    updateBulkFindingDeleteSubmitButton();
+});
 elements.bulkFindingStatus.addEventListener("change", () => {
     setMessage(elements.bulkFindingMessage, "");
     updateBulkFindingSubmitButton();
