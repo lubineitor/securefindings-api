@@ -413,9 +413,11 @@ GET /api/v1/findings/summary?assetId=22222222-2222-2222-2222-222222222222
 
 `GET /api/v1/findings/export` descarga los hallazgos de la organización actual
 como `securefindings.csv`. Acepta los filtros `q`, `severity`, `status`,
-`createdFrom`, `createdTo`, `dueAtFrom`, `dueAtTo` y `assetId`. Los límites de
-fecha de creación y fecha límite son inclusivos. El orden es `createdAt DESC` e
-`id ASC`.
+`createdFrom`, `createdTo`, `dueAtFrom`, `dueAtTo` y `assetId`. También admite
+`sortBy` y `direction`, que aplican el orden seleccionado al archivo. Los
+límites de fecha de creación y fecha límite son inclusivos. De forma
+predeterminada, el orden es `createdAt DESC` e `id ASC`. Al ordenar por `dueAt`,
+los hallazgos sin fecha límite aparecen al final en ambas direcciones.
 
 El archivo incluye las columnas `id`, `title`, `description`, `severity`,
 `status`, `createdAt`, `updatedAt`, `assetId` y `dueAt`. Las columnas `assetId`

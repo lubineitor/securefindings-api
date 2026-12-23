@@ -296,7 +296,8 @@ id ASC
 El identificador se utiliza como segundo criterio para garantizar resultados deterministas cuando varios hallazgos tienen el mismo valor principal.
 
 Al ordenar por `dueAt`, los hallazgos sin fecha límite se mantienen al final,
-tanto en orden ascendente como descendente.
+tanto en orden ascendente como descendente. La exportación CSV utiliza los
+mismos parámetros de ordenación seleccionados en el listado.
 
 Los valores de ordenación se validan mediante enums. No se aceptan nombres de propiedades JPA o SQL arbitrarios.
 
