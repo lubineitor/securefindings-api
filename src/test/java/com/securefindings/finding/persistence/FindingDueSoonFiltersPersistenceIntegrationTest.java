@@ -159,10 +159,34 @@ class FindingDueSoonFiltersPersistenceIntegrationTest {
                                 FindingSeverity.HIGH,
                                 assetA.id());
 
+                var severityResults = dueSoonService.findDueSoon(
+                                0,
+                                20,
+                                7,
+                                FindingSeverity.HIGH,
+                                null);
+
+                var assetResults = dueSoonService.findDueSoon(
+                                0,
+                                20,
+                                7,
+                                null,
+                                assetA.id());
+
                 assertEquals(1, result.getTotalElements());
                 assertEquals(
                                 matchingFinding.id(),
                                 result.getContent().get(0).id());
+                assertEquals(2, severityResults.getTotalElements());
+                assertEquals(2, assetResults.getTotalElements());
+
+                List<Finding> exportedFindings = dueSoonService.findForExport(
+                                7,
+                                FindingSeverity.HIGH,
+                                assetA.id());
+
+                assertEquals(1, exportedFindings.size());
+                assertEquals(matchingFinding.id(), exportedFindings.get(0).id());
         }
 
         private Asset crearActivo(String name, String identifier) {

@@ -716,7 +716,7 @@ h2 {
 
 .due-soon-controls label {
     display: grid;
-    min-width: 105px;
+    min-width: 125px;
     gap: 6px;
     color: var(--muted);
     font-size: 10px;
@@ -724,6 +724,11 @@ h2 {
 
 .due-soon-controls .button {
     min-height: 37px;
+}
+
+.due-soon-filter-note {
+    margin: -2px 0 11px;
+    font-size: 10px;
 }
 
 .due-soon-overview {

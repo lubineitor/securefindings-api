@@ -821,6 +821,23 @@
                                         <option value="90">90 días</option>
                                     </select>
                                 </label>
+                                <label for="due-soon-severity-filter">
+                                    Severidad
+                                    <select id="due-soon-severity-filter" name="severity">
+                                        <option value="">Todas</option>
+                                        <option value="CRITICAL">Crítica</option>
+                                        <option value="HIGH">Alta</option>
+                                        <option value="MEDIUM">Media</option>
+                                        <option value="LOW">Baja</option>
+                                        <option value="INFO">Informativa</option>
+                                    </select>
+                                </label>
+                                <label for="due-soon-asset-filter">
+                                    Activo
+                                    <select id="due-soon-asset-filter" name="assetId">
+                                        <option value="">Todos los activos</option>
+                                    </select>
+                                </label>
                                 <button id="due-soon-refresh" class="button button-secondary" type="button">
                                     Actualizar
                                 </button>
@@ -840,6 +857,9 @@
                                 <span id="due-soon-in-progress">En curso: —</span>
                             </div>
                         </div>
+                        <p class="muted due-soon-filter-note">
+                            Los filtros se aplican a la lista y al CSV. El resumen muestra todos los hallazgos del periodo.
+                        </p>
 
                         <ul id="due-soon-list" class="due-soon-list" aria-live="polite">
                             <li class="due-soon-empty">Cargando vencimientos…</li>

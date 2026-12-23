@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -91,6 +92,29 @@ class FindingDueSoonExportControllerTest {
                 .andExpect(content().string(csv));
 
         verify(dueSoonService).findForExport(7);
+        verify(csvExporter).toCsv(findings);
+    }
+
+    @Test
+    void deberiaAplicarLosFiltrosAlExportarProximosVencimientos()
+            throws Exception {
+        UUID assetId = UUID.fromString("00000000-0000-0000-0000-000000000101");
+        List<Finding> findings = List.of();
+        String csv = "\"id\",\"title\",\"description\",\"severity\",\"status\","
+                + "\"createdAt\",\"updatedAt\",\"assetId\",\"dueAt\"\r\n";
+
+        when(dueSoonService.findForExport(14, FindingSeverity.HIGH, assetId))
+                .thenReturn(findings);
+        when(csvExporter.toCsv(findings)).thenReturn(csv);
+
+        mockMvc.perform(get(ENDPOINT)
+                        .param("days", "14")
+                        .param("severity", "HIGH")
+                        .param("assetId", assetId.toString()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(csv));
+
+        verify(dueSoonService).findForExport(14, FindingSeverity.HIGH, assetId);
         verify(csvExporter).toCsv(findings);
     }
 

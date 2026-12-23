@@ -153,6 +153,8 @@ const elements = {
     overdueNextPage: document.querySelector("#overdue-next-page"),
     overdueMessage: document.querySelector("#overdue-message"),
     dueSoonDays: document.querySelector("#due-soon-days"),
+    dueSoonSeverityFilter: document.querySelector("#due-soon-severity-filter"),
+    dueSoonAssetFilter: document.querySelector("#due-soon-asset-filter"),
     dueSoonRefresh: document.querySelector("#due-soon-refresh"),
     dueSoonExportButton: document.querySelector("#due-soon-export-button"),
     dueSoonTotal: document.querySelector("#due-soon-total"),
@@ -757,6 +759,8 @@ function clearLocalSession() {
     dueSoonPage = 0;
     dueSoonTotalPages = 0;
     elements.dueSoonDays.value = "7";
+    elements.dueSoonSeverityFilter.value = "";
+    elements.dueSoonAssetFilter.replaceChildren(new Option("Todos los activos", ""));
     elements.dueSoonDays.disabled = false;
     elements.dueSoonRefresh.disabled = false;
     elements.dueSoonExportButton.disabled = false;
@@ -1998,6 +2002,14 @@ async function commitCsvImport() {
             riskRankingPage = 0;
             invalidateAssetCatalog();
             await Promise.all([loadAssets(), loadAssetRiskRanking()]);
+            try {
+                await ensureAssetCatalogLoaded();
+            } catch {
+                // El inventario sigue disponible aunque no se pueda actualizar el catálogo completo.
+            }
+            populateFindingTrendAssets();
+            populateOverdueAssetFilter();
+            populateDueSoonAssetFilter();
             setPageMessage(`Se han importado ${formatNumber(importedCount)} activos.`);
         }
     } catch (error) {
@@ -2510,6 +2522,42 @@ function populateOverdueAssetFilter() {
 
     elements.overdueAssetFilter.replaceChildren(...options);
     elements.overdueAssetFilter.value = assetsById.has(selectedAssetId) ? selectedAssetId : "";
+}
+
+function populateDueSoonAssetFilter() {
+    const selectedAssetId = elements.dueSoonAssetFilter.value;
+    const options = [new Option("Todos los activos", "")];
+
+    [...assetsById.values()]
+        .filter((asset) => asset?.id)
+        .sort((left, right) => {
+            const nameOrder = String(left.name || "").localeCompare(String(right.name || ""), "es");
+            return nameOrder || String(left.identifier || "").localeCompare(String(right.identifier || ""), "es");
+        })
+        .forEach((asset) => {
+            const label = asset.identifier
+                ? `${asset.name || "Activo"} · ${asset.identifier}`
+                : asset.name || "Activo";
+            options.push(new Option(label, String(asset.id)));
+        });
+
+    elements.dueSoonAssetFilter.replaceChildren(...options);
+    elements.dueSoonAssetFilter.value = assetsById.has(selectedAssetId) ? selectedAssetId : "";
+}
+
+function currentDueSoonFilterQuery() {
+    const query = new URLSearchParams();
+    const severity = elements.dueSoonSeverityFilter.value;
+    const assetId = elements.dueSoonAssetFilter.value;
+
+    if (severity) {
+        query.set("severity", severity);
+    }
+    if (assetId) {
+        query.set("assetId", assetId);
+    }
+
+    return query;
 }
 
 function currentOverdueFilterQuery() {
@@ -5064,6 +5112,9 @@ async function submitAssetForm(event) {
         }
 
         assetsById.set(savedAsset.id, savedAsset);
+        populateFindingTrendAssets();
+        populateOverdueAssetFilter();
+        populateDueSoonAssetFilter();
         currentEditingAssetId = null;
         elements.assetDialog.close();
 
@@ -6326,14 +6377,18 @@ async function loadDueSoon(options = {}) {
     loading.textContent = "Consultando hallazgos próximos a vencer…";
     elements.dueSoonList.append(loading);
 
-    const query = new URLSearchParams({ days: String(days) });
+    const summaryQuery = new URLSearchParams({ days: String(days) });
+    const listQuery = currentDueSoonFilterQuery();
+    listQuery.set("days", String(days));
+    listQuery.set("page", String(dueSoonPage));
+    listQuery.set("size", "5");
     const summaryRequest = options?.summary
-        ?? apiGet(`/api/v1/findings/due-soon/summary?${query}`);
+        ?? apiGet(`/api/v1/findings/due-soon/summary?${summaryQuery}`);
 
     try {
         const [summary, pageResponse] = await Promise.all([
             summaryRequest,
-            apiGet(`/api/v1/findings/due-soon?${query}&page=${dueSoonPage}&size=5`)
+            apiGet(`/api/v1/findings/due-soon?${listQuery}`)
         ]);
 
         if (requestSequence !== dueSoonRequestSequence) {
@@ -6444,7 +6499,8 @@ async function exportDueSoonFindings() {
             throw new Error("El token ha caducado. Inicia sesión de nuevo.");
         }
 
-        const query = new URLSearchParams({ days: String(days) });
+        const query = currentDueSoonFilterQuery();
+        query.set("days", String(days));
         const response = await fetch(`/api/v1/findings/due-soon/export?${query}`, {
             method: "GET",
             cache: "no-store",
@@ -6636,6 +6692,7 @@ async function loadDashboard() {
 
         populateFindingTrendAssets();
         populateOverdueAssetFilter();
+        populateDueSoonAssetFilter();
         if (!elements.findingTrendFrom.value || !elements.findingTrendTo.value) {
             setDefaultFindingTrendRange();
         }
@@ -7170,6 +7227,16 @@ elements.findingTrendForm.addEventListener("submit", (event) => {
 });
 
 elements.dueSoonDays.addEventListener("change", () => {
+    dueSoonPage = 0;
+    loadDueSoon();
+});
+
+elements.dueSoonSeverityFilter.addEventListener("change", () => {
+    dueSoonPage = 0;
+    loadDueSoon();
+});
+
+elements.dueSoonAssetFilter.addEventListener("change", () => {
     dueSoonPage = 0;
     loadDueSoon();
 });

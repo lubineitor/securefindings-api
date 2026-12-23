@@ -123,6 +123,55 @@ class FindingDueSoonExportServiceTest {
     }
 
     @Test
+    void deberiaAplicarLosFiltrosDeSeveridadYActivoALaExportacion() {
+        UUID assetId = UUID.fromString("00000000-0000-0000-0000-000000000101");
+        Instant dueAt = AS_OF.plusSeconds(3L * 24 * 60 * 60);
+        Finding finding = Finding.create(
+                "SQL Injection",
+                "Entrada de usuario sin validar",
+                FindingSeverity.HIGH,
+                assetId,
+                dueAt);
+
+        when(organizationContext.currentOrganizationId())
+                .thenReturn(ORGANIZATION_ID);
+        when(findingRepository.findPageDueSoonByOrganizationAndFilters(
+                eq(ORGANIZATION_ID),
+                eq(AS_OF),
+                eq(DUE_AT_UNTIL),
+                eq(OPEN_STATUSES),
+                eq(FindingSeverity.HIGH),
+                eq(assetId),
+                any(Pageable.class)))
+                .thenAnswer(invocation -> {
+                    Pageable pageable = invocation.getArgument(6);
+                    return new PageImpl<>(
+                            List.of(new FindingEntity(finding, ORGANIZATION_ID)),
+                            pageable,
+                            1L);
+                });
+
+        List<Finding> findings = dueSoonService.findForExport(
+                7,
+                FindingSeverity.HIGH,
+                assetId);
+
+        assertEquals(List.of(finding), findings);
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(findingRepository).findPageDueSoonByOrganizationAndFilters(
+                eq(ORGANIZATION_ID),
+                eq(AS_OF),
+                eq(DUE_AT_UNTIL),
+                eq(OPEN_STATUSES),
+                eq(FindingSeverity.HIGH),
+                eq(assetId),
+                pageableCaptor.capture());
+        assertEquals(
+                FindingDueSoonService.MAX_EXPORT_ROWS + 1,
+                pageableCaptor.getValue().getPageSize());
+    }
+
+    @Test
     void deberiaRechazarLaExportacionQueSuperaElLimite() {
         Finding finding = Finding.create(
                 "Hallazgo próximo",

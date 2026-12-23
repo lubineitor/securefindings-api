@@ -85,12 +85,26 @@ public class FindingDueSoonService {
         }
 
         public List<Finding> findForExport(int daysAhead) {
+                return findForExport(daysAhead, null, null);
+        }
+
+        public List<Finding> findForExport(
+                        int daysAhead,
+                        FindingSeverity severity,
+                        UUID assetId) {
                 validateDaysAhead(daysAhead);
 
-                Page<FindingEntity> findingPage = findPageByDueDate(
-                                0,
-                                MAX_EXPORT_ROWS + 1,
-                                daysAhead);
+                Page<FindingEntity> findingPage = severity == null && assetId == null
+                                ? findPageByDueDate(
+                                                0,
+                                                MAX_EXPORT_ROWS + 1,
+                                                daysAhead)
+                                : findPageByDueDateAndFilters(
+                                                0,
+                                                MAX_EXPORT_ROWS + 1,
+                                                daysAhead,
+                                                severity,
+                                                assetId);
 
                 if (findingPage.getTotalElements() > MAX_EXPORT_ROWS
                                 || findingPage.getContent().size() > MAX_EXPORT_ROWS) {
