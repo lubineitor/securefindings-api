@@ -60,12 +60,13 @@ o no incluir el campo elimina la fecha límite.
 El panel muestra los hallazgos `OPEN` o `IN_PROGRESS` cuya fecha límite ya ha
 llegado o pasado. El resumen presenta el total y los recuentos por estado y
 severidad, junto con la hora de cálculo. La tabla está paginada y permite abrir
-el detalle de cada hallazgo.
+el detalle de cada hallazgo. Se puede filtrar la tabla por severidad y activo.
+El resumen conserva los totales de toda la organización para aportar contexto.
 
 Los usuarios con rol `ANALYST` o `ADMIN` pueden actualizar la vista y exportar
-los hallazgos vencidos a CSV. La exportación incluye hasta 1000 filas. Si se
-supera ese límite, la API responde `413` y el panel muestra el mensaje devuelto
-por el servidor.
+los hallazgos vencidos a CSV. La exportación aplica los mismos filtros de
+severidad y activo, e incluye hasta 1000 filas. Si se supera ese límite, la API
+responde `413` y el panel muestra el mensaje devuelto por el servidor.
 
 #### Seguimiento de próximos vencimientos desde el panel
 

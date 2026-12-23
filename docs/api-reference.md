@@ -71,10 +71,13 @@ GET /api/v1/findings/trends?from=2026-01-01T00:00:00Z&to=2026-02-01T00:00:00Z&in
 fecha `dueAt` es anterior o igual a la hora actual. Solo incluye los estados
 `OPEN` e `IN_PROGRESS`. Se ordena por `dueAt ASC` e `id ASC`.
 
-Admite `page` desde `0` y `size` entre `1` y `100`.
+Admite `page` desde `0` y `size` entre `1` y `100`. También acepta `severity`
+(`CRITICAL`, `HIGH`, `MEDIUM`, `LOW` o `INFO`) y `assetId` para filtrar la
+tabla. El resumen sigue representando todos los hallazgos vencidos de la
+organización.
 
 ```text
-GET /api/v1/findings/overdue?page=0&size=20
+GET /api/v1/findings/overdue?page=0&size=20&severity=HIGH&assetId=3bfa1ad2-eee1-4ea5-ba7c-16b47d1da147
 ```
 
 `GET /api/v1/findings/overdue/summary` devuelve el total de hallazgos vencidos
@@ -85,7 +88,8 @@ con recuento `0`.
 `GET /api/v1/findings/overdue/export` descarga
 `securefindings-overdue-findings.csv` en UTF-8. Incluye los hallazgos vencidos
 `OPEN` e `IN_PROGRESS` de la organización actual, ordenados por fecha límite e
-identificador. Las celdas se neutralizan frente a fórmulas en hojas de cálculo y
+identificador. Acepta los mismos filtros opcionales `severity` y `assetId` que
+el listado. Las celdas se neutralizan frente a fórmulas en hojas de cálculo y
 la respuesta incluye `Cache-Control: no-store`.
 
 La exportación admite hasta 1.000 hallazgos. Si se supera el límite, responde

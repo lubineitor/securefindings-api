@@ -53,7 +53,8 @@ en este documento y en `SECURITY.md`.
 - Fecha límite opcional para hallazgos, disponible en creación, actualización y exportación CSV.
 - Consulta paginada de hallazgos próximos a vencer dentro de una ventana configurable de 1 a 90 días, con filtros opcionales por severidad y activo, limitada a estados abiertos y en curso y aislada por organización.
 - Resumen de próximos vencimientos por estado y severidad, con ventana configurable y aislamiento por organización.
-- Consulta paginada de hallazgos vencidos, limitada a estados abiertos y en curso y aislada por organización.
+- Consulta paginada de hallazgos vencidos, filtrable por severidad y activo,
+  limitada a estados abiertos y en curso y aislada por organización.
 - Resumen de hallazgos vencidos por estado y severidad, calculado para la organización actual.
 - Importación masiva de hallazgos desde CSV UTF-8, validada por fila, limitada
   a 1.000 filas, con validación previa sin persistencia y guardado transaccional.
@@ -65,8 +66,8 @@ en este documento y en `SECURITY.md`.
   pueden acceder a operaciones aisladas por organización.
 - Consulta paginada y exportación CSV de la auditoría de cambios de estado,
   disponible para `ADMIN` incluso cuando la organización está suspendida.
-- Exportación CSV de hallazgos vencidos, limitada a 1.000 filas y protegida
-  frente a la inyección de fórmulas.
+- Exportación CSV filtrada de hallazgos vencidos, limitada a 1.000 filas y
+  protegida frente a la inyección de fórmulas.
 - Auditoría paginada de suspensiones y reactivaciones, consultable por `ADMIN`
   mediante `GET /api/v1/organizations/{id}/status-audit`, incluso si la
   organización está suspendida.
