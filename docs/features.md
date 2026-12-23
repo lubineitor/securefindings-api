@@ -237,10 +237,10 @@ filtros y se puede limpiar desde la barra de acciones. Cada operación admite
 hasta 100 hallazgos.
 
 Desde el panel se puede cambiar el estado y añadir un motivo opcional de entre
-10 y 500 caracteres. También se puede asignar o actualizar la fecha límite, o
-quitarla de todos los hallazgos seleccionados. Se puede asociar un activo
-disponible a todo el lote o retirar el activo asociado de los hallazgos
-seleccionados.
+10 y 500 caracteres. También se puede actualizar la severidad de todos los
+hallazgos seleccionados. Se puede asignar o actualizar la fecha límite, o
+quitarla del lote. También se puede asociar un activo disponible a todos los
+hallazgos seleccionados o retirar sus asociaciones actuales.
 
 Los usuarios con rol `ADMIN` también pueden eliminar hasta 100 hallazgos
 seleccionados en una operación. El panel exige escribir `ELIMINAR` antes de
@@ -251,9 +251,11 @@ de forma atómica. Se conservan los eventos de auditoría.
 Al cambiar el estado, el panel ofrece solo los destinos permitidos para todos los
 hallazgos seleccionados. La API vuelve a validar las transiciones y aplica el
 lote de forma atómica, por lo que un error no deja cambios parciales. Las
-actualizaciones quedan registradas en auditoría. La fecha límite se envía como
-un instante ISO-8601. La asociación masiva verifica la organización y el estado
-activo antes de modificar el lote.
+actualizaciones quedan registradas en auditoría. Los cambios masivos de
+severidad, fecha límite y activo verifican la pertenencia de todos los hallazgos
+antes de guardar y generan un evento de auditoría por hallazgo actualizado. La
+fecha límite se envía como un instante ISO-8601. La asociación masiva también
+verifica que el activo pertenezca a la organización y esté activo.
 
 ### Búsqueda y filtros
 

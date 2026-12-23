@@ -47,6 +47,7 @@ Las pruebas públicas devuelven únicamente el estado, sin mostrar componentes n
 | `PATCH` | `/api/v1/findings/{id}/status` | Actualiza el estado | `ANALYST`, `ADMIN` |
 | `PATCH` | `/api/v1/findings/asset/bulk` | Asocia o desvincula un activo para hasta 100 hallazgos | `ANALYST`, `ADMIN` |
 | `PATCH` | `/api/v1/findings/due-at/bulk` | Asigna o elimina de forma atómica la fecha límite de hasta 100 hallazgos | `ANALYST`, `ADMIN` |
+| `PATCH` | `/api/v1/findings/severity/bulk` | Actualiza de forma atómica la severidad de hasta 100 hallazgos | `ANALYST`, `ADMIN` |
 | `DELETE` | `/api/v1/findings/bulk` | Elimina de forma atómica hasta 100 hallazgos | `ADMIN` |
 | `DELETE` | `/api/v1/findings/{id}` | Elimina un hallazgo | `ADMIN` |
 
@@ -869,6 +870,24 @@ Ejemplo para quitar la fecha límite del lote:
     "22222222-2222-2222-2222-222222222222"
   ],
   "dueAt": null
+}
+```
+
+#### Actualización masiva de severidad
+
+`PATCH /api/v1/findings/severity/bulk` asigna la misma severidad a entre 1 y 100
+hallazgos de la organización actual. La operación valida que todos los
+identificadores pertenezcan a la organización antes de guardar cambios. Si falta
+un hallazgo o hay identificadores duplicados, no se modifica ninguno. Cada
+hallazgo actualizado genera un evento `UPDATED`.
+
+```json
+{
+  "findingIds": [
+    "11111111-1111-1111-1111-111111111111",
+    "22222222-2222-2222-2222-222222222222"
+  ],
+  "severity": "HIGH"
 }
 ```
 
