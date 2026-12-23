@@ -776,7 +776,7 @@ Parámetros disponibles:
 | `q` | No | — | Busca en título y descripción. Máximo `100` caracteres. |
 | `severity` | No | — | Filtra por severidad. |
 | `status` | No | — | Filtra por estado. |
-| `sortBy` | No | `createdAt` | Campo permitido para ordenar. |
+| `sortBy` | No | `createdAt` | Campo permitido para ordenar: `createdAt`, `updatedAt`, `dueAt`, `title`, `severity` o `status`. |
 | `direction` | No | `DESC` | Dirección `ASC` o `DESC`. |
 | `createdFrom` | No | — | Fecha de creación inicial inclusiva, en formato ISO-8601. |
 | `createdTo` | No | — | Fecha de creación final inclusiva, en formato ISO-8601. |
@@ -798,6 +798,11 @@ ejemplo:
 ```text
 GET /api/v1/findings?createdFrom=2026-10-01T00:00:00Z&createdTo=2026-10-17T23:59:59Z&dueAtFrom=2026-10-10T00:00:00Z&dueAtTo=2026-10-20T23:59:59Z
 ```
+
+El listado también admite ordenar por fecha límite con `sortBy=dueAt` y
+`direction=ASC` o `direction=DESC`. Los hallazgos sin fecha límite aparecen al
+final en ambas direcciones. La exportación CSV conserva su orden fijo por fecha
+de creación e identificador.
 
 La respuesta paginada contiene:
 
