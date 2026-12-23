@@ -387,6 +387,18 @@
                                 </select>
                             </label>
 
+                            <label id="bulk-finding-severity-field" for="bulk-finding-severity" hidden>
+                                Severidad destino
+                                <select id="bulk-finding-severity" name="severity" required>
+                                    <option value="">Selecciona una severidad</option>
+                                    <option value="CRITICAL">Crítica</option>
+                                    <option value="HIGH">Alta</option>
+                                    <option value="MEDIUM">Media</option>
+                                    <option value="LOW">Baja</option>
+                                    <option value="INFO">Informativa</option>
+                                </select>
+                            </label>
+
                             <label id="bulk-finding-reason-field" for="bulk-finding-reason" hidden>
                                 Motivo <span class="muted">(opcional)</span>
                                 <textarea id="bulk-finding-reason" name="reason" rows="4" maxlength="1000"
@@ -1086,6 +1098,9 @@
                             <div class="bulk-actions-buttons">
                                 <button id="bulk-status-button" class="button button-secondary" type="button">
                                     Cambiar estado
+                                </button>
+                                <button id="bulk-severity-button" class="button button-secondary" type="button">
+                                    Cambiar severidad
                                 </button>
                                 <button id="bulk-due-date-button" class="button button-secondary" type="button">
                                     Asignar fecha límite
