@@ -629,6 +629,44 @@ class FindingPersistenceIntegrationTest {
                                 .noneMatch(finding -> finding.id().equals(withoutDueAt.id())));
         }
 
+        @Test
+        void deberiaOrdenarPorFechaLimiteYDejarAlFinalLosHallazgosSinFecha() {
+                Instant earlierDueAt = Instant.parse("2026-10-01T10:00:00Z");
+                Instant laterDueAt = Instant.parse("2026-10-02T10:00:00Z");
+
+                Finding later = saveFindingWithDueAt("Vence después", laterDueAt);
+                Finding earlier = saveFindingWithDueAt("Vence antes", earlierDueAt);
+                Finding withoutDueAt = saveFindingWithDueAt("Sin vencimiento", null);
+
+                Page<Finding> ascending = findingService.findPage(
+                                0,
+                                20,
+                                null,
+                                null,
+                                null,
+                                FindingSortField.DUE_AT,
+                                FindingSortDirection.ASC);
+                assertEquals(
+                                List.of(earlier.id(), later.id(), withoutDueAt.id()),
+                                ascending.getContent().stream()
+                                                .map(Finding::id)
+                                                .toList());
+
+                Page<Finding> descending = findingService.findPage(
+                                0,
+                                20,
+                                null,
+                                null,
+                                null,
+                                FindingSortField.DUE_AT,
+                                FindingSortDirection.DESC);
+                assertEquals(
+                                List.of(later.id(), earlier.id(), withoutDueAt.id()),
+                                descending.getContent().stream()
+                                                .map(Finding::id)
+                                                .toList());
+        }
+
         private Finding saveFindingWithDueAt(
                         String title,
                         Instant dueAt) {

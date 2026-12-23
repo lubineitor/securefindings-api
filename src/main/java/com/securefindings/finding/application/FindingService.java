@@ -777,14 +777,17 @@ public class FindingService {
                                 ? Sort.Direction.ASC
                                 : Sort.Direction.DESC;
 
+                Sort.Order primaryOrder = new Sort.Order(
+                                springDirection,
+                                effectiveSortField.parameter());
+                if (effectiveSortField == FindingSortField.DUE_AT) {
+                        primaryOrder = primaryOrder.nullsLast();
+                }
+
                 return PageRequest.of(
                                 page,
                                 size,
-                                Sort.by(
-                                                new Sort.Order(
-                                                                springDirection,
-                                                                effectiveSortField.parameter()),
-                                                Sort.Order.asc("id")));
+                                Sort.by(primaryOrder, Sort.Order.asc("id")));
         }
 
         private Page<Finding> toDomainPage(

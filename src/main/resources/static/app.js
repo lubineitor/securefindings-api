@@ -334,6 +334,8 @@ const elements = {
     createdToFilter: document.querySelector("#created-to-filter"),
     dueAtFromFilter: document.querySelector("#due-at-from-filter"),
     dueAtToFilter: document.querySelector("#due-at-to-filter"),
+    findingsSortBy: document.querySelector("#findings-sort-by"),
+    findingsSortDirection: document.querySelector("#findings-sort-direction"),
     findingsExportButton: document.querySelector("#findings-export-button"),
     findingsSelectionHeader: document.querySelector("#findings-selection-header"),
     selectAllFindings: document.querySelector("#select-all-findings"),
@@ -5063,6 +5065,8 @@ async function showFindingsForAsset(assetId) {
     elements.createdToFilter.value = "";
     elements.dueAtFromFilter.value = "";
     elements.dueAtToFilter.value = "";
+    elements.findingsSortBy.value = "createdAt";
+    elements.findingsSortDirection.value = "DESC";
     currentPage = 0;
 
     const findingsLink = document.querySelector('.navigation-link[href="#hallazgos"]');
@@ -6098,8 +6102,8 @@ function currentFindingFilters(includeListParameters = true) {
     if (includeListParameters) {
         query.set("page", String(currentPage));
         query.set("size", String(PAGE_SIZE));
-        query.set("sortBy", "createdAt");
-        query.set("direction", "DESC");
+        query.set("sortBy", elements.findingsSortBy.value || "createdAt");
+        query.set("direction", elements.findingsSortDirection.value || "DESC");
     }
 
     const searchTerm = elements.searchInput.value.trim();

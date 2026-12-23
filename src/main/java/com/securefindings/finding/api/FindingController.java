@@ -91,7 +91,7 @@ public class FindingController {
 
                         @Parameter(description = "Filtrar por estado", example = "OPEN", in = ParameterIn.QUERY) @RequestParam(name = "status", required = false) FindingStatus status,
 
-                        @Parameter(description = "Campo por el que ordenar", example = "createdAt", in = ParameterIn.QUERY) @RequestParam(name = "sortBy", defaultValue = "createdAt") @Pattern(regexp = "createdAt|updatedAt|title|severity|status", flags = Pattern.Flag.CASE_INSENSITIVE, message = "El campo de ordenación no está permitido") String sortBy,
+                        @Parameter(description = "Campo por el que ordenar", example = "dueAt", in = ParameterIn.QUERY) @RequestParam(name = "sortBy", defaultValue = "createdAt") @Pattern(regexp = "createdAt|updatedAt|dueAt|title|severity|status", flags = Pattern.Flag.CASE_INSENSITIVE, message = "El campo de ordenación no está permitido") String sortBy,
 
                         @Parameter(description = "Dirección de ordenación", example = "DESC", in = ParameterIn.QUERY) @RequestParam(name = "direction", defaultValue = "DESC") @Pattern(regexp = "ASC|DESC", flags = Pattern.Flag.CASE_INSENSITIVE, message = "La dirección de ordenación no está permitida") String direction,
 

@@ -6,6 +6,7 @@ public enum FindingSortField {
 
     CREATED_AT("createdAt"),
     UPDATED_AT("updatedAt"),
+    DUE_AT("dueAt"),
     TITLE("title"),
     SEVERITY("severity"),
     STATUS("status");

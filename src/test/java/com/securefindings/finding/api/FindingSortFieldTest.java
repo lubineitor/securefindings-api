@@ -33,6 +33,10 @@ class FindingSortFieldTest {
                 FindingSortField.from("UPDATEDAT"));
 
         assertEquals(
+                FindingSortField.DUE_AT,
+                FindingSortField.from("dueAt"));
+
+        assertEquals(
                 FindingSortField.TITLE,
                 FindingSortField.from("Title"));
 

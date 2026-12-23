@@ -1008,6 +1008,26 @@
                                 <input id="due-at-to-filter" name="dueAtTo" type="datetime-local">
                             </label>
 
+                            <label>
+                                <span>Ordenar por</span>
+                                <select id="findings-sort-by" name="sortBy">
+                                    <option value="createdAt">Fecha de creación</option>
+                                    <option value="dueAt">Fecha límite</option>
+                                    <option value="updatedAt">Última actualización</option>
+                                    <option value="title">Título</option>
+                                    <option value="severity">Severidad</option>
+                                    <option value="status">Estado</option>
+                                </select>
+                            </label>
+
+                            <label>
+                                <span>Dirección</span>
+                                <select id="findings-sort-direction" name="direction">
+                                    <option value="DESC">Descendente</option>
+                                    <option value="ASC">Ascendente</option>
+                                </select>
+                            </label>
+
                             <button class="button button-primary" type="submit">
                                 Filtrar
                             </button>

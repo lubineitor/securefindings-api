@@ -438,6 +438,39 @@ class FindingControllerTest {
         }
 
         @Test
+        void deberiaOrdenarLosHallazgosPorFechaLimite()
+                        throws Exception {
+
+                when(findingService.findPage(
+                                0,
+                                20,
+                                null,
+                                null,
+                                null,
+                                FindingSortField.DUE_AT,
+                                FindingSortDirection.ASC))
+                                .thenReturn(new PageImpl<>(
+                                                List.of(),
+                                                PageRequest.of(0, 20),
+                                                0));
+
+                mockMvc.perform(get("/api/v1/findings")
+                                .param("sortBy", "dueAt")
+                                .param("direction", "ASC"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.content").isEmpty());
+
+                verify(findingService).findPage(
+                                0,
+                                20,
+                                null,
+                                null,
+                                null,
+                                FindingSortField.DUE_AT,
+                                FindingSortDirection.ASC);
+        }
+
+        @Test
         void deberiaRechazarUnaPaginaNegativa()
                         throws Exception {
 
