@@ -508,48 +508,17 @@ public class FindingService {
                         Instant createdTo,
                         UUID assetId) {
 
-                if (createdFrom != null
-                                && createdTo != null
-                                && createdFrom.isAfter(createdTo)) {
-                        throw new IllegalArgumentException(
-                                        "createdFrom no puede ser posterior a createdTo");
-                }
-
-                UUID organizationId = organizationContext.currentOrganizationId();
-
-                Pageable pageable = PageRequest.of(
-                                0,
-                                MAX_EXPORT_ROWS + 1,
-                                Sort.by(
-                                                Sort.Order.desc("createdAt"),
-                                                Sort.Order.asc("id")));
-
-                String normalizedSearchTerm = normalizeSearchTerm(searchTerm);
-
-                Page<FindingEntity> entities = assetId == null
-                                ? findingRepository.findPageByFilters(
-                                                organizationId,
-                                                normalizedSearchTerm,
-                                                severity,
-                                                status,
-                                                createdFrom,
-                                                createdTo,
-                                                pageable)
-                                : findingRepository.findPageByFiltersAndAssetId(
-                                                organizationId,
-                                                normalizedSearchTerm,
-                                                severity,
-                                                status,
-                                                createdFrom,
-                                                createdTo,
-                                                assetId,
-                                                pageable);
-
-                if (entities.getTotalElements() > MAX_EXPORT_ROWS) {
-                        throw new FindingExportLimitExceededException(MAX_EXPORT_ROWS);
-                }
-
-                return toDomainPage(entities).getContent();
+                return findForExport(
+                                searchTerm,
+                                severity,
+                                status,
+                                createdFrom,
+                                createdTo,
+                                assetId,
+                                null,
+                                null,
+                                FindingSortField.CREATED_AT,
+                                FindingSortDirection.DESC);
         }
 
         public List<Finding> findForExport(
@@ -562,15 +531,30 @@ public class FindingService {
                         Instant dueAtFrom,
                         Instant dueAtTo) {
 
-                if (dueAtFrom == null && dueAtTo == null) {
-                        return findForExport(
-                                        searchTerm,
-                                        severity,
-                                        status,
-                                        createdFrom,
-                                        createdTo,
-                                        assetId);
-                }
+                return findForExport(
+                                searchTerm,
+                                severity,
+                                status,
+                                createdFrom,
+                                createdTo,
+                                assetId,
+                                dueAtFrom,
+                                dueAtTo,
+                                FindingSortField.CREATED_AT,
+                                FindingSortDirection.DESC);
+        }
+
+        public List<Finding> findForExport(
+                        String searchTerm,
+                        FindingSeverity severity,
+                        FindingStatus status,
+                        Instant createdFrom,
+                        Instant createdTo,
+                        UUID assetId,
+                        Instant dueAtFrom,
+                        Instant dueAtTo,
+                        FindingSortField sortField,
+                        FindingSortDirection sortDirection) {
 
                 if (createdFrom != null
                                 && createdTo != null
@@ -586,23 +570,46 @@ public class FindingService {
                 }
 
                 UUID organizationId = organizationContext.currentOrganizationId();
-                Pageable pageable = PageRequest.of(
+                Pageable pageable = createPageable(
                                 0,
                                 MAX_EXPORT_ROWS + 1,
-                                Sort.by(
-                                                Sort.Order.desc("createdAt"),
-                                                Sort.Order.asc("id")));
-                Page<FindingEntity> entities = findingRepository.findPageByFiltersAndDueAtRange(
-                                organizationId,
-                                normalizeSearchTerm(searchTerm),
-                                severity,
-                                status,
-                                createdFrom,
-                                createdTo,
-                                dueAtFrom,
-                                dueAtTo,
-                                assetId,
-                                pageable);
+                                sortField,
+                                sortDirection);
+                String normalizedSearchTerm = normalizeSearchTerm(searchTerm);
+
+                Page<FindingEntity> entities;
+                if (dueAtFrom != null || dueAtTo != null) {
+                        entities = findingRepository.findPageByFiltersAndDueAtRange(
+                                        organizationId,
+                                        normalizedSearchTerm,
+                                        severity,
+                                        status,
+                                        createdFrom,
+                                        createdTo,
+                                        dueAtFrom,
+                                        dueAtTo,
+                                        assetId,
+                                        pageable);
+                } else if (assetId == null) {
+                        entities = findingRepository.findPageByFilters(
+                                        organizationId,
+                                        normalizedSearchTerm,
+                                        severity,
+                                        status,
+                                        createdFrom,
+                                        createdTo,
+                                        pageable);
+                } else {
+                        entities = findingRepository.findPageByFiltersAndAssetId(
+                                        organizationId,
+                                        normalizedSearchTerm,
+                                        severity,
+                                        status,
+                                        createdFrom,
+                                        createdTo,
+                                        assetId,
+                                        pageable);
+                }
 
                 if (entities.getTotalElements() > MAX_EXPORT_ROWS) {
                         throw new FindingExportLimitExceededException(MAX_EXPORT_ROWS);

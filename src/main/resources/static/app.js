@@ -6102,9 +6102,9 @@ function currentFindingFilters(includeListParameters = true) {
     if (includeListParameters) {
         query.set("page", String(currentPage));
         query.set("size", String(PAGE_SIZE));
-        query.set("sortBy", elements.findingsSortBy.value || "createdAt");
-        query.set("direction", elements.findingsSortDirection.value || "DESC");
     }
+    query.set("sortBy", elements.findingsSortBy.value || "createdAt");
+    query.set("direction", elements.findingsSortDirection.value || "DESC");
 
     const searchTerm = elements.searchInput.value.trim();
     const severity = elements.severityFilter.value;

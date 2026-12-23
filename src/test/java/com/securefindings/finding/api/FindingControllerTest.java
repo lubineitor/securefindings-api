@@ -951,7 +951,11 @@ class FindingControllerTest {
                                 FindingStatus.OPEN,
                                 createdFrom,
                                 createdTo,
-                                null))
+                                null,
+                                null,
+                                null,
+                                FindingSortField.DUE_AT,
+                                FindingSortDirection.ASC))
                                 .thenReturn(findings);
                 when(findingCsvExporter.toCsv(findings)).thenReturn(csv);
 
@@ -960,7 +964,9 @@ class FindingControllerTest {
                                 .param("severity", "HIGH")
                                 .param("status", "OPEN")
                                 .param("createdFrom", createdFrom.toString())
-                                .param("createdTo", createdTo.toString()))
+                                .param("createdTo", createdTo.toString())
+                                .param("sortBy", "dueAt")
+                                .param("direction", "ASC"))
                                 .andExpect(status().isOk())
                                 .andExpect(content().contentTypeCompatibleWith("text/csv"))
                                 .andExpect(header().string(
@@ -975,7 +981,11 @@ class FindingControllerTest {
                                 FindingStatus.OPEN,
                                 createdFrom,
                                 createdTo,
-                                null);
+                                null,
+                                null,
+                                null,
+                                FindingSortField.DUE_AT,
+                                FindingSortDirection.ASC);
         }
 
         @Test
@@ -993,7 +1003,9 @@ class FindingControllerTest {
                                 null,
                                 null,
                                 dueAtFrom,
-                                dueAtTo))
+                                dueAtTo,
+                                FindingSortField.CREATED_AT,
+                                FindingSortDirection.DESC))
                                 .thenReturn(findings);
                 when(findingCsvExporter.toCsv(findings)).thenReturn(csv);
 
@@ -1011,7 +1023,9 @@ class FindingControllerTest {
                                 null,
                                 null,
                                 dueAtFrom,
-                                dueAtTo);
+                                dueAtTo,
+                                FindingSortField.CREATED_AT,
+                                FindingSortDirection.DESC);
         }
 
         @Test
@@ -1022,7 +1036,11 @@ class FindingControllerTest {
                                 null,
                                 null,
                                 null,
-                                null))
+                                null,
+                                null,
+                                null,
+                                FindingSortField.CREATED_AT,
+                                FindingSortDirection.DESC))
                                 .thenThrow(new FindingExportLimitExceededException(
                                                 FindingService.MAX_EXPORT_ROWS));
 
@@ -1149,7 +1167,11 @@ class FindingControllerTest {
                                 null,
                                 null,
                                 null,
-                                assetId))
+                                assetId,
+                                null,
+                                null,
+                                FindingSortField.CREATED_AT,
+                                FindingSortDirection.DESC))
                                 .thenReturn(findings);
 
                 when(findingCsvExporter.toCsv(findings))
@@ -1167,7 +1189,11 @@ class FindingControllerTest {
                                 null,
                                 null,
                                 null,
-                                assetId);
+                                assetId,
+                                null,
+                                null,
+                                FindingSortField.CREATED_AT,
+                                FindingSortDirection.DESC);
         }
 
         @Test

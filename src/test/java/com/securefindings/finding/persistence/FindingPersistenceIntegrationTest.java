@@ -663,6 +663,22 @@ class FindingPersistenceIntegrationTest {
                 assertEquals(later.id(), descending.getContent().get(0).id());
                 assertEquals(earlier.id(), descending.getContent().get(1).id());
                 assertEquals(withoutDueAt.id(), descending.getContent().get(2).id());
+
+                List<Finding> exported = findingService.findForExport(
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                FindingSortField.DUE_AT,
+                                FindingSortDirection.ASC);
+                assertEquals(3, exported.size());
+                assertEquals(earlier.id(), exported.get(0).id());
+                assertEquals(later.id(), exported.get(1).id());
+                assertEquals(withoutDueAt.id(), exported.get(2).id());
         }
 
         private Finding saveFindingWithDueAt(

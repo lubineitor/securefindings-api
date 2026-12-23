@@ -238,6 +238,10 @@ public class FindingController {
 
                         @Parameter(description = "Filtrar por estado", example = "OPEN", in = ParameterIn.QUERY) @RequestParam(name = "status", required = false) FindingStatus status,
 
+                        @Parameter(description = "Campo por el que ordenar", example = "dueAt", in = ParameterIn.QUERY) @RequestParam(name = "sortBy", defaultValue = "createdAt") @Pattern(regexp = "createdAt|updatedAt|dueAt|title|severity|status", flags = Pattern.Flag.CASE_INSENSITIVE, message = "El campo de ordenación no está permitido") String sortBy,
+
+                        @Parameter(description = "Dirección de ordenación", example = "DESC", in = ParameterIn.QUERY) @RequestParam(name = "direction", defaultValue = "DESC") @Pattern(regexp = "ASC|DESC", flags = Pattern.Flag.CASE_INSENSITIVE, message = "La dirección de ordenación no está permitida") String direction,
+
                         @Parameter(description = "Fecha de creación inicial inclusiva, en formato ISO-8601", example = "2026-10-01T00:00:00Z", in = ParameterIn.QUERY) @RequestParam(name = "createdFrom", required = false) @DateTimeFormat(iso = ISO.DATE_TIME) Instant createdFrom,
 
                         @Parameter(description = "Fecha de creación final inclusiva, en formato ISO-8601", example = "2026-10-19T23:59:59Z", in = ParameterIn.QUERY) @RequestParam(name = "createdTo", required = false) @DateTimeFormat(iso = ISO.DATE_TIME) Instant createdTo,
@@ -262,23 +266,17 @@ public class FindingController {
                                         "dueAtFrom debe ser anterior o igual a dueAtTo");
                 }
 
-                List<Finding> findings = dueAtFrom == null && dueAtTo == null
-                                ? findingService.findForExport(
-                                                searchTerm,
-                                                severity,
-                                                status,
-                                                createdFrom,
-                                                createdTo,
-                                                assetId)
-                                : findingService.findForExport(
-                                                searchTerm,
-                                                severity,
-                                                status,
-                                                createdFrom,
-                                                createdTo,
-                                                assetId,
-                                                dueAtFrom,
-                                                dueAtTo);
+                List<Finding> findings = findingService.findForExport(
+                                searchTerm,
+                                severity,
+                                status,
+                                createdFrom,
+                                createdTo,
+                                assetId,
+                                dueAtFrom,
+                                dueAtTo,
+                                FindingSortField.from(sortBy),
+                                FindingSortDirection.from(direction));
 
                 byte[] csv = findingCsvExporter.toCsv(findings)
                                 .getBytes(StandardCharsets.UTF_8);
