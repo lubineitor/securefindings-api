@@ -646,11 +646,10 @@ class FindingPersistenceIntegrationTest {
                                 null,
                                 FindingSortField.DUE_AT,
                                 FindingSortDirection.ASC);
-                assertEquals(
-                                List.of(earlier.id(), later.id(), withoutDueAt.id()),
-                                ascending.getContent().stream()
-                                                .map(Finding::id)
-                                                .toList());
+                assertEquals(3, ascending.getContent().size());
+                assertEquals(earlier.id(), ascending.getContent().get(0).id());
+                assertEquals(later.id(), ascending.getContent().get(1).id());
+                assertEquals(withoutDueAt.id(), ascending.getContent().get(2).id());
 
                 Page<Finding> descending = findingService.findPage(
                                 0,
@@ -660,11 +659,10 @@ class FindingPersistenceIntegrationTest {
                                 null,
                                 FindingSortField.DUE_AT,
                                 FindingSortDirection.DESC);
-                assertEquals(
-                                List.of(later.id(), earlier.id(), withoutDueAt.id()),
-                                descending.getContent().stream()
-                                                .map(Finding::id)
-                                                .toList());
+                assertEquals(3, descending.getContent().size());
+                assertEquals(later.id(), descending.getContent().get(0).id());
+                assertEquals(earlier.id(), descending.getContent().get(1).id());
+                assertEquals(withoutDueAt.id(), descending.getContent().get(2).id());
         }
 
         private Finding saveFindingWithDueAt(
