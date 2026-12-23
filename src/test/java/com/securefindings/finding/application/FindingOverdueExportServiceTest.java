@@ -113,6 +113,49 @@ class FindingOverdueExportServiceTest {
     }
 
     @Test
+    void deberiaAplicarLosFiltrosDeSeveridadYActivoALaExportacion() {
+        UUID assetId = UUID.fromString("00000000-0000-0000-0000-000000000101");
+        Finding finding = Finding.create(
+                "SQL Injection",
+                "Entrada de usuario sin validar",
+                FindingSeverity.HIGH,
+                assetId,
+                AS_OF.minusSeconds(60));
+
+        when(organizationContext.currentOrganizationId())
+                .thenReturn(ORGANIZATION_ID);
+        when(findingRepository.findPageOverdueByOrganizationAndFilters(
+                eq(ORGANIZATION_ID),
+                eq(AS_OF),
+                eq(OVERDUE_STATUSES),
+                eq(FindingSeverity.HIGH),
+                eq(assetId),
+                any(Pageable.class)))
+                .thenAnswer(invocation -> {
+                    Pageable pageable = invocation.getArgument(5);
+                    return new PageImpl<>(
+                            List.of(new FindingEntity(finding, ORGANIZATION_ID)),
+                            pageable,
+                            1L);
+                });
+
+        List<Finding> findings = exportService.findForExport(FindingSeverity.HIGH, assetId);
+
+        assertEquals(List.of(finding), findings);
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(findingRepository).findPageOverdueByOrganizationAndFilters(
+                eq(ORGANIZATION_ID),
+                eq(AS_OF),
+                eq(OVERDUE_STATUSES),
+                eq(FindingSeverity.HIGH),
+                eq(assetId),
+                pageableCaptor.capture());
+        assertEquals(
+                FindingOverdueExportService.MAX_EXPORT_ROWS + 1,
+                pageableCaptor.getValue().getPageSize());
+    }
+
+    @Test
     void deberiaRechazarLaExportacionQueSuperaElLimite() {
         Finding finding = Finding.create(
                 "Hallazgo vencido",

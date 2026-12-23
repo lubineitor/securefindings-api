@@ -97,4 +97,42 @@ class FindingOverdueServiceTest {
                         Sort.Order.asc("id")),
                 pageableCaptor.getValue().getSort());
     }
+
+    @Test
+    void deberiaFiltrarHallazgosVencidosPorSeveridadYActivo() {
+        UUID assetId = UUID.fromString("00000000-0000-0000-0000-000000000101");
+        Finding overdueFinding = Finding.create(
+                "SQL Injection",
+                "Entrada de usuario sin validar",
+                FindingSeverity.HIGH,
+                assetId,
+                Instant.parse("2020-01-01T00:00:00Z"));
+
+        when(organizationContext.currentOrganizationId())
+                .thenReturn(ORGANIZATION_ID);
+        when(findingRepository.findPageOverdueByOrganizationAndFilters(
+                eq(ORGANIZATION_ID),
+                any(Instant.class),
+                eq(List.of(FindingStatus.OPEN, FindingStatus.IN_PROGRESS)),
+                eq(FindingSeverity.HIGH),
+                eq(assetId),
+                any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(
+                        new FindingEntity(overdueFinding, ORGANIZATION_ID))));
+
+        Page<Finding> result = findingService.findOverduePage(
+                0,
+                20,
+                FindingSeverity.HIGH,
+                assetId);
+
+        assertEquals(List.of(overdueFinding), result.getContent());
+        verify(findingRepository).findPageOverdueByOrganizationAndFilters(
+                eq(ORGANIZATION_ID),
+                any(Instant.class),
+                eq(List.of(FindingStatus.OPEN, FindingStatus.IN_PROGRESS)),
+                eq(FindingSeverity.HIGH),
+                eq(assetId),
+                any(Pageable.class));
+    }
 }

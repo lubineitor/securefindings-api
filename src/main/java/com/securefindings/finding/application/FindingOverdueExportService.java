@@ -9,11 +9,13 @@ import java.util.UUID;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.securefindings.finding.domain.Finding;
+import com.securefindings.finding.domain.FindingSeverity;
 import com.securefindings.finding.domain.FindingStatus;
 import com.securefindings.finding.persistence.FindingEntity;
 import com.securefindings.finding.persistence.FindingRepository;
@@ -43,21 +45,36 @@ public class FindingOverdueExportService {
     }
 
     public List<Finding> findForExport() {
+        return findForExport(null, null);
+    }
+
+    public List<Finding> findForExport(FindingSeverity severity, UUID assetId) {
         UUID organizationId = organizationContext.currentOrganizationId();
         Instant asOf = clock.instant();
+        Pageable pageable = PageRequest.of(
+                0,
+                MAX_EXPORT_ROWS + 1,
+                Sort.by(
+                        Sort.Order.asc("dueAt"),
+                        Sort.Order.asc("id")));
 
-        Page<FindingEntity> page = Objects.requireNonNull(
-                findingRepository.findByOrganizationIdAndDueAtLessThanEqualAndStatusIn(
-                        organizationId,
-                        asOf,
-                        OVERDUE_STATUSES,
-                        PageRequest.of(
-                                0,
-                                MAX_EXPORT_ROWS + 1,
-                                Sort.by(
-                                        Sort.Order.asc("dueAt"),
-                                        Sort.Order.asc("id")))),
-                "El repositorio devolvió una página nula");
+        Page<FindingEntity> page;
+        if (severity == null && assetId == null) {
+            page = findingRepository.findByOrganizationIdAndDueAtLessThanEqualAndStatusIn(
+                    organizationId,
+                    asOf,
+                    OVERDUE_STATUSES,
+                    pageable);
+        } else {
+            page = findingRepository.findPageOverdueByOrganizationAndFilters(
+                    organizationId,
+                    asOf,
+                    OVERDUE_STATUSES,
+                    severity,
+                    assetId,
+                    pageable);
+        }
+        page = Objects.requireNonNull(page, "El repositorio devolvió una página nula");
 
         if (page.getTotalElements() > MAX_EXPORT_ROWS
                 || page.getContent().size() > MAX_EXPORT_ROWS) {

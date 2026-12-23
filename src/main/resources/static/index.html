@@ -718,6 +718,23 @@
                                 </p>
                             </div>
                             <div class="overdue-controls">
+                                <label for="overdue-severity-filter">
+                                    Severidad
+                                    <select id="overdue-severity-filter" name="severity">
+                                        <option value="">Todas</option>
+                                        <option value="CRITICAL">Crítica</option>
+                                        <option value="HIGH">Alta</option>
+                                        <option value="MEDIUM">Media</option>
+                                        <option value="LOW">Baja</option>
+                                        <option value="INFO">Informativa</option>
+                                    </select>
+                                </label>
+                                <label for="overdue-asset-filter">
+                                    Activo
+                                    <select id="overdue-asset-filter" name="assetId">
+                                        <option value="">Todos los activos</option>
+                                    </select>
+                                </label>
                                 <button id="overdue-refresh-button" class="button button-secondary" type="button">
                                     Actualizar
                                 </button>
@@ -746,6 +763,9 @@
                                 <span>Informativa: —</span>
                             </div>
                         </div>
+                        <p class="muted overdue-filter-note">
+                            Los filtros se aplican a la tabla y al CSV. El resumen muestra los totales de toda la organización.
+                        </p>
 
                         <div class="table-wrap">
                             <table class="overdue-table">

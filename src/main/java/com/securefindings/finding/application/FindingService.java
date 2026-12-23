@@ -919,6 +919,37 @@ public class FindingService {
                 return toDomainPage(entities);
         }
 
+        public Page<Finding> findOverduePage(
+                        int page,
+                        int size,
+                        FindingSeverity severity,
+                        UUID assetId) {
+                if (severity == null && assetId == null) {
+                        return findOverduePage(page, size);
+                }
+
+                UUID organizationId = organizationContext.currentOrganizationId();
+                Pageable pageable = PageRequest.of(
+                                page,
+                                size,
+                                Sort.by(
+                                                Sort.Order.asc("dueAt"),
+                                                Sort.Order.asc("id")));
+
+                Page<FindingEntity> entities = findingRepository
+                                .findPageOverdueByOrganizationAndFilters(
+                                                organizationId,
+                                                Instant.now(),
+                                                List.of(
+                                                                FindingStatus.OPEN,
+                                                                FindingStatus.IN_PROGRESS),
+                                                severity,
+                                                assetId,
+                                                pageable);
+
+                return toDomainPage(entities);
+        }
+
         public FindingOverdueSummary getOverdueSummary() {
                 UUID organizationId = organizationContext.currentOrganizationId();
                 Instant asOf = Instant.now();

@@ -461,10 +461,10 @@ public class FindingController {
         }
 
         @GetMapping("/overdue")
-        @Operation(summary = "Consultar hallazgos vencidos", description = "Devuelve hallazgos vencidos de la organización actual que siguen abiertos o en curso")
+        @Operation(summary = "Consultar hallazgos vencidos", description = "Devuelve hallazgos vencidos de la organización actual que siguen abiertos o en curso, con filtros opcionales por severidad y activo")
         @ApiResponses({
                         @ApiResponse(responseCode = "200", description = "Hallazgos vencidos recuperados"),
-                        @ApiResponse(responseCode = "400", description = "Los parámetros de paginación no son válidos"),
+                        @ApiResponse(responseCode = "400", description = "Los parámetros de paginación o filtros no son válidos"),
                         @ApiResponse(responseCode = "401", description = "Token ausente o inválido"),
                         @ApiResponse(responseCode = "403", description = "El usuario no tiene permisos"),
                         @ApiResponse(responseCode = "429", description = "Se ha superado el límite de peticiones")
@@ -472,7 +472,20 @@ public class FindingController {
         public FindingPageResponse findOverdue(
                         @Parameter(description = "Número de página. Empieza en 0", example = "0", in = ParameterIn.QUERY) @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
 
-                        @Parameter(description = "Elementos por página, entre 1 y 100", example = "20", in = ParameterIn.QUERY) @RequestParam(name = "size", defaultValue = "20") @Min(1) @Max(100) int size) {
+                        @Parameter(description = "Elementos por página, entre 1 y 100", example = "20", in = ParameterIn.QUERY) @RequestParam(name = "size", defaultValue = "20") @Min(1) @Max(100) int size,
+
+                        @Parameter(description = "Filtra por severidad", example = "HIGH", in = ParameterIn.QUERY) @RequestParam(name = "severity", required = false) FindingSeverity severity,
+
+                        @Parameter(description = "Filtra por identificador de activo", in = ParameterIn.QUERY) @RequestParam(name = "assetId", required = false) UUID assetId) {
+
+                if (severity != null || assetId != null) {
+                        return FindingPageResponse.from(
+                                        findingService.findOverduePage(
+                                                        page,
+                                                        size,
+                                                        severity,
+                                                        assetId));
+                }
 
                 return FindingPageResponse.from(
                                 findingService.findOverduePage(page, size));

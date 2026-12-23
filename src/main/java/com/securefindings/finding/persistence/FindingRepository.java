@@ -302,6 +302,31 @@ public interface FindingRepository
             List<FindingStatus> statuses,
             Pageable pageable);
 
+    @Query(value = """
+            SELECT finding
+            FROM FindingEntity finding
+            WHERE finding.organizationId = :organizationId
+              AND finding.dueAt <= :asOf
+              AND finding.status IN :statuses
+              AND (:severity IS NULL OR finding.severity = :severity)
+              AND (:assetId IS NULL OR finding.assetId = :assetId)
+            """, countQuery = """
+            SELECT COUNT(finding.id)
+            FROM FindingEntity finding
+            WHERE finding.organizationId = :organizationId
+              AND finding.dueAt <= :asOf
+              AND finding.status IN :statuses
+              AND (:severity IS NULL OR finding.severity = :severity)
+              AND (:assetId IS NULL OR finding.assetId = :assetId)
+            """)
+    Page<FindingEntity> findPageOverdueByOrganizationAndFilters(
+            @Param("organizationId") UUID organizationId,
+            @Param("asOf") Instant asOf,
+            @Param("statuses") List<FindingStatus> statuses,
+            @Param("severity") FindingSeverity severity,
+            @Param("assetId") UUID assetId,
+            Pageable pageable);
+
     @Query("""
             SELECT finding.status AS status,
                    finding.severity AS severity,

@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -82,5 +83,20 @@ class FindingOverdueControllerTest {
                         .value(dueAt.toString()));
 
         verify(findingService).findOverduePage(0, 20);
+    }
+
+    @Test
+    void deberiaAplicarLosFiltrosDeSeveridadYActivo() throws Exception {
+        UUID assetId = UUID.fromString("00000000-0000-0000-0000-000000000101");
+        when(findingService.findOverduePage(0, 20, FindingSeverity.HIGH, assetId))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
+
+        mockMvc.perform(get("/api/v1/findings/overdue")
+                        .param("severity", "HIGH")
+                        .param("assetId", assetId.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+
+        verify(findingService).findOverduePage(0, 20, FindingSeverity.HIGH, assetId);
     }
 }

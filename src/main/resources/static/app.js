@@ -143,6 +143,8 @@ const elements = {
     overdueStatusSummary: document.querySelector("#overdue-status-summary"),
     overdueSeveritySummary: document.querySelector("#overdue-severity-summary"),
     overdueCaption: document.querySelector("#overdue-caption"),
+    overdueSeverityFilter: document.querySelector("#overdue-severity-filter"),
+    overdueAssetFilter: document.querySelector("#overdue-asset-filter"),
     overdueRefreshButton: document.querySelector("#overdue-refresh-button"),
     overdueExportButton: document.querySelector("#overdue-export-button"),
     overdueTableBody: document.querySelector("#overdue-table-body"),
@@ -620,6 +622,8 @@ function clearLocalSession() {
     assetCatalogLoading = null;
     assetCatalogLoaded = false;
     assetsById = new Map();
+    elements.overdueSeverityFilter.value = "";
+    elements.overdueAssetFilter.replaceChildren(new Option("Todos los activos", ""));
     currentFinding = null;
     currentEditingAssetId = null;
     findingAssetFilterId = null;
@@ -2485,6 +2489,42 @@ function populateFindingTrendAssets() {
 
     elements.findingTrendAsset.replaceChildren(...options);
     elements.findingTrendAsset.value = assetsById.has(selectedAssetId) ? selectedAssetId : "";
+}
+
+function populateOverdueAssetFilter() {
+    const selectedAssetId = elements.overdueAssetFilter.value;
+    const options = [new Option("Todos los activos", "")];
+
+    [...assetsById.values()]
+        .filter((asset) => asset?.id)
+        .sort((left, right) => {
+            const nameOrder = String(left.name || "").localeCompare(String(right.name || ""), "es");
+            return nameOrder || String(left.identifier || "").localeCompare(String(right.identifier || ""), "es");
+        })
+        .forEach((asset) => {
+            const label = asset.identifier
+                ? `${asset.name || "Activo"} · ${asset.identifier}`
+                : asset.name || "Activo";
+            options.push(new Option(label, String(asset.id)));
+        });
+
+    elements.overdueAssetFilter.replaceChildren(...options);
+    elements.overdueAssetFilter.value = assetsById.has(selectedAssetId) ? selectedAssetId : "";
+}
+
+function currentOverdueFilterQuery() {
+    const query = new URLSearchParams();
+    const severity = elements.overdueSeverityFilter.value;
+    const assetId = elements.overdueAssetFilter.value;
+
+    if (severity) {
+        query.set("severity", severity);
+    }
+    if (assetId) {
+        query.set("assetId", assetId);
+    }
+
+    return query;
 }
 
 function currentFindingTrendFilters() {
@@ -6338,16 +6378,20 @@ async function loadOverdue(options = {}) {
     elements.overdueSeveritySummary.replaceChildren();
     elements.overdueCaption.textContent = [
         "Hallazgos abiertos o en curso con fecha límite alcanzada o superada.",
-        "La exportación CSV admite hasta 1000 filas."
+        "Los filtros se aplican a la tabla y al CSV. La exportación admite hasta 1000 filas."
     ].join(" ");
     elements.overduePageLabel.textContent = "Actualizando…";
     setMessage(elements.overdueMessage, "Consultando hallazgos vencidos…");
     renderOverduePlaceholder("Cargando hallazgos vencidos…");
 
     try {
+        const query = currentOverdueFilterQuery();
+        query.set("page", String(overduePage));
+        query.set("size", String(OVERDUE_PAGE_SIZE));
+
         const [summary, pageResponse] = await Promise.all([
             options?.summary ?? apiGet("/api/v1/findings/overdue/summary"),
-            apiGet(`/api/v1/findings/overdue?page=${overduePage}&size=${OVERDUE_PAGE_SIZE}`)
+            apiGet(`/api/v1/findings/overdue?${query}`)
         ]);
 
         if (requestSequence !== overdueRequestSequence) {
@@ -6472,7 +6516,12 @@ async function exportOverdueFindings() {
             throw new Error("El token ha caducado. Inicia sesión de nuevo.");
         }
 
-        const response = await fetch("/api/v1/findings/overdue/export", {
+        const query = currentOverdueFilterQuery();
+        const queryString = query.toString();
+        const endpoint = queryString
+            ? `/api/v1/findings/overdue/export?${queryString}`
+            : "/api/v1/findings/overdue/export";
+        const response = await fetch(endpoint, {
             method: "GET",
             cache: "no-store",
             headers: {
@@ -6586,6 +6635,7 @@ async function loadDashboard() {
         }
 
         populateFindingTrendAssets();
+        populateOverdueAssetFilter();
         if (!elements.findingTrendFrom.value || !elements.findingTrendTo.value) {
             setDefaultFindingTrendRange();
         }
@@ -7078,6 +7128,14 @@ elements.clearFindingAssetFilter.addEventListener("click", clearAssetFindingFilt
 
 elements.overdueRefreshButton.addEventListener("click", loadOverdue);
 elements.overdueExportButton.addEventListener("click", exportOverdueFindings);
+elements.overdueSeverityFilter.addEventListener("change", () => {
+    overduePage = 0;
+    loadOverdue();
+});
+elements.overdueAssetFilter.addEventListener("change", () => {
+    overduePage = 0;
+    loadOverdue();
+});
 
 elements.overduePreviousPage.addEventListener("click", () => {
     if (overduePage > 0) {
