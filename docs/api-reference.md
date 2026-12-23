@@ -103,10 +103,15 @@ dentro de la ventana solicitada. El resultado se ordena por `dueAt ASC` e `id
 ASC`.
 
 El parámetro `days` acepta valores entre `1` y `90`; su valor predeterminado es
-`7`. La paginación admite `page` desde `0` y `size` entre `1` y `100`.
+`7`. La paginación admite `page` desde `0` y `size` entre `1` y `100`. También
+admite filtros opcionales `severity` (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW` o
+`INFO`) y `assetId`. Estos filtros se aplican a la lista, mientras que el
+resumen mantiene todos los hallazgos de la ventana seleccionada. La búsqueda
+permanece aislada por organización y un activo de otra organización no devuelve
+hallazgos.
 
 ```text
-GET /api/v1/findings/due-soon?days=7&page=0&size=20
+GET /api/v1/findings/due-soon?days=7&page=0&size=20&severity=HIGH&assetId=3bfa1ad2-eee1-4ea5-ba7c-16b47d1da147
 ```
 
 `GET /api/v1/findings/due-soon/summary` devuelve el total de hallazgos
@@ -120,24 +125,15 @@ GET /api/v1/findings/due-soon/summary?days=7
 `GET /api/v1/findings/due-soon/export` descarga
 `securefindings-due-soon-findings.csv` en UTF-8. Incluye los hallazgos `OPEN` e
 `IN_PROGRESS` de la organización actual dentro de la ventana indicada. El CSV
-se ordena por fecha límite e identificador, neutraliza las celdas que pudieran
-ejecutarse como fórmulas y responde con `Cache-Control: no-store`.
+acepta los filtros opcionales `severity` y `assetId`, se ordena por fecha límite
+e identificador, neutraliza las celdas que pudieran ejecutarse como fórmulas y
+responde con `Cache-Control: no-store`.
 
 La exportación admite hasta 1.000 hallazgos. Si se supera el límite, responde
 `413` con el código `EXPORT_LIMIT_EXCEEDED`.
 
 ```text
-GET /api/v1/findings/due-soon/export?days=7
-```
-
-Admite los filtros opcionales `severity` y `assetId`. Se pueden combinar con
-`days`, `page` y `size`. `severity` acepta los valores del enum de severidad y
-`assetId` debe ser un UUID. La consulta mantiene el aislamiento por organización;
-si el activo no pertenece a la organización actual, no se devuelven hallazgos
-asociados a ese activo.
-
-```text
-GET /api/v1/findings/due-soon?days=14&severity=HIGH&assetId=00000000-0000-0000-0000-000000000101
+GET /api/v1/findings/due-soon/export?days=7&severity=HIGH&assetId=3bfa1ad2-eee1-4ea5-ba7c-16b47d1da147
 ```
 
 ### Activos

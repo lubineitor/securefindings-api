@@ -72,10 +72,14 @@ responde `413` y el panel muestra el mensaje devuelto por el servidor.
 
 La lista muestra hallazgos `OPEN` o `IN_PROGRESS` con fecha límite dentro del
 periodo seleccionado. Se pueden consultar ventanas de 7, 14, 30, 60 o 90 días,
-recorrer la lista paginada y abrir el detalle de cada hallazgo. Los usuarios
-`ANALYST` y `ADMIN` pueden descargar a CSV los próximos vencimientos del periodo
-seleccionado. La exportación admite hasta 1.000 filas; si se supera ese límite,
-la API responde `413` y el panel muestra el error.
+filtrar por severidad y activo, recorrer la lista paginada y abrir el detalle de
+cada hallazgo. El resumen conserva todos los hallazgos de la ventana aunque se
+apliquen filtros a la lista.
+
+Los usuarios `ANALYST` y `ADMIN` pueden descargar a CSV los próximos
+vencimientos aplicando el periodo, la severidad y el activo seleccionados. La
+exportación admite hasta 1.000 filas; si se supera ese límite, la API responde
+`413` y el panel muestra el error.
 
 #### Carga consolidada del panel principal
 
