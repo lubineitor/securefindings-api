@@ -258,11 +258,15 @@ El listado permite combinar:
 - Filtro por severidad.
 - Filtro por estado.
 - Rango de fechas de creación mediante `createdFrom` y `createdTo`.
+- Rango de fechas límite mediante `dueAtFrom` y `dueAtTo`.
 - Paginación.
 - Ordenación ascendente o descendente.
 
-Los límites de fecha son inclusivos y aceptan instantes en formato ISO-8601.
-Si `createdFrom` es posterior a `createdTo`, la API responde `400 VALIDATION_ERROR`.
+Los rangos de creación y de fecha límite son inclusivos y aceptan instantes en
+formato ISO-8601. Se pueden combinar con el resto de filtros y también se
+aplican a la exportación CSV. Si una fecha inicial es posterior a la fecha final
+de su rango, la API responde `400 VALIDATION_ERROR`. Los hallazgos sin fecha
+límite no coinciden cuando se utiliza `dueAtFrom` o `dueAtTo`.
 
 La búsqueda textual no distingue entre mayúsculas y minúsculas.
 

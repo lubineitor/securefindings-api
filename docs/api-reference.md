@@ -413,7 +413,9 @@ GET /api/v1/findings/summary?assetId=22222222-2222-2222-2222-222222222222
 
 `GET /api/v1/findings/export` descarga los hallazgos de la organización actual
 como `securefindings.csv`. Acepta los filtros `q`, `severity`, `status`,
-`createdFrom`, `createdTo` y `assetId`. El orden es `createdAt DESC` e `id ASC`.
+`createdFrom`, `createdTo`, `dueAtFrom`, `dueAtTo` y `assetId`. Los límites de
+fecha de creación y fecha límite son inclusivos. El orden es `createdAt DESC` e
+`id ASC`.
 
 El archivo incluye las columnas `id`, `title`, `description`, `severity`,
 `status`, `createdAt`, `updatedAt`, `assetId` y `dueAt`. Las columnas `assetId`
@@ -778,6 +780,8 @@ Parámetros disponibles:
 | `direction` | No | `DESC` | Dirección `ASC` o `DESC`. |
 | `createdFrom` | No | — | Fecha de creación inicial inclusiva, en formato ISO-8601. |
 | `createdTo` | No | — | Fecha de creación final inclusiva, en formato ISO-8601. |
+| `dueAtFrom` | No | — | Fecha límite inicial inclusiva, en formato ISO-8601. Excluye hallazgos sin fecha límite. |
+| `dueAtTo` | No | — | Fecha límite final inclusiva, en formato ISO-8601. Excluye hallazgos sin fecha límite. |
 | `assetId` | No | — | UUID del activo asociado al hallazgo. |
 
 Ejemplo:
@@ -787,10 +791,12 @@ GET /api/v1/findings?page=0&size=20&q=SQL&severity=HIGH&status=OPEN&sortBy=title
 ```
 
 Los filtros de fecha se pueden combinar con los demás parámetros. Se aceptan
-instantes ISO-8601, por ejemplo:
+instantes ISO-8601. Los rangos de creación y de fecha límite se validan por
+separado, y cada fecha inicial debe ser anterior o igual a su fecha final. Por
+ejemplo:
 
 ```text
-GET /api/v1/findings?createdFrom=2026-10-01T00:00:00Z&createdTo=2026-10-17T23:59:59Z
+GET /api/v1/findings?createdFrom=2026-10-01T00:00:00Z&createdTo=2026-10-17T23:59:59Z&dueAtFrom=2026-10-10T00:00:00Z&dueAtTo=2026-10-20T23:59:59Z
 ```
 
 La respuesta paginada contiene:
