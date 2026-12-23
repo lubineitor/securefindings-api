@@ -534,6 +534,116 @@ class FindingPersistenceIntegrationTest {
                                 .noneMatch(finding -> finding.id().equals(beforeRange.id())));
         }
 
+        @Test
+        void deberiaFiltrarLosHallazgosPorUnRangoInclusivoDeFechaLimite() {
+                Instant dueAtFrom = Instant.parse("2026-10-01T10:00:00Z");
+                Instant dueAtTo = Instant.parse("2026-10-03T10:00:00Z");
+
+                Finding beforeRange = saveFindingWithDueAt(
+                                "Vencimiento anterior",
+                                Instant.parse("2026-10-01T09:59:59Z"));
+                Finding fromBoundary = saveFindingWithDueAt(
+                                "Vencimiento al inicio",
+                                dueAtFrom);
+                Finding withinRange = saveFindingWithDueAt(
+                                "Vencimiento dentro del rango",
+                                Instant.parse("2026-10-02T10:00:00Z"));
+                Finding toBoundary = saveFindingWithDueAt(
+                                "Vencimiento al final",
+                                dueAtTo);
+                Finding afterRange = saveFindingWithDueAt(
+                                "Vencimiento posterior",
+                                Instant.parse("2026-10-03T10:00:01Z"));
+                Finding withoutDueAt = saveFindingWithDueAt(
+                                "Sin fecha límite",
+                                null);
+
+                Page<Finding> results = findingService.findPage(
+                                0,
+                                20,
+                                null,
+                                null,
+                                null,
+                                FindingSortField.CREATED_AT,
+                                FindingSortDirection.ASC,
+                                null,
+                                null,
+                                null,
+                                dueAtFrom,
+                                dueAtTo);
+
+                assertEquals(3, results.getTotalElements());
+                assertTrue(results.getContent().stream()
+                                .anyMatch(finding -> finding.id().equals(fromBoundary.id())));
+                assertTrue(results.getContent().stream()
+                                .anyMatch(finding -> finding.id().equals(withinRange.id())));
+                assertTrue(results.getContent().stream()
+                                .anyMatch(finding -> finding.id().equals(toBoundary.id())));
+                assertTrue(results.getContent().stream()
+                                .noneMatch(finding -> finding.id().equals(beforeRange.id())));
+                assertTrue(results.getContent().stream()
+                                .noneMatch(finding -> finding.id().equals(afterRange.id())));
+                assertTrue(results.getContent().stream()
+                                .noneMatch(finding -> finding.id().equals(withoutDueAt.id())));
+
+                Page<Finding> resultsFrom = findingService.findPage(
+                                0,
+                                20,
+                                null,
+                                null,
+                                null,
+                                FindingSortField.CREATED_AT,
+                                FindingSortDirection.ASC,
+                                null,
+                                null,
+                                null,
+                                dueAtFrom,
+                                null);
+                assertEquals(4, resultsFrom.getTotalElements());
+                assertTrue(resultsFrom.getContent().stream()
+                                .anyMatch(finding -> finding.id().equals(afterRange.id())));
+                assertTrue(resultsFrom.getContent().stream()
+                                .noneMatch(finding -> finding.id().equals(beforeRange.id())));
+                assertTrue(resultsFrom.getContent().stream()
+                                .noneMatch(finding -> finding.id().equals(withoutDueAt.id())));
+
+                Page<Finding> resultsTo = findingService.findPage(
+                                0,
+                                20,
+                                null,
+                                null,
+                                null,
+                                FindingSortField.CREATED_AT,
+                                FindingSortDirection.ASC,
+                                null,
+                                null,
+                                null,
+                                null,
+                                dueAtTo);
+                assertEquals(4, resultsTo.getTotalElements());
+                assertTrue(resultsTo.getContent().stream()
+                                .anyMatch(finding -> finding.id().equals(beforeRange.id())));
+                assertTrue(resultsTo.getContent().stream()
+                                .noneMatch(finding -> finding.id().equals(afterRange.id())));
+                assertTrue(resultsTo.getContent().stream()
+                                .noneMatch(finding -> finding.id().equals(withoutDueAt.id())));
+        }
+
+        private Finding saveFindingWithDueAt(
+                        String title,
+                        Instant dueAt) {
+
+                Finding finding = Finding.create(
+                                title,
+                                "Prueba del filtro por fecha límite",
+                                FindingSeverity.HIGH,
+                                null,
+                                dueAt);
+
+                findingRepository.saveAndFlush(new FindingEntity(finding, ORGANIZATION_ID));
+                return finding;
+        }
+
         private Finding saveFindingAt(
                         String title,
                         Instant createdAt) {

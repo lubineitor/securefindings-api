@@ -99,6 +99,10 @@ public class FindingController {
 
                         @Parameter(description = "Fecha de creación final inclusiva, en formato ISO-8601", example = "2026-10-17T23:59:59Z", in = ParameterIn.QUERY) @RequestParam(name = "createdTo", required = false) @DateTimeFormat(iso = ISO.DATE_TIME) Instant createdTo,
 
+                        @Parameter(description = "Fecha límite inicial inclusiva, en formato ISO-8601", example = "2026-10-01T00:00:00Z", in = ParameterIn.QUERY) @RequestParam(name = "dueAtFrom", required = false) @DateTimeFormat(iso = ISO.DATE_TIME) Instant dueAtFrom,
+
+                        @Parameter(description = "Fecha límite final inclusiva, en formato ISO-8601", example = "2026-10-17T23:59:59Z", in = ParameterIn.QUERY) @RequestParam(name = "dueAtTo", required = false) @DateTimeFormat(iso = ISO.DATE_TIME) Instant dueAtTo,
+
                         @Parameter(description = "Filtrar por identificador de activo", in = ParameterIn.QUERY) @RequestParam(name = "assetId", required = false) UUID assetId) {
 
                 if (createdFrom != null
@@ -108,9 +112,30 @@ public class FindingController {
                                         "createdFrom debe ser anterior o igual a createdTo");
                 }
 
+                if (dueAtFrom != null
+                                && dueAtTo != null
+                                && dueAtFrom.isAfter(dueAtTo)) {
+                        throw new IllegalArgumentException(
+                                        "dueAtFrom debe ser anterior o igual a dueAtTo");
+                }
+
                 Page<Finding> findingPage;
 
-                if (assetId != null) {
+                if (dueAtFrom != null || dueAtTo != null) {
+                        findingPage = findingService.findPage(
+                                        page,
+                                        size,
+                                        searchTerm,
+                                        severity,
+                                        status,
+                                        FindingSortField.from(sortBy),
+                                        FindingSortDirection.from(direction),
+                                        createdFrom,
+                                        createdTo,
+                                        assetId,
+                                        dueAtFrom,
+                                        dueAtTo);
+                } else if (assetId != null) {
                         findingPage = findingService.findPage(
                                         page,
                                         size,
@@ -217,6 +242,10 @@ public class FindingController {
 
                         @Parameter(description = "Fecha de creación final inclusiva, en formato ISO-8601", example = "2026-10-19T23:59:59Z", in = ParameterIn.QUERY) @RequestParam(name = "createdTo", required = false) @DateTimeFormat(iso = ISO.DATE_TIME) Instant createdTo,
 
+                        @Parameter(description = "Fecha límite inicial inclusiva, en formato ISO-8601", example = "2026-10-01T00:00:00Z", in = ParameterIn.QUERY) @RequestParam(name = "dueAtFrom", required = false) @DateTimeFormat(iso = ISO.DATE_TIME) Instant dueAtFrom,
+
+                        @Parameter(description = "Fecha límite final inclusiva, en formato ISO-8601", example = "2026-10-19T23:59:59Z", in = ParameterIn.QUERY) @RequestParam(name = "dueAtTo", required = false) @DateTimeFormat(iso = ISO.DATE_TIME) Instant dueAtTo,
+
                         @Parameter(description = "Filtrar por identificador del activo", in = ParameterIn.QUERY) @RequestParam(name = "assetId", required = false) UUID assetId) {
 
                 if (createdFrom != null
@@ -226,13 +255,30 @@ public class FindingController {
                                         "createdFrom debe ser anterior o igual a createdTo");
                 }
 
-                List<Finding> findings = findingService.findForExport(
-                                searchTerm,
-                                severity,
-                                status,
-                                createdFrom,
-                                createdTo,
-                                assetId);
+                if (dueAtFrom != null
+                                && dueAtTo != null
+                                && dueAtFrom.isAfter(dueAtTo)) {
+                        throw new IllegalArgumentException(
+                                        "dueAtFrom debe ser anterior o igual a dueAtTo");
+                }
+
+                List<Finding> findings = dueAtFrom == null && dueAtTo == null
+                                ? findingService.findForExport(
+                                                searchTerm,
+                                                severity,
+                                                status,
+                                                createdFrom,
+                                                createdTo,
+                                                assetId)
+                                : findingService.findForExport(
+                                                searchTerm,
+                                                severity,
+                                                status,
+                                                createdFrom,
+                                                createdTo,
+                                                assetId,
+                                                dueAtFrom,
+                                                dueAtTo);
 
                 byte[] csv = findingCsvExporter.toCsv(findings)
                                 .getBytes(StandardCharsets.UTF_8);

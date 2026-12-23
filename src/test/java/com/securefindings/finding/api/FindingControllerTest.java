@@ -767,6 +767,67 @@ class FindingControllerTest {
         }
 
         @Test
+        void deberiaFiltrarLosHallazgosPorRangoDeFechaLimite()
+                        throws Exception {
+
+                Instant dueAtFrom = Instant.parse("2026-10-01T00:00:00Z");
+                Instant dueAtTo = Instant.parse("2026-10-17T23:59:59Z");
+
+                when(findingService.findPage(
+                                0,
+                                20,
+                                null,
+                                null,
+                                null,
+                                FindingSortField.CREATED_AT,
+                                FindingSortDirection.DESC,
+                                null,
+                                null,
+                                null,
+                                dueAtFrom,
+                                dueAtTo))
+                                .thenReturn(new PageImpl<>(
+                                                List.of(),
+                                                PageRequest.of(0, 20),
+                                                0));
+
+                mockMvc.perform(get("/api/v1/findings")
+                                .param("dueAtFrom", dueAtFrom.toString())
+                                .param("dueAtTo", dueAtTo.toString()))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.totalElements").value(0));
+
+                verify(findingService).findPage(
+                                0,
+                                20,
+                                null,
+                                null,
+                                null,
+                                FindingSortField.CREATED_AT,
+                                FindingSortDirection.DESC,
+                                null,
+                                null,
+                                null,
+                                dueAtFrom,
+                                dueAtTo);
+        }
+
+        @Test
+        void deberiaRechazarUnRangoInvertidoDeFechaLimite()
+                        throws Exception {
+
+                mockMvc.perform(get("/api/v1/findings")
+                                .param("dueAtFrom", "2026-10-18T00:00:00Z")
+                                .param("dueAtTo", "2026-10-17T00:00:00Z"))
+                                .andExpect(status().isBadRequest())
+                                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                                .andExpect(jsonPath("$.errors.parameter")
+                                                .value("dueAtFrom debe ser anterior o igual a dueAtTo"));
+
+                verifyNoInteractions(findingService);
+        }
+
+        @Test
         void deberiaRechazarUnRangoDeFechasInvertido()
                         throws Exception {
 
@@ -882,6 +943,42 @@ class FindingControllerTest {
                                 createdFrom,
                                 createdTo,
                                 null);
+        }
+
+        @Test
+        void deberiaExportarHallazgosFiltradosPorFechaLimite() throws Exception {
+                Instant dueAtFrom = Instant.parse("2026-10-01T00:00:00Z");
+                Instant dueAtTo = Instant.parse("2026-10-19T23:59:59Z");
+                List<Finding> findings = List.of();
+                String csv = "\"id\",\"title\"\r\n";
+
+                when(findingService.findForExport(
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                dueAtFrom,
+                                dueAtTo))
+                                .thenReturn(findings);
+                when(findingCsvExporter.toCsv(findings)).thenReturn(csv);
+
+                mockMvc.perform(get("/api/v1/findings/export")
+                                .param("dueAtFrom", dueAtFrom.toString())
+                                .param("dueAtTo", dueAtTo.toString()))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(csv));
+
+                verify(findingService).findForExport(
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                dueAtFrom,
+                                dueAtTo);
         }
 
         @Test

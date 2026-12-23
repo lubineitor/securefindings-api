@@ -94,6 +94,37 @@ public interface FindingRepository
               AND (:status IS NULL OR finding.status = :status)
               AND finding.createdAt >= COALESCE(:createdFrom, finding.createdAt)
               AND finding.createdAt <= COALESCE(:createdTo, finding.createdAt)
+              AND finding.dueAt >= COALESCE(:dueAtFrom, finding.dueAt)
+              AND finding.dueAt <= COALESCE(:dueAtTo, finding.dueAt)
+              AND (:assetId IS NULL OR finding.assetId = :assetId)
+            """)
+    Page<FindingEntity> findPageByFiltersAndDueAtRange(
+            @Param("organizationId") UUID organizationId,
+            @Param("searchTerm") String searchTerm,
+            @Param("severity") FindingSeverity severity,
+            @Param("status") FindingStatus status,
+            @Param("createdFrom") Instant createdFrom,
+            @Param("createdTo") Instant createdTo,
+            @Param("dueAtFrom") Instant dueAtFrom,
+            @Param("dueAtTo") Instant dueAtTo,
+            @Param("assetId") UUID assetId,
+            Pageable pageable);
+
+    @Query("""
+            SELECT finding
+            FROM FindingEntity finding
+            WHERE finding.organizationId = :organizationId
+              AND (
+                    COALESCE(:searchTerm, '') = ''
+                    OR LOWER(finding.title) LIKE LOWER(
+                            CONCAT('%', COALESCE(:searchTerm, ''), '%')) ESCAPE '!'
+                    OR LOWER(finding.description) LIKE LOWER(
+                            CONCAT('%', COALESCE(:searchTerm, ''), '%')) ESCAPE '!'
+              )
+              AND (:severity IS NULL OR finding.severity = :severity)
+              AND (:status IS NULL OR finding.status = :status)
+              AND finding.createdAt >= COALESCE(:createdFrom, finding.createdAt)
+              AND finding.createdAt <= COALESCE(:createdTo, finding.createdAt)
             """)
     Page<FindingEntity> findPageByFilters(
             @Param("organizationId") UUID organizationId,

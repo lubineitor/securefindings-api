@@ -332,6 +332,8 @@ const elements = {
     statusFilter: document.querySelector("#status-filter"),
     createdFromFilter: document.querySelector("#created-from-filter"),
     createdToFilter: document.querySelector("#created-to-filter"),
+    dueAtFromFilter: document.querySelector("#due-at-from-filter"),
+    dueAtToFilter: document.querySelector("#due-at-to-filter"),
     findingsExportButton: document.querySelector("#findings-export-button"),
     findingsSelectionHeader: document.querySelector("#findings-selection-header"),
     selectAllFindings: document.querySelector("#select-all-findings"),
@@ -5059,6 +5061,8 @@ async function showFindingsForAsset(assetId) {
     elements.statusFilter.value = "";
     elements.createdFromFilter.value = "";
     elements.createdToFilter.value = "";
+    elements.dueAtFromFilter.value = "";
+    elements.dueAtToFilter.value = "";
     currentPage = 0;
 
     const findingsLink = document.querySelector('.navigation-link[href="#hallazgos"]');
@@ -6103,8 +6107,12 @@ function currentFindingFilters(includeListParameters = true) {
     const status = elements.statusFilter.value;
     const createdFromValue = elements.createdFromFilter.value;
     const createdToValue = elements.createdToFilter.value;
+    const dueAtFromValue = elements.dueAtFromFilter.value;
+    const dueAtToValue = elements.dueAtToFilter.value;
     const createdFrom = createdFromValue ? new Date(createdFromValue) : null;
     const createdTo = createdToValue ? new Date(createdToValue) : null;
+    const dueAtFrom = dueAtFromValue ? new Date(dueAtFromValue) : null;
+    const dueAtTo = dueAtToValue ? new Date(dueAtToValue) : null;
 
     if (createdFrom && Number.isNaN(createdFrom.getTime())) {
         throw new Error("La fecha inicial de creación no es válida.");
@@ -6114,6 +6122,15 @@ function currentFindingFilters(includeListParameters = true) {
     }
     if (createdFrom && createdTo && createdFrom > createdTo) {
         throw new Error("La fecha inicial debe ser anterior o igual a la fecha final.");
+    }
+    if (dueAtFrom && Number.isNaN(dueAtFrom.getTime())) {
+        throw new Error("La fecha límite inicial no es válida.");
+    }
+    if (dueAtTo && Number.isNaN(dueAtTo.getTime())) {
+        throw new Error("La fecha límite final no es válida.");
+    }
+    if (dueAtFrom && dueAtTo && dueAtFrom > dueAtTo) {
+        throw new Error("La fecha límite inicial debe ser anterior o igual a la final.");
     }
 
     if (searchTerm) {
@@ -6134,6 +6151,14 @@ function currentFindingFilters(includeListParameters = true) {
 
     if (createdTo) {
         query.set("createdTo", createdTo.toISOString());
+    }
+
+    if (dueAtFrom) {
+        query.set("dueAtFrom", dueAtFrom.toISOString());
+    }
+
+    if (dueAtTo) {
+        query.set("dueAtTo", dueAtTo.toISOString());
     }
 
     if (findingAssetFilterId) {
