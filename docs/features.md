@@ -37,6 +37,16 @@ retirada del vencimiento. En JSON se omite el valor nulo y en el CSV queda una
 celda vacía. El historial individual y global muestra la transición. El mismo
 evento se registra para cambios masivos.
 
+#### Trazabilidad de cambios de activo asociado
+
+Al asociar, sustituir o desvincular un activo, se registra un evento
+`ASSET_LINK_CHANGED` con `previousAssetId` y `newAssetId`. Un campo nulo indica
+que el hallazgo no tenía activo asociado antes o después del cambio. El historial
+individual y el de la organización muestran la transición y permiten filtrar por
+esta acción. La exportación CSV incluye ambos identificadores. La actualización
+masiva registra un evento por cada asociación que realmente cambia. Si el activo
+ya coincide con el solicitado, no se guarda un evento.
+
 Cada hallazgo contiene:
 
 - Identificador único.
@@ -339,6 +349,7 @@ Las operaciones importantes generan eventos de auditoría:
 - `STATUS_CHANGED`
 - `SEVERITY_CHANGED`
 - `DUE_DATE_CHANGED`
+- `ASSET_LINK_CHANGED`
 - `DELETED`
 - `COMMENTED`
 - `COMMENT_EDITED`
@@ -354,6 +365,7 @@ Cada evento registra:
 - Estado anterior y estado nuevo cuando la acción es `STATUS_CHANGED`.
 - Severidad anterior y nueva cuando la acción es `SEVERITY_CHANGED`.
 - Fecha límite anterior y nueva cuando la acción es `DUE_DATE_CHANGED`.
+- Activo anterior y nuevo cuando la acción es `ASSET_LINK_CHANGED`.
 
 El usuario se obtiene del claim `preferred_username` del token JWT. En operaciones técnicas o pruebas sin autenticación se utiliza el actor `system`.
 

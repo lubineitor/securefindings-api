@@ -79,6 +79,8 @@ en este documento y en `SECURITY.md`.
 - Actualización masiva y atómica de la severidad de hasta 100 hallazgos, con
   aislamiento por organización y auditoría individual que conserva la
   severidad anterior y la nueva cuando hay un cambio.
+- Auditoría de asociaciones, sustituciones y desvinculaciones de activos en
+  hallazgos, con los IDs anterior y nuevo visibles en el historial y el CSV.
 - Límite configurable de 256 KiB para cuerpos JSON, con un máximo de 1 MiB;
   la importación multipart conserva sus límites específicos.
 - Cambio masivo y atómico del estado de hasta 100 activos, limitado a la

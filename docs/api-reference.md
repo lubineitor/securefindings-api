@@ -902,8 +902,12 @@ se registra `UPDATED` sin una transición de severidad.
 aparecer en la petición. Para desvincular los hallazgos seleccionados, envíalo
 como `null`. El activo debe pertenecer a la organización actual y estar activo.
 La operación es atómica, rechaza identificadores duplicados y registra un
-evento `UPDATED` por cada asociación que cambie. Si falta un hallazgo o el
-activo no está disponible, no se actualiza ningún hallazgo. La API devuelve
+evento `ASSET_LINK_CHANGED` por cada asociación que cambie, con los valores
+`previousAssetId` y `newAssetId`. El campo que no corresponda a una asociación
+se omite en JSON y queda vacío en CSV cuando se vincula o desvincula un activo.
+Si la asociación ya coincide con la solicitada, no se registra un evento. Si
+falta un hallazgo o el activo no está disponible, no se actualiza ningún
+hallazgo. La API devuelve
 `404` si falta el hallazgo o el activo y `409` si el activo está archivado.
 
 Ejemplo para asociar un activo:
@@ -982,7 +986,7 @@ Parámetros:
 |---|---:|---:|---|
 | `page` | No | `0` | Número de página. |
 | `size` | No | `20` | Elementos por página. Valores entre `1` y `100`. |
-| `action` | No | — | `CREATED`, `UPDATED`, `STATUS_CHANGED`, `SEVERITY_CHANGED`, `DUE_DATE_CHANGED`, `DELETED`, `COMMENTED` o `COMMENT_EDITED`. |
+| `action` | No | — | `CREATED`, `UPDATED`, `STATUS_CHANGED`, `SEVERITY_CHANGED`, `DUE_DATE_CHANGED`, `ASSET_LINK_CHANGED`, `DELETED`, `COMMENTED` o `COMMENT_EDITED`. |
 | `requestId` | No | — | Identificador de petición válido, máximo `64` caracteres. |
 | `actor` | No | — | Filtra por actor responsable mediante coincidencia exacta. Máximo `255` caracteres. |
 | `occurredFrom` | No | — | Fecha y hora inicial inclusiva, en formato ISO-8601. |
@@ -1011,6 +1015,12 @@ Los eventos `DUE_DATE_CHANGED` incluyen `previousDueAt` y `newDueAt`. Cuando se
 asigna la primera fecha, `previousDueAt` se omite de la respuesta JSON y queda
 vacío en el CSV. Al eliminar una fecha límite, ocurre lo mismo con `newDueAt`.
 El CSV siempre incluye ambas columnas.
+
+Los eventos `ASSET_LINK_CHANGED` incluyen `previousAssetId` y `newAssetId` en
+la respuesta JSON y en la exportación CSV. Al asociar un activo, el valor
+anterior queda nulo. Al desvincularlo, el nuevo queda nulo. El historial
+individual y el global presentan la transición con el identificador de cada
+activo.
 
 #### Auditoría de activos de la organización
 
