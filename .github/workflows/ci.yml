@@ -52,6 +52,17 @@ jobs:
           chmod +x mvnw
           ./mvnw --batch-mode --no-transfer-progress clean verify
 
+      - name: Verificar SBOM CycloneDX
+        run: test -s target/classes/META-INF/sbom/application.cdx.json
+
+      - name: Publicar SBOM CycloneDX
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: securefindings-sbom
+          path: target/classes/META-INF/sbom/application.cdx.json
+          if-no-files-found: error
+          retention-days: 30
+
   dependency-review:
     name: Revisar dependencias nuevas
     if: github.event_name == 'pull_request'
