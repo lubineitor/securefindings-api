@@ -847,9 +847,11 @@ Cada transición genera un evento `STATUS_CHANGED` con `previousStatus` y
 1 y 100 hallazgos de la organización actual. El mismo instante se asigna a todo
 el lote. El campo `dueAt` es obligatorio en la petición, aunque admite `null`
 para eliminar las fechas límite actuales. La operación es atómica, rechaza
-identificadores duplicados y registra un evento
-`UPDATED` por cada hallazgo actualizado. Si falta un hallazgo o pertenece a
-otra organización, no se actualiza ninguno.
+identificadores duplicados y registra un evento `DUE_DATE_CHANGED` por cada
+hallazgo cuya fecha límite cambie, con los valores `previousDueAt` y `newDueAt`.
+Al retirar la fecha límite, `newDueAt` queda vacío. Si la fecha ya coincide con
+la solicitada, se registra `UPDATED`. Si falta un hallazgo o pertenece a otra
+organización, no se actualiza ninguno.
 
 ```json
 {
@@ -980,7 +982,7 @@ Parámetros:
 |---|---:|---:|---|
 | `page` | No | `0` | Número de página. |
 | `size` | No | `20` | Elementos por página. Valores entre `1` y `100`. |
-| `action` | No | — | `CREATED`, `UPDATED`, `STATUS_CHANGED`, `SEVERITY_CHANGED`, `DELETED`, `COMMENTED` o `COMMENT_EDITED`. |
+| `action` | No | — | `CREATED`, `UPDATED`, `STATUS_CHANGED`, `SEVERITY_CHANGED`, `DUE_DATE_CHANGED`, `DELETED`, `COMMENTED` o `COMMENT_EDITED`. |
 | `requestId` | No | — | Identificador de petición válido, máximo `64` caracteres. |
 | `actor` | No | — | Filtra por actor responsable mediante coincidencia exacta. Máximo `255` caracteres. |
 | `occurredFrom` | No | — | Fecha y hora inicial inclusiva, en formato ISO-8601. |
@@ -1004,6 +1006,11 @@ Los eventos `SEVERITY_CHANGED` incluyen `previousSeverity` y `newSeverity`.
 Estos campos también aparecen en la exportación CSV. El historial conserva la
 severidad anterior y la nueva tanto en la consulta del hallazgo como en la
 auditoría global de la organización.
+
+Los eventos `DUE_DATE_CHANGED` incluyen `previousDueAt` y `newDueAt`. Cuando se
+asigna la primera fecha, `previousDueAt` se omite de la respuesta JSON y queda
+vacío en el CSV. Al eliminar una fecha límite, ocurre lo mismo con `newDueAt`.
+El CSV siempre incluye ambas columnas.
 
 #### Auditoría de activos de la organización
 

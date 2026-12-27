@@ -15,6 +15,7 @@ La API permite:
 - Actualizar el estado.
 - Cambiar el estado o asignar una fecha límite a varios hallazgos desde el panel.
 - Cambiar la severidad de hasta 100 hallazgos en una operación atómica.
+- Cambiar la fecha límite de hasta 100 hallazgos en una operación atómica.
 - Eliminar hallazgos.
 - Mantener los eventos de auditoría después de una eliminación.
 
@@ -26,6 +27,15 @@ nuevo. El historial individual y el historial global de la organización muestra
 la transición, y sus filtros permiten consultar esa acción. La exportación CSV
 incluye las columnas `previousSeverity` y `newSeverity`. Si una actualización no
 cambia la severidad, conserva el evento general `UPDATED`.
+
+#### Trazabilidad de cambios de fecha límite
+
+Al asignar, modificar o eliminar la fecha límite, se registra un evento
+`DUE_DATE_CHANGED` con `previousDueAt` y `newDueAt`. Un valor vacío representa la
+ausencia de fecha, por lo que también queda reflejada la asignación inicial y la
+retirada del vencimiento. En JSON se omite el valor nulo y en el CSV queda una
+celda vacía. El historial individual y global muestra la transición. El mismo
+evento se registra para cambios masivos.
 
 Cada hallazgo contiene:
 
@@ -263,9 +273,11 @@ hallazgos seleccionados. La API vuelve a validar las transiciones y aplica el
 lote de forma atómica, por lo que un error no deja cambios parciales. Las
 actualizaciones quedan registradas en auditoría. Los cambios masivos de
 severidad, fecha límite y activo verifican la pertenencia de todos los hallazgos
-antes de guardar y generan un evento de auditoría por hallazgo actualizado. La
-fecha límite se envía como un instante ISO-8601. La asociación masiva también
-verifica que el activo pertenezca a la organización y esté activo.
+antes de guardar y generan un evento de auditoría por hallazgo actualizado. Los
+cambios de severidad y fecha límite registran también sus valores anterior y
+nuevo cuando cambian. La fecha límite se envía como un instante ISO-8601. La
+asociación masiva verifica que el activo pertenezca a la organización y esté
+activo.
 
 ### Búsqueda y filtros
 
@@ -325,6 +337,8 @@ Las operaciones importantes generan eventos de auditoría:
 - `CREATED`
 - `UPDATED`
 - `STATUS_CHANGED`
+- `SEVERITY_CHANGED`
+- `DUE_DATE_CHANGED`
 - `DELETED`
 - `COMMENTED`
 - `COMMENT_EDITED`
@@ -338,6 +352,8 @@ Cada evento registra:
 - Organización asociada.
 - Identificador de la petición HTTP (`requestId`), cuando existe.
 - Estado anterior y estado nuevo cuando la acción es `STATUS_CHANGED`.
+- Severidad anterior y nueva cuando la acción es `SEVERITY_CHANGED`.
+- Fecha límite anterior y nueva cuando la acción es `DUE_DATE_CHANGED`.
 
 El usuario se obtiene del claim `preferred_username` del token JWT. En operaciones técnicas o pruebas sin autenticación se utiliza el actor `system`.
 
@@ -364,7 +380,8 @@ GET /api/v1/organizations/current/audit/export
 Acepta los filtros `action`, `requestId`, `actor`, `occurredFrom` y
 `occurredTo`. El archivo UTF-8 `securefindings-finding-audit.csv` incluye las
 columnas `id`, `findingId`, `action`, `actor`, `occurredAt`, `requestId`,
-`previousStatus` y `newStatus`.
+`previousStatus`, `newStatus`, `previousSeverity`, `newSeverity`,
+`previousDueAt` y `newDueAt`.
 Las celdas se escapan y neutralizan para evitar fórmulas en hojas de cálculo.
 La respuesta incluye `Cache-Control: no-store`.
 
@@ -377,7 +394,7 @@ El panel permite consultar de forma paginada el historial completo de hallazgos
 de la organización actual, incluidos los eventos de hallazgos eliminados. Se
 puede filtrar por acción, actor, identificador de petición y rango de fechas.
 Cada fila muestra el hallazgo afectado, el evento, el responsable, la fecha y,
-cuando está disponible, el cambio de estado y su motivo.
+cuando está disponible, el cambio de estado, severidad o fecha límite.
 
 La tabla consulta 20 eventos por página. La exportación descarga el resultado
 filtrado a CSV y conserva el límite de 1.000 eventos aplicado por la API.
@@ -403,6 +420,8 @@ Los valores permitidos para `action` son:
 CREATED
 UPDATED
 STATUS_CHANGED
+SEVERITY_CHANGED
+DUE_DATE_CHANGED
 DELETED
 COMMENTED
 ```
