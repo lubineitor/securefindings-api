@@ -120,7 +120,7 @@ class FindingBulkAssetPersistenceIntegrationTest {
         List<FindingAuditEntity> auditEvents = findingAuditRepository.findAll();
         assertEquals(4, auditEvents.size());
         assertTrue(auditEvents.stream()
-                .allMatch(event -> event.getAction() == AuditAction.UPDATED));
+                .allMatch(event -> event.getAction() == AuditAction.ASSET_LINK_CHANGED));
         assertTrue(auditEvents.stream()
                 .allMatch(event -> event.getOrganizationId().equals(ORGANIZATION_ID)));
         assertEquals(

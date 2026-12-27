@@ -116,7 +116,7 @@ class FindingBulkDueDatePersistenceIntegrationTest {
                 Set<UUID> auditedFindingIds = new HashSet<>();
 
                 for (FindingAuditEntity event : auditEvents) {
-                        assertEquals(AuditAction.UPDATED, event.getAction());
+                        assertEquals(AuditAction.DUE_DATE_CHANGED, event.getAction());
                         auditedFindingIds.add(event.getFindingId());
                 }
 
@@ -172,7 +172,7 @@ class FindingBulkDueDatePersistenceIntegrationTest {
                 List<FindingAuditEntity> auditEvents = findingAuditRepository.findAll();
                 assertEquals(2, auditEvents.size());
                 assertTrue(auditEvents.stream()
-                                .allMatch(event -> event.getAction() == AuditAction.UPDATED));
+                                .allMatch(event -> event.getAction() == AuditAction.DUE_DATE_CHANGED));
                 assertTrue(auditEvents.stream()
                                 .allMatch(event -> event.getOrganizationId()
                                                 .equals(ORGANIZATION_ID)));
