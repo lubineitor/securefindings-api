@@ -92,6 +92,9 @@ en este documento y en `SECURITY.md`.
 - Ranking paginado de activos con hallazgos abiertos, priorizado por severidad y aislado por organización.
 - Exportación CSV del ranking de activos, filtrada por entorno y criticidad,
   limitada a 1.000 filas y protegida frente a la inyección de fórmulas.
+- Generación de un SBOM CycloneDX en JSON con dependencias directas y
+  transitivas, excluyendo dependencias de pruebas, y publicación como artefacto
+  de CI.
 
 ## Criterios de aceptación del MVP
 

@@ -22,6 +22,7 @@
 - OpenAPI y Swagger UI.
 - GitHub Actions.
 - CodeQL.
+- CycloneDX para generar el SBOM de dependencias.
 
 ## Estructura del proyecto
 
@@ -124,11 +125,29 @@ El workflow de integración continua:
 
 - Compila el proyecto.
 - Ejecuta las pruebas.
+- Genera y valida `target/classes/META-INF/sbom/application.cdx.json` en formato CycloneDX.
+- Publica el SBOM como artefacto de la ejecución durante 30 días.
 - Revisa dependencias en pull requests.
 
 La revisión de dependencias está definida dentro de `ci.yml`; no existe un workflow independiente llamado `dependency-review.yml`.
 
 CodeQL analiza el código Java para detectar posibles problemas de seguridad y calidad.
+
+### SBOM CycloneDX
+
+La ejecución de `clean verify` genera `target/classes/META-INF/sbom/application.cdx.json` con las dependencias
+directas y transitivas del proyecto. Se excluye el scope `test`. En CI se comprueba
+que el archivo exista y no esté vacío, y se publica como artefacto descargable
+con una retención de 30 días.
+
+```powershell
+.\mvnw.cmd clean verify
+Test-Path .\target\classes\META-INF\sbom\application.cdx.json
+```
+
+El SBOM facilita inventariar componentes. No sustituye a un análisis de
+dependencias vulnerables ni demuestra la procedencia o integridad del artefacto
+que se despliegue.
 
 ## Flujo de trabajo Git
 

@@ -38,12 +38,12 @@ SecureFindings permanece en desarrollo activo y no se considera preparado para p
 | :--- | :--- | :--- |
 | A01 - Broken Access Control | RBAC, aislamiento por organización, autorización por operación y validación de pertenencia de recursos. | Parcial |
 | A02 - Security Misconfiguration | Configuración mediante variables de entorno, credenciales excluidas del repositorio y exposición limitada de Actuator. | Parcial |
-| A03 - Software Supply Chain Failures | Revisión automatizada de dependencias modificadas en pull requests mediante Dependency Review y análisis estático complementario mediante CodeQL. | Parcial |
+| A03 - Software Supply Chain Failures | SBOM CycloneDX, Dependency Review en pull requests y análisis estático complementario mediante CodeQL. | Parcial |
 | A04 - Cryptographic Failures | Validación de firmas JWT mediante Spring Security y Keycloak. | Parcial |
 | A05 - Injection | Parámetros enlazados, validación de entradas, ordenación mediante listas permitidas y neutralización de fórmulas CSV. | Parcial |
 | A06 - Insecure Design | Modelo de amenazas, validación de reglas de negocio, aislamiento multi-tenant y limitación de recursos. | Parcial |
 | A07 - Authentication Failures | OAuth 2.0, OpenID Connect, JWT, validación de emisor y audiencia, y autenticación sin estado. | Parcial |
-| A08 - Software or Data Integrity Failures | No se ha evaluado de forma integral la integridad del software, los artefactos y los datos. | Pendiente de evaluación |
+| A08 - Software or Data Integrity Failures | SBOM CycloneDX para inventariar componentes; no verifica la procedencia ni la integridad del artefacto. | Parcial |
 | A09 - Security Logging and Alerting Failures | Auditoría, correlación de peticiones, métricas y reglas de alerta. | Parcial |
 | A10 - Mishandling of Exceptional Conditions | Gestión controlada de errores, validación de peticiones y comportamiento restrictivo ante fallos de Redis. | Parcial |
 
@@ -337,6 +337,39 @@ La configuración de alertas debe validarse en el entorno de despliegue. La moni
 - OWASP A10:2025.
 - OWASP A06:2025.
 
+### SF-SEC-012 - Inventario de dependencias mediante SBOM
+
+**Estado:** Implementado como inventario de componentes.
+
+**Riesgo:** dificultad para identificar los componentes directos y transitivos
+incluidos en una versión del proyecto.
+
+**Controles:**
+
+- CycloneDX Maven Plugin genera un SBOM JSON de la aplicación en `target/classes/META-INF/sbom/application.cdx.json`.
+- El documento incluye dependencias directas y transitivas, y excluye el scope
+  `test`.
+- El workflow de CI comprueba que el SBOM exista y lo publica como artefacto
+  durante 30 días.
+
+**Referencias:**
+
+- OWASP A03:2025.
+- OWASP A08:2025.
+
+**Evidencias:**
+
+- `pom.xml`.
+- `.github/workflows/ci.yml`.
+- `docs/development.md`.
+
+**Limitaciones:**
+
+- El SBOM es un inventario y no determina por sí solo si un componente tiene
+  vulnerabilidades.
+- La generación del SBOM no demuestra que su contenido corresponda al artefacto
+  desplegado ni valida la procedencia de ese artefacto.
+
 ## Estrategia de verificación
 
 Los controles deben verificarse mediante diferentes niveles de pruebas:
@@ -358,8 +391,8 @@ Antes de considerar SecureFindings preparado para producción, será necesario e
 - Gestión centralizada y rotación de secretos.
 - Endurecimiento de contenedores.
 - Análisis de composición de software.
-- Inventario de componentes mediante SBOM.
-- Integridad y procedencia de artefactos.
+- Verificación de que el SBOM corresponde al artefacto desplegado y validación
+  de la procedencia e integridad de los artefactos.
 - Revisión de permisos de workflows.
 - Evaluación de SSRF.
 - Evaluación de integraciones externas.
