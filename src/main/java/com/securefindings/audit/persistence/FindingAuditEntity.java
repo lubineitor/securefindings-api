@@ -7,6 +7,7 @@ import java.util.UUID;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.securefindings.audit.domain.AuditAction;
 import com.securefindings.audit.domain.AuditEvent;
+import com.securefindings.finding.domain.FindingSeverity;
 import com.securefindings.finding.domain.FindingStatus;
 
 import jakarta.persistence.Column;
@@ -53,6 +54,14 @@ public class FindingAuditEntity {
     @Column(name = "reason", length = 500, updatable = false)
     private String reason;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "previous_severity", length = 20, updatable = false)
+    private FindingSeverity previousSeverity;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "new_severity", length = 20, updatable = false)
+    private FindingSeverity newSeverity;
+
     protected FindingAuditEntity() {
     }
 
@@ -67,7 +76,9 @@ public class FindingAuditEntity {
                 event.requestId(),
                 event.previousStatus(),
                 event.newStatus(),
-                event.reason());
+                event.reason(),
+                event.previousSeverity(),
+                event.newSeverity());
     }
 
     public FindingAuditEntity(
@@ -81,6 +92,34 @@ public class FindingAuditEntity {
             FindingStatus previousStatus,
             FindingStatus newStatus,
             String reason) {
+        this(
+                id,
+                findingId,
+                organizationId,
+                action,
+                actor,
+                occurredAt,
+                requestId,
+                previousStatus,
+                newStatus,
+                reason,
+                null,
+                null);
+    }
+
+    public FindingAuditEntity(
+            UUID id,
+            UUID findingId,
+            UUID organizationId,
+            AuditAction action,
+            String actor,
+            Instant occurredAt,
+            String requestId,
+            FindingStatus previousStatus,
+            FindingStatus newStatus,
+            String reason,
+            FindingSeverity previousSeverity,
+            FindingSeverity newSeverity) {
         this.id = Objects.requireNonNull(id);
         this.findingId = Objects.requireNonNull(findingId);
         this.organizationId = Objects.requireNonNull(organizationId);
@@ -91,6 +130,8 @@ public class FindingAuditEntity {
         this.previousStatus = previousStatus;
         this.newStatus = newStatus;
         this.reason = reason;
+        this.previousSeverity = previousSeverity;
+        this.newSeverity = newSeverity;
     }
 
     public FindingAuditEntity(
@@ -196,5 +237,13 @@ public class FindingAuditEntity {
 
     public String getReason() {
         return reason;
+    }
+
+    public FindingSeverity getPreviousSeverity() {
+        return previousSeverity;
+    }
+
+    public FindingSeverity getNewSeverity() {
+        return newSeverity;
     }
 }

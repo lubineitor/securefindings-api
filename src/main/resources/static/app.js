@@ -516,6 +516,7 @@ const auditActionLabels = {
     CREATED: "Hallazgo creado",
     UPDATED: "Hallazgo actualizado",
     STATUS_CHANGED: "Estado actualizado",
+    SEVERITY_CHANGED: "Severidad actualizada",
     DELETED: "Hallazgo eliminado",
     COMMENTED: "Comentario añadido",
     COMMENT_EDITED: "Comentario editado"
@@ -4631,13 +4632,29 @@ function renderOrganizationAuditPage(pageResponse) {
                 transition.textContent = `${previous} → ${next}`;
                 detailsCell.append(transition);
             }
+            if (entry.previousSeverity || entry.newSeverity) {
+                const transition = document.createElement("div");
+                transition.className = "organization-audit-transition";
+                const previous = severityLabels[entry.previousSeverity]
+                    || entry.previousSeverity
+                    || "—";
+                const next = severityLabels[entry.newSeverity]
+                    || entry.newSeverity
+                    || "—";
+                transition.textContent = `Severidad: ${previous} → ${next}`;
+                detailsCell.append(transition);
+            }
             if (entry.reason) {
                 const reason = document.createElement("p");
                 reason.className = "organization-audit-reason";
                 reason.textContent = entry.reason;
                 detailsCell.append(reason);
             }
-            if (!entry.previousStatus && !entry.newStatus && !entry.reason) {
+            if (!entry.previousStatus
+                && !entry.newStatus
+                && !entry.previousSeverity
+                && !entry.newSeverity
+                && !entry.reason) {
                 detailsCell.textContent = "—";
             }
 
@@ -5540,6 +5557,19 @@ function renderAuditPage(auditPage) {
                 const previous = statusLabels[entry.previousStatus] || entry.previousStatus || "—";
                 const next = statusLabels[entry.newStatus] || entry.newStatus || "—";
                 transition.textContent = `Estado: ${previous} → ${next}`;
+                content.append(transition);
+            }
+
+            if (entry.previousSeverity || entry.newSeverity) {
+                const transition = document.createElement("p");
+                transition.className = "activity-detail";
+                const previous = severityLabels[entry.previousSeverity]
+                    || entry.previousSeverity
+                    || "—";
+                const next = severityLabels[entry.newSeverity]
+                    || entry.newSeverity
+                    || "—";
+                transition.textContent = `Severidad: ${previous} → ${next}`;
                 content.append(transition);
             }
 

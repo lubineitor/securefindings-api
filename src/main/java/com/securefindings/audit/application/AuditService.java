@@ -18,6 +18,7 @@ import com.securefindings.audit.domain.AuditEvent;
 import com.securefindings.audit.persistence.FindingAuditEntity;
 import com.securefindings.audit.persistence.FindingAuditRepository;
 import com.securefindings.finding.application.FindingNotFoundException;
+import com.securefindings.finding.domain.FindingSeverity;
 import com.securefindings.finding.domain.FindingStatus;
 import com.securefindings.finding.persistence.FindingRepository;
 import com.securefindings.security.OrganizationContext;
@@ -456,6 +457,38 @@ public class AuditService {
                                 previousStatus,
                                 newStatus,
                                 reason);
+
+                auditRepository.save(new FindingAuditEntity(
+                                UUID.randomUUID(),
+                                event));
+        }
+
+        @Transactional
+        public void registerSeverityChange(
+                        UUID findingId,
+                        FindingSeverity previousSeverity,
+                        FindingSeverity newSeverity,
+                        String actor) {
+
+                UUID organizationId = organizationContext.currentOrganizationId();
+
+                ensureFindingCanBeAudited(
+                                findingId,
+                                organizationId,
+                                AuditAction.SEVERITY_CHANGED);
+
+                AuditEvent event = new AuditEvent(
+                                findingId,
+                                organizationId,
+                                AuditAction.SEVERITY_CHANGED,
+                                actor,
+                                Instant.now(),
+                                RequestCorrelationFilter.currentRequestId(),
+                                null,
+                                null,
+                                null,
+                                previousSeverity,
+                                newSeverity);
 
                 auditRepository.save(new FindingAuditEntity(
                                 UUID.randomUUID(),

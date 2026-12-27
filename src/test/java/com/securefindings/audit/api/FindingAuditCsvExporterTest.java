@@ -32,13 +32,13 @@ class FindingAuditCsvExporterTest {
 
                 String csv = exporter.toCsv(List.of(event));
 
-                String expected = "\"id\",\"findingId\",\"action\",\"actor\",\"occurredAt\",\"requestId\",\"previousStatus\",\"newStatus\",\"reason\"\r\n"
+                String expected = "\"id\",\"findingId\",\"action\",\"actor\",\"occurredAt\",\"requestId\",\"previousStatus\",\"newStatus\",\"previousSeverity\",\"newSeverity\",\"reason\"\r\n"
                                 + "\"11111111-1111-1111-1111-111111111111\","
                                 + "\"22222222-2222-2222-2222-222222222222\","
                                 + "\"UPDATED\","
                                 + "\"usuario, \"\"externo\"\"\","
                                 + "\"2026-10-10T08:00:00Z\","
-                                + "\"audit-request-123\",\"\",\"\",\"\"\r\n";
+                                + "\"audit-request-123\",\"\",\"\",\"\",\"\",\"\"\r\n";
 
                 assertEquals(expected, csv);
         }
@@ -78,7 +78,7 @@ class FindingAuditCsvExporterTest {
         @Test
         void deberiaDevolverLaCabeceraCuandoNoHayEventos() {
                 assertEquals(
-                                "\"id\",\"findingId\",\"action\",\"actor\",\"occurredAt\",\"requestId\",\"previousStatus\",\"newStatus\",\"reason\"\r\n",
+                                "\"id\",\"findingId\",\"action\",\"actor\",\"occurredAt\",\"requestId\",\"previousStatus\",\"newStatus\",\"previousSeverity\",\"newSeverity\",\"reason\"\r\n",
                                 exporter.toCsv(List.of()));
         }
 
@@ -101,6 +101,29 @@ class FindingAuditCsvExporterTest {
                 assertTrue(csv.contains(
                                 "\"STATUS_CHANGED\",\"analista\",\"2026-11-27T10:00:00Z\","
                                                 + "\"status-request-1\",\"OPEN\",\"IN_PROGRESS\","
-                                                + "\"Motivo registrado para esta transición\""));
+                                                + "\"\",\"\",\"Motivo registrado para esta transición\""));
+        }
+
+        @Test
+        void deberiaExportarLasSeveridadesDeUnaTransicion() {
+                FindingAuditEntity event = new FindingAuditEntity(
+                                UUID.randomUUID(),
+                                UUID.randomUUID(),
+                                ORGANIZATION_ID,
+                                AuditAction.SEVERITY_CHANGED,
+                                "analista",
+                                Instant.parse("2026-12-26T10:00:00Z"),
+                                "severity-request-1",
+                                null,
+                                null,
+                                null,
+                                com.securefindings.finding.domain.FindingSeverity.MEDIUM,
+                                com.securefindings.finding.domain.FindingSeverity.CRITICAL);
+
+                String csv = exporter.toCsv(List.of(event));
+
+                assertTrue(csv.contains(
+                                "\"SEVERITY_CHANGED\",\"analista\",\"2026-12-26T10:00:00Z\","
+                                                + "\"severity-request-1\",\"\",\"\",\"MEDIUM\",\"CRITICAL\",\"\""));
         }
 }

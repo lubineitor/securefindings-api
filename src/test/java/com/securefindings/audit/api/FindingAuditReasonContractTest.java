@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import com.securefindings.audit.domain.AuditAction;
 import com.securefindings.audit.persistence.FindingAuditEntity;
+import com.securefindings.finding.domain.FindingSeverity;
 import com.securefindings.finding.domain.FindingStatus;
 
 class FindingAuditReasonContractTest {
@@ -43,7 +44,30 @@ class FindingAuditReasonContractTest {
         String csv = new FindingAuditCsvExporter().toCsv(List.of(entity));
 
         assertEquals(reason, response.reason());
-        assertTrue(csv.contains("\"newStatus\",\"reason\""));
-        assertTrue(csv.contains("\"IN_PROGRESS\",\"Validado por \"\"pentest\"\", reproducido\""));
+        assertTrue(csv.contains("\"newStatus\",\"previousSeverity\",\"newSeverity\",\"reason\""));
+        assertTrue(csv.contains(
+                "\"IN_PROGRESS\",\"\",\"\",\"Validado por \"\"pentest\"\", reproducido\""));
+    }
+
+    @Test
+    void deberiaExponerLasSeveridadesAnteriorYNuevaEnLaRespuesta() {
+        FindingAuditEntity entity = new FindingAuditEntity(
+                EVENT_ID,
+                FINDING_ID,
+                ORGANIZATION_ID,
+                AuditAction.SEVERITY_CHANGED,
+                "analista",
+                Instant.parse("2026-12-26T10:00:00Z"),
+                "severity-req-1",
+                null,
+                null,
+                null,
+                FindingSeverity.MEDIUM,
+                FindingSeverity.CRITICAL);
+
+        FindingAuditResponse response = FindingAuditResponse.from(entity);
+
+        assertEquals(FindingSeverity.MEDIUM, response.previousSeverity());
+        assertEquals(FindingSeverity.CRITICAL, response.newSeverity());
     }
 }

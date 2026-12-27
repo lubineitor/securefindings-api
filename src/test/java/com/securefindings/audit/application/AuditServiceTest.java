@@ -32,6 +32,7 @@ import com.securefindings.audit.domain.AuditAction;
 import com.securefindings.audit.persistence.FindingAuditEntity;
 import com.securefindings.audit.persistence.FindingAuditRepository;
 import com.securefindings.finding.application.FindingNotFoundException;
+import com.securefindings.finding.domain.FindingSeverity;
 import com.securefindings.finding.persistence.FindingEntity;
 import com.securefindings.finding.persistence.FindingRepository;
 import com.securefindings.security.OrganizationContext;
@@ -69,7 +70,8 @@ class AuditServiceTest {
                                 AuditAction.CREATED,
                                 "analista");
 
-                ArgumentCaptor<FindingAuditEntity> captor = ArgumentCaptor.forClass(FindingAuditEntity.class);
+                ArgumentCaptor<FindingAuditEntity> captor = ArgumentCaptor.forClass(
+                                FindingAuditEntity.class);
 
                 verify(auditRepository).save(captor.capture());
 
@@ -85,6 +87,30 @@ class AuditServiceTest {
                                 savedEvent.getAction());
                 assertEquals("analista", savedEvent.getActor());
                 assertNotNull(savedEvent.getOccurredAt());
+        }
+
+        @Test
+        void deberiaRegistrarElCambioDeSeveridadConSusValoresAnteriorYNuevo() {
+                UUID findingId = UUID.randomUUID();
+                when(organizationContext.currentOrganizationId())
+                                .thenReturn(ORGANIZATION_ID);
+                stubFindingExists(findingId, ORGANIZATION_ID);
+
+                auditService.registerSeverityChange(
+                                findingId,
+                                FindingSeverity.MEDIUM,
+                                FindingSeverity.CRITICAL,
+                                "analista");
+
+                ArgumentCaptor<FindingAuditEntity> captor = ArgumentCaptor.forClass(
+                                FindingAuditEntity.class);
+                verify(auditRepository).save(captor.capture());
+
+                FindingAuditEntity event = captor.getValue();
+                assertEquals(AuditAction.SEVERITY_CHANGED, event.getAction());
+                assertEquals(FindingSeverity.MEDIUM, event.getPreviousSeverity());
+                assertEquals(FindingSeverity.CRITICAL, event.getNewSeverity());
+                assertEquals(findingId, event.getFindingId());
         }
 
         @Test

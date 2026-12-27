@@ -32,6 +32,7 @@ import org.springframework.data.domain.Sort;
 
 import com.securefindings.asset.persistence.AssetRepository;
 import com.securefindings.audit.application.AuditService;
+import com.securefindings.audit.domain.AuditAction;
 import com.securefindings.finding.api.FindingSortDirection;
 import com.securefindings.finding.api.FindingSortField;
 import com.securefindings.finding.domain.Finding;
@@ -242,6 +243,39 @@ class FindingServiceTest {
                                 updatedFinding.severity());
 
                 verify(findingRepository).save(any(FindingEntity.class));
+                verify(auditService).registerSeverityChange(
+                                eq(finding.id()),
+                                eq(FindingSeverity.MEDIUM),
+                                eq(FindingSeverity.HIGH),
+                                eq("system"));
+        }
+
+        @Test
+        void deberiaRegistrarActualizacionGenericaSiLaSeveridadNoCambia() {
+                Finding finding = Finding.create(
+                                "SQL Injection",
+                                "Descripción inicial",
+                                FindingSeverity.MEDIUM);
+
+                when(findingRepository.findByIdAndOrganizationId(
+                                finding.id(),
+                                TEST_ORGANIZATION_ID))
+                                .thenReturn(Optional.of(new FindingEntity(finding)));
+                when(findingRepository.save(any(FindingEntity.class)))
+                                .thenAnswer(invocation -> invocation.getArgument(0));
+
+                findingService.update(
+                                finding.id(),
+                                "SQL Injection revisado",
+                                "Descripción actualizada",
+                                FindingSeverity.MEDIUM);
+
+                verify(auditService).register(
+                                eq(finding.id()),
+                                eq(AuditAction.UPDATED),
+                                eq("system"));
+                verify(auditService, never()).registerSeverityChange(
+                                any(), any(), any(), any());
         }
 
         @Test

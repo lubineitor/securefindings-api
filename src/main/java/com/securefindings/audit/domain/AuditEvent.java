@@ -5,6 +5,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import com.securefindings.finding.domain.FindingSeverity;
 import com.securefindings.finding.domain.FindingStatus;
 
 public record AuditEvent(
@@ -16,7 +17,9 @@ public record AuditEvent(
                 String requestId,
                 FindingStatus previousStatus,
                 FindingStatus newStatus,
-                String reason) {
+                String reason,
+                FindingSeverity previousSeverity,
+                FindingSeverity newSeverity) {
 
         private static final int MIN_REASON_CODE_POINTS = 10;
         private static final int MAX_REASON_CODE_POINTS = 500;
@@ -71,12 +74,59 @@ public record AuditEvent(
                                 throw new IllegalArgumentException(
                                                 "La transición de estado no es válida");
                         }
+                        if (previousSeverity != null || newSeverity != null) {
+                                throw new IllegalArgumentException(
+                                                "Una transición de estado no puede incluir severidades");
+                        }
+                } else if (action == AuditAction.SEVERITY_CHANGED) {
+                        Objects.requireNonNull(
+                                        previousSeverity,
+                                        "La severidad anterior es obligatoria para una transición");
+                        Objects.requireNonNull(
+                                        newSeverity,
+                                        "La nueva severidad es obligatoria para una transición");
+
+                        if (previousSeverity == newSeverity) {
+                                throw new IllegalArgumentException(
+                                                "La transición de severidad debe cambiar el valor");
+                        }
+
+                        if (previousStatus != null || newStatus != null || reason != null) {
+                                throw new IllegalArgumentException(
+                                                "Una transición de severidad no puede incluir estados ni motivo");
+                        }
                 } else if (previousStatus != null
                                 || newStatus != null
-                                || reason != null) {
+                                || reason != null
+                                || previousSeverity != null
+                                || newSeverity != null) {
                         throw new IllegalArgumentException(
-                                        "Solo una transición de estado puede incluir estados y motivo");
+                                        "Solo una transición puede incluir sus valores anteriores y nuevos");
                 }
+        }
+
+        public AuditEvent(
+                        UUID findingId,
+                        UUID organizationId,
+                        AuditAction action,
+                        String actor,
+                        Instant occurredAt,
+                        String requestId,
+                        FindingStatus previousStatus,
+                        FindingStatus newStatus,
+                        String reason) {
+                this(
+                                findingId,
+                                organizationId,
+                                action,
+                                actor,
+                                occurredAt,
+                                requestId,
+                                previousStatus,
+                                newStatus,
+                                reason,
+                                null,
+                                null);
         }
 
         public AuditEvent(
@@ -97,6 +147,8 @@ public record AuditEvent(
                                 requestId,
                                 previousStatus,
                                 newStatus,
+                                null,
+                                null,
                                 null);
         }
 
@@ -114,6 +166,8 @@ public record AuditEvent(
                                 actor,
                                 occurredAt,
                                 requestId,
+                                null,
+                                null,
                                 null,
                                 null,
                                 null);

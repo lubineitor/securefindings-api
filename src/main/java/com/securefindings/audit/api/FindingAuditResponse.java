@@ -7,6 +7,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.securefindings.audit.domain.AuditAction;
 import com.securefindings.audit.persistence.FindingAuditEntity;
+import com.securefindings.finding.domain.FindingSeverity;
 import com.securefindings.finding.domain.FindingStatus;
 
 public record FindingAuditResponse(
@@ -18,7 +19,33 @@ public record FindingAuditResponse(
         @JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("requestId") String requestId,
         @JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("previousStatus") FindingStatus previousStatus,
         @JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("newStatus") FindingStatus newStatus,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("previousSeverity") FindingSeverity previousSeverity,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("newSeverity") FindingSeverity newSeverity,
         @JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("reason") String reason) {
+
+    public FindingAuditResponse(
+            UUID id,
+            UUID findingId,
+            AuditAction action,
+            String actor,
+            Instant occurredAt,
+            String requestId,
+            FindingStatus previousStatus,
+            FindingStatus newStatus,
+            String reason) {
+        this(
+                id,
+                findingId,
+                action,
+                actor,
+                occurredAt,
+                requestId,
+                previousStatus,
+                newStatus,
+                null,
+                null,
+                reason);
+    }
 
     public FindingAuditResponse(
             UUID id,
@@ -38,6 +65,8 @@ public record FindingAuditResponse(
                 requestId,
                 previousStatus,
                 newStatus,
+                null,
+                null,
                 null);
     }
 
@@ -51,6 +80,8 @@ public record FindingAuditResponse(
                 entity.getRequestId(),
                 entity.getPreviousStatus(),
                 entity.getNewStatus(),
+                entity.getPreviousSeverity(),
+                entity.getNewSeverity(),
                 entity.getReason());
     }
 }

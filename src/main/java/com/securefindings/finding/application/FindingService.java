@@ -738,10 +738,18 @@ public class FindingService {
 
                 Finding savedFinding = save(updatedFinding, organizationId);
 
-                auditService.register(
-                                savedFinding.id(),
-                                AuditAction.UPDATED,
-                                currentActor());
+                if (currentFinding.severity() != severity) {
+                        auditService.registerSeverityChange(
+                                        savedFinding.id(),
+                                        currentFinding.severity(),
+                                        severity,
+                                        currentActor());
+                } else {
+                        auditService.register(
+                                        savedFinding.id(),
+                                        AuditAction.UPDATED,
+                                        currentActor());
+                }
 
                 return savedFinding;
         }
