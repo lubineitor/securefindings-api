@@ -5,6 +5,7 @@ public enum AuditAction {
     UPDATED,
     STATUS_CHANGED,
     SEVERITY_CHANGED,
+    DUE_DATE_CHANGED,
     DELETED,
     COMMENTED,
     COMMENT_EDITED

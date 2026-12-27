@@ -276,6 +276,8 @@ class FindingServiceTest {
                                 eq("system"));
                 verify(auditService, never()).registerSeverityChange(
                                 any(), any(), any(), any());
+                verify(auditService, never()).registerDueDateChange(
+                                any(), any(), any(), any());
         }
 
         @Test
@@ -846,5 +848,52 @@ class FindingServiceTest {
 
                 assertEquals(newDueAt, updatedFinding.dueAt());
                 verify(findingRepository).save(any(FindingEntity.class));
+                verify(auditService).registerDueDateChange(
+                                eq(finding.id()),
+                                eq(previousDueAt),
+                                eq(newDueAt),
+                                eq("system"));
+        }
+
+        @Test
+        void deberiaAuditarPorSeparadoLosCambiosDeSeveridadYFechaLimite() {
+                Instant dueAt = Instant.parse("2026-12-01T09:00:00Z");
+                Finding finding = Finding.create(
+                                "SQL Injection",
+                                "Entrada sin validar",
+                                FindingSeverity.MEDIUM,
+                                null,
+                                null);
+
+                when(findingRepository.findByIdAndOrganizationId(
+                                finding.id(),
+                                TEST_ORGANIZATION_ID))
+                                .thenReturn(Optional.of(new FindingEntity(
+                                                finding,
+                                                TEST_ORGANIZATION_ID)));
+                when(findingRepository.save(any(FindingEntity.class)))
+                                .thenAnswer(invocation -> invocation.getArgument(0));
+
+                findingService.update(
+                                finding.id(),
+                                finding.title(),
+                                finding.description(),
+                                FindingSeverity.HIGH,
+                                dueAt);
+
+                verify(auditService).registerSeverityChange(
+                                eq(finding.id()),
+                                eq(FindingSeverity.MEDIUM),
+                                eq(FindingSeverity.HIGH),
+                                eq("system"));
+                verify(auditService).registerDueDateChange(
+                                eq(finding.id()),
+                                isNull(Instant.class),
+                                eq(dueAt),
+                                eq("system"));
+                verify(auditService, never()).register(
+                                eq(finding.id()),
+                                eq(AuditAction.UPDATED),
+                                eq("system"));
         }
 }

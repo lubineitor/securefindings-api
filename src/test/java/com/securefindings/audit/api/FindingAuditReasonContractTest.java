@@ -1,6 +1,7 @@
 package com.securefindings.audit.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
@@ -44,9 +45,10 @@ class FindingAuditReasonContractTest {
         String csv = new FindingAuditCsvExporter().toCsv(List.of(entity));
 
         assertEquals(reason, response.reason());
-        assertTrue(csv.contains("\"newStatus\",\"previousSeverity\",\"newSeverity\",\"reason\""));
         assertTrue(csv.contains(
-                "\"IN_PROGRESS\",\"\",\"\",\"Validado por \"\"pentest\"\", reproducido\""));
+                "\"newStatus\",\"previousSeverity\",\"newSeverity\",\"previousDueAt\",\"newDueAt\",\"reason\""));
+        assertTrue(csv.contains(
+                "\"IN_PROGRESS\",\"\",\"\",\"\",\"\",\"Validado por \"\"pentest\"\", reproducido\""));
     }
 
     @Test
@@ -69,5 +71,30 @@ class FindingAuditReasonContractTest {
 
         assertEquals(FindingSeverity.MEDIUM, response.previousSeverity());
         assertEquals(FindingSeverity.CRITICAL, response.newSeverity());
+    }
+
+    @Test
+    void deberiaExponerElCambioDeFechaLimiteEnLaRespuesta() {
+        Instant newDueAt = Instant.parse("2026-12-01T09:00:00Z");
+        FindingAuditEntity entity = new FindingAuditEntity(
+                EVENT_ID,
+                FINDING_ID,
+                ORGANIZATION_ID,
+                AuditAction.DUE_DATE_CHANGED,
+                "analista",
+                Instant.parse("2026-12-26T10:00:00Z"),
+                "due-date-req-1",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                newDueAt);
+
+        FindingAuditResponse response = FindingAuditResponse.from(entity);
+
+        assertNull(response.previousDueAt());
+        assertEquals(newDueAt, response.newDueAt());
     }
 }

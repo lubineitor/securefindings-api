@@ -2,6 +2,7 @@ package com.securefindings.audit.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -110,6 +111,31 @@ class AuditServiceTest {
                 assertEquals(AuditAction.SEVERITY_CHANGED, event.getAction());
                 assertEquals(FindingSeverity.MEDIUM, event.getPreviousSeverity());
                 assertEquals(FindingSeverity.CRITICAL, event.getNewSeverity());
+                assertEquals(findingId, event.getFindingId());
+        }
+
+        @Test
+        void deberiaRegistrarElCambioDeFechaLimiteConSusValoresAnteriorYNuevo() {
+                UUID findingId = UUID.randomUUID();
+                Instant newDueAt = Instant.parse("2026-12-01T09:00:00Z");
+                when(organizationContext.currentOrganizationId())
+                                .thenReturn(ORGANIZATION_ID);
+                stubFindingExists(findingId, ORGANIZATION_ID);
+
+                auditService.registerDueDateChange(
+                                findingId,
+                                null,
+                                newDueAt,
+                                "analista");
+
+                ArgumentCaptor<FindingAuditEntity> captor = ArgumentCaptor.forClass(
+                                FindingAuditEntity.class);
+                verify(auditRepository).save(captor.capture());
+
+                FindingAuditEntity event = captor.getValue();
+                assertEquals(AuditAction.DUE_DATE_CHANGED, event.getAction());
+                assertNull(event.getPreviousDueAt());
+                assertEquals(newDueAt, event.getNewDueAt());
                 assertEquals(findingId, event.getFindingId());
         }
 

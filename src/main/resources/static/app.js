@@ -517,6 +517,7 @@ const auditActionLabels = {
     UPDATED: "Hallazgo actualizado",
     STATUS_CHANGED: "Estado actualizado",
     SEVERITY_CHANGED: "Severidad actualizada",
+    DUE_DATE_CHANGED: "Fecha límite actualizada",
     DELETED: "Hallazgo eliminado",
     COMMENTED: "Comentario añadido",
     COMMENT_EDITED: "Comentario editado"
@@ -4644,6 +4645,18 @@ function renderOrganizationAuditPage(pageResponse) {
                 transition.textContent = `Severidad: ${previous} → ${next}`;
                 detailsCell.append(transition);
             }
+            if (entry.previousDueAt || entry.newDueAt) {
+                const transition = document.createElement("div");
+                transition.className = "organization-audit-transition";
+                const previous = entry.previousDueAt
+                    ? formatDate(entry.previousDueAt)
+                    : "Sin fecha";
+                const next = entry.newDueAt
+                    ? formatDate(entry.newDueAt)
+                    : "Sin fecha";
+                transition.textContent = `Fecha límite: ${previous} → ${next}`;
+                detailsCell.append(transition);
+            }
             if (entry.reason) {
                 const reason = document.createElement("p");
                 reason.className = "organization-audit-reason";
@@ -4654,6 +4667,8 @@ function renderOrganizationAuditPage(pageResponse) {
                 && !entry.newStatus
                 && !entry.previousSeverity
                 && !entry.newSeverity
+                && !entry.previousDueAt
+                && !entry.newDueAt
                 && !entry.reason) {
                 detailsCell.textContent = "—";
             }
@@ -5570,6 +5585,19 @@ function renderAuditPage(auditPage) {
                     || entry.newSeverity
                     || "—";
                 transition.textContent = `Severidad: ${previous} → ${next}`;
+                content.append(transition);
+            }
+
+            if (entry.previousDueAt || entry.newDueAt) {
+                const transition = document.createElement("p");
+                transition.className = "activity-detail";
+                const previous = entry.previousDueAt
+                    ? formatDate(entry.previousDueAt)
+                    : "Sin fecha";
+                const next = entry.newDueAt
+                    ? formatDate(entry.newDueAt)
+                    : "Sin fecha";
+                transition.textContent = `Fecha límite: ${previous} → ${next}`;
                 content.append(transition);
             }
 

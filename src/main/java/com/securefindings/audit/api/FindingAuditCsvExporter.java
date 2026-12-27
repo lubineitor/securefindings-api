@@ -20,6 +20,8 @@ public class FindingAuditCsvExporter {
             "newStatus",
             "previousSeverity",
             "newSeverity",
+            "previousDueAt",
+            "newDueAt",
             "reason");
 
     public String toCsv(List<FindingAuditEntity> events) {
@@ -46,6 +48,12 @@ public class FindingAuditCsvExporter {
                     event.getNewSeverity() == null
                             ? ""
                             : event.getNewSeverity().name(),
+                    event.getPreviousDueAt() == null
+                            ? ""
+                            : event.getPreviousDueAt().toString(),
+                    event.getNewDueAt() == null
+                            ? ""
+                            : event.getNewDueAt().toString(),
                     event.getReason() == null ? "" : event.getReason()));
         }
 

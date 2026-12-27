@@ -21,6 +21,8 @@ public record FindingAuditResponse(
         @JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("newStatus") FindingStatus newStatus,
         @JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("previousSeverity") FindingSeverity previousSeverity,
         @JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("newSeverity") FindingSeverity newSeverity,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("previousDueAt") Instant previousDueAt,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("newDueAt") Instant newDueAt,
         @JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("reason") String reason) {
 
     public FindingAuditResponse(
@@ -42,6 +44,36 @@ public record FindingAuditResponse(
                 requestId,
                 previousStatus,
                 newStatus,
+                null,
+                null,
+                null,
+                null,
+                reason);
+    }
+
+    public FindingAuditResponse(
+            UUID id,
+            UUID findingId,
+            AuditAction action,
+            String actor,
+            Instant occurredAt,
+            String requestId,
+            FindingStatus previousStatus,
+            FindingStatus newStatus,
+            FindingSeverity previousSeverity,
+            FindingSeverity newSeverity,
+            String reason) {
+        this(
+                id,
+                findingId,
+                action,
+                actor,
+                occurredAt,
+                requestId,
+                previousStatus,
+                newStatus,
+                previousSeverity,
+                newSeverity,
                 null,
                 null,
                 reason);
@@ -67,6 +99,8 @@ public record FindingAuditResponse(
                 newStatus,
                 null,
                 null,
+                null,
+                null,
                 null);
     }
 
@@ -82,6 +116,8 @@ public record FindingAuditResponse(
                 entity.getNewStatus(),
                 entity.getPreviousSeverity(),
                 entity.getNewSeverity(),
+                entity.getPreviousDueAt(),
+                entity.getNewDueAt(),
                 entity.getReason());
     }
 }

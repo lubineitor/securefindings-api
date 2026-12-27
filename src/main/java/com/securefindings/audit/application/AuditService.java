@@ -494,4 +494,38 @@ public class AuditService {
                                 UUID.randomUUID(),
                                 event));
         }
+
+        @Transactional
+        public void registerDueDateChange(
+                        UUID findingId,
+                        Instant previousDueAt,
+                        Instant newDueAt,
+                        String actor) {
+
+                UUID organizationId = organizationContext.currentOrganizationId();
+
+                ensureFindingCanBeAudited(
+                                findingId,
+                                organizationId,
+                                AuditAction.DUE_DATE_CHANGED);
+
+                AuditEvent event = new AuditEvent(
+                                findingId,
+                                organizationId,
+                                AuditAction.DUE_DATE_CHANGED,
+                                actor,
+                                Instant.now(),
+                                RequestCorrelationFilter.currentRequestId(),
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                previousDueAt,
+                                newDueAt);
+
+                auditRepository.save(new FindingAuditEntity(
+                                UUID.randomUUID(),
+                                event));
+        }
 }

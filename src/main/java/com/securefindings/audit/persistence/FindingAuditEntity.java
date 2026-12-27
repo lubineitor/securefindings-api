@@ -62,6 +62,12 @@ public class FindingAuditEntity {
     @Column(name = "new_severity", length = 20, updatable = false)
     private FindingSeverity newSeverity;
 
+    @Column(name = "previous_due_at", updatable = false)
+    private Instant previousDueAt;
+
+    @Column(name = "new_due_at", updatable = false)
+    private Instant newDueAt;
+
     protected FindingAuditEntity() {
     }
 
@@ -78,7 +84,9 @@ public class FindingAuditEntity {
                 event.newStatus(),
                 event.reason(),
                 event.previousSeverity(),
-                event.newSeverity());
+                event.newSeverity(),
+                event.previousDueAt(),
+                event.newDueAt());
     }
 
     public FindingAuditEntity(
@@ -120,6 +128,38 @@ public class FindingAuditEntity {
             String reason,
             FindingSeverity previousSeverity,
             FindingSeverity newSeverity) {
+        this(
+                id,
+                findingId,
+                organizationId,
+                action,
+                actor,
+                occurredAt,
+                requestId,
+                previousStatus,
+                newStatus,
+                reason,
+                previousSeverity,
+                newSeverity,
+                null,
+                null);
+    }
+
+    public FindingAuditEntity(
+            UUID id,
+            UUID findingId,
+            UUID organizationId,
+            AuditAction action,
+            String actor,
+            Instant occurredAt,
+            String requestId,
+            FindingStatus previousStatus,
+            FindingStatus newStatus,
+            String reason,
+            FindingSeverity previousSeverity,
+            FindingSeverity newSeverity,
+            Instant previousDueAt,
+            Instant newDueAt) {
         this.id = Objects.requireNonNull(id);
         this.findingId = Objects.requireNonNull(findingId);
         this.organizationId = Objects.requireNonNull(organizationId);
@@ -132,6 +172,8 @@ public class FindingAuditEntity {
         this.reason = reason;
         this.previousSeverity = previousSeverity;
         this.newSeverity = newSeverity;
+        this.previousDueAt = previousDueAt;
+        this.newDueAt = newDueAt;
     }
 
     public FindingAuditEntity(
@@ -245,5 +287,13 @@ public class FindingAuditEntity {
 
     public FindingSeverity getNewSeverity() {
         return newSeverity;
+    }
+
+    public Instant getPreviousDueAt() {
+        return previousDueAt;
+    }
+
+    public Instant getNewDueAt() {
+        return newDueAt;
     }
 }

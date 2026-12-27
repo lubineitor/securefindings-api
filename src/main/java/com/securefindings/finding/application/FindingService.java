@@ -738,17 +738,31 @@ public class FindingService {
 
                 Finding savedFinding = save(updatedFinding, organizationId);
 
-                if (currentFinding.severity() != severity) {
+                boolean severityChanged = currentFinding.severity() != severity;
+                boolean dueDateChanged = !Objects.equals(currentFinding.dueAt(), dueAt);
+                String actor = currentActor();
+
+                if (severityChanged) {
                         auditService.registerSeverityChange(
                                         savedFinding.id(),
                                         currentFinding.severity(),
                                         severity,
-                                        currentActor());
-                } else {
+                                        actor);
+                }
+
+                if (dueDateChanged) {
+                        auditService.registerDueDateChange(
+                                        savedFinding.id(),
+                                        currentFinding.dueAt(),
+                                        dueAt,
+                                        actor);
+                }
+
+                if (!severityChanged && !dueDateChanged) {
                         auditService.register(
                                         savedFinding.id(),
                                         AuditAction.UPDATED,
-                                        currentActor());
+                                        actor);
                 }
 
                 return savedFinding;
