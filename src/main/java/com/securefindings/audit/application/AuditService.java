@@ -528,4 +528,40 @@ public class AuditService {
                                 UUID.randomUUID(),
                                 event));
         }
+
+        @Transactional
+        public void registerAssetLinkChange(
+                        UUID findingId,
+                        UUID previousAssetId,
+                        UUID newAssetId,
+                        String actor) {
+
+                UUID organizationId = organizationContext.currentOrganizationId();
+
+                ensureFindingCanBeAudited(
+                                findingId,
+                                organizationId,
+                                AuditAction.ASSET_LINK_CHANGED);
+
+                AuditEvent event = new AuditEvent(
+                                findingId,
+                                organizationId,
+                                AuditAction.ASSET_LINK_CHANGED,
+                                actor,
+                                Instant.now(),
+                                RequestCorrelationFilter.currentRequestId(),
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                previousAssetId,
+                                newAssetId);
+
+                auditRepository.save(new FindingAuditEntity(
+                                UUID.randomUUID(),
+                                event));
+        }
 }

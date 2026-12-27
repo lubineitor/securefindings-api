@@ -1,6 +1,7 @@
 package com.securefindings.finding.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -30,6 +31,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
+import com.securefindings.asset.domain.AssetStatus;
+import com.securefindings.asset.persistence.AssetEntity;
 import com.securefindings.asset.persistence.AssetRepository;
 import com.securefindings.audit.application.AuditService;
 import com.securefindings.audit.domain.AuditAction;
@@ -697,6 +700,69 @@ class FindingServiceTest {
                 assertEquals(current, unchanged);
                 verify(findingRepository, never()).save(any(FindingEntity.class));
                 verifyNoInteractions(assetRepository, auditService);
+        }
+
+        @Test
+        void deberiaAuditarLaAsociacionDeUnActivo() {
+                UUID assetId = UUID.randomUUID();
+                Finding current = Finding.create(
+                                "SQL Injection",
+                                "Entrada sin validar",
+                                FindingSeverity.HIGH,
+                                null);
+                AssetEntity asset = mock(AssetEntity.class);
+
+                when(findingRepository.findByIdAndOrganizationId(
+                                current.id(),
+                                TEST_ORGANIZATION_ID))
+                                .thenReturn(Optional.of(new FindingEntity(
+                                                current,
+                                                TEST_ORGANIZATION_ID)));
+                when(assetRepository.findByIdAndOrganizationId(
+                                assetId,
+                                TEST_ORGANIZATION_ID))
+                                .thenReturn(Optional.of(asset));
+                when(asset.getStatus()).thenReturn(AssetStatus.ACTIVE);
+                when(findingRepository.save(any(FindingEntity.class)))
+                                .thenAnswer(invocation -> invocation.getArgument(0));
+
+                Finding updated = findingService.updateAsset(current.id(), assetId);
+
+                assertEquals(assetId, updated.assetId());
+                verify(auditService).registerAssetLinkChange(
+                                eq(current.id()),
+                                isNull(UUID.class),
+                                eq(assetId),
+                                eq("system"));
+        }
+
+        @Test
+        void deberiaAuditarLaDesvinculacionDeUnActivo() {
+                UUID assetId = UUID.randomUUID();
+                Finding current = Finding.create(
+                                "SQL Injection",
+                                "Entrada sin validar",
+                                FindingSeverity.HIGH,
+                                assetId);
+
+                when(findingRepository.findByIdAndOrganizationId(
+                                current.id(),
+                                TEST_ORGANIZATION_ID))
+                                .thenReturn(Optional.of(new FindingEntity(
+                                                current,
+                                                TEST_ORGANIZATION_ID)));
+                when(findingRepository.save(any(FindingEntity.class)))
+                                .thenAnswer(invocation -> invocation.getArgument(0));
+
+                Finding updated = findingService.updateAsset(current.id(), null);
+
+                assertNull(updated.assetId());
+                verify(auditService).registerAssetLinkChange(
+                                eq(current.id()),
+                                eq(assetId),
+                                isNull(UUID.class),
+                                eq("system"));
+                verifyNoInteractions(assetRepository);
         }
 
         @Test

@@ -140,6 +140,32 @@ class AuditServiceTest {
         }
 
         @Test
+        void deberiaRegistrarElCambioDeActivoAsociadoConSusValoresAnteriorYNuevo() {
+                UUID findingId = UUID.randomUUID();
+                UUID previousAssetId = UUID.randomUUID();
+                UUID newAssetId = UUID.randomUUID();
+                when(organizationContext.currentOrganizationId())
+                                .thenReturn(ORGANIZATION_ID);
+                stubFindingExists(findingId, ORGANIZATION_ID);
+
+                auditService.registerAssetLinkChange(
+                                findingId,
+                                previousAssetId,
+                                newAssetId,
+                                "analista");
+
+                ArgumentCaptor<FindingAuditEntity> captor = ArgumentCaptor.forClass(
+                                FindingAuditEntity.class);
+                verify(auditRepository).save(captor.capture());
+
+                FindingAuditEntity event = captor.getValue();
+                assertEquals(AuditAction.ASSET_LINK_CHANGED, event.getAction());
+                assertEquals(previousAssetId, event.getPreviousAssetId());
+                assertEquals(newAssetId, event.getNewAssetId());
+                assertEquals(findingId, event.getFindingId());
+        }
+
+        @Test
         void deberiaPaginarLaAuditoriaFiltrandoPorOrganizacion() {
                 UUID findingId = UUID.randomUUID();
                 UUID organizationId = UUID.fromString(

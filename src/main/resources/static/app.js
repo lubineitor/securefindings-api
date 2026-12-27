@@ -518,6 +518,7 @@ const auditActionLabels = {
     STATUS_CHANGED: "Estado actualizado",
     SEVERITY_CHANGED: "Severidad actualizada",
     DUE_DATE_CHANGED: "Fecha límite actualizada",
+    ASSET_LINK_CHANGED: "Activo asociado actualizado",
     DELETED: "Hallazgo eliminado",
     COMMENTED: "Comentario añadido",
     COMMENT_EDITED: "Comentario editado"
@@ -4657,6 +4658,14 @@ function renderOrganizationAuditPage(pageResponse) {
                 transition.textContent = `Fecha límite: ${previous} → ${next}`;
                 detailsCell.append(transition);
             }
+            if (entry.previousAssetId || entry.newAssetId) {
+                const transition = document.createElement("div");
+                transition.className = "organization-audit-transition";
+                const previous = entry.previousAssetId || "Sin activo";
+                const next = entry.newAssetId || "Sin activo";
+                transition.textContent = `Activo asociado: ${previous} → ${next}`;
+                detailsCell.append(transition);
+            }
             if (entry.reason) {
                 const reason = document.createElement("p");
                 reason.className = "organization-audit-reason";
@@ -4669,6 +4678,8 @@ function renderOrganizationAuditPage(pageResponse) {
                 && !entry.newSeverity
                 && !entry.previousDueAt
                 && !entry.newDueAt
+                && !entry.previousAssetId
+                && !entry.newAssetId
                 && !entry.reason) {
                 detailsCell.textContent = "—";
             }
@@ -5598,6 +5609,15 @@ function renderAuditPage(auditPage) {
                     ? formatDate(entry.newDueAt)
                     : "Sin fecha";
                 transition.textContent = `Fecha límite: ${previous} → ${next}`;
+                content.append(transition);
+            }
+
+            if (entry.previousAssetId || entry.newAssetId) {
+                const transition = document.createElement("p");
+                transition.className = "activity-detail";
+                const previous = entry.previousAssetId || "Sin activo";
+                const next = entry.newAssetId || "Sin activo";
+                transition.textContent = `Activo asociado: ${previous} → ${next}`;
                 content.append(transition);
             }
 

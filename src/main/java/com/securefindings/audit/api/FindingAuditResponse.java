@@ -23,8 +23,11 @@ public record FindingAuditResponse(
         @JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("newSeverity") FindingSeverity newSeverity,
         @JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("previousDueAt") Instant previousDueAt,
         @JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("newDueAt") Instant newDueAt,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("previousAssetId") UUID previousAssetId,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("newAssetId") UUID newAssetId,
         @JsonInclude(JsonInclude.Include.NON_NULL) @JsonProperty("reason") String reason) {
 
+    /** Compatibilidad con el contrato anterior a la auditoría de activos. */
     public FindingAuditResponse(
             UUID id,
             UUID findingId,
@@ -34,6 +37,10 @@ public record FindingAuditResponse(
             String requestId,
             FindingStatus previousStatus,
             FindingStatus newStatus,
+            FindingSeverity previousSeverity,
+            FindingSeverity newSeverity,
+            Instant previousDueAt,
+            Instant newDueAt,
             String reason) {
         this(
                 id,
@@ -44,8 +51,10 @@ public record FindingAuditResponse(
                 requestId,
                 previousStatus,
                 newStatus,
-                null,
-                null,
+                previousSeverity,
+                newSeverity,
+                previousDueAt,
+                newDueAt,
                 null,
                 null,
                 reason);
@@ -76,6 +85,36 @@ public record FindingAuditResponse(
                 newSeverity,
                 null,
                 null,
+                null,
+                null,
+                reason);
+    }
+
+    public FindingAuditResponse(
+            UUID id,
+            UUID findingId,
+            AuditAction action,
+            String actor,
+            Instant occurredAt,
+            String requestId,
+            FindingStatus previousStatus,
+            FindingStatus newStatus,
+            String reason) {
+        this(
+                id,
+                findingId,
+                action,
+                actor,
+                occurredAt,
+                requestId,
+                previousStatus,
+                newStatus,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
                 reason);
     }
 
@@ -101,6 +140,8 @@ public record FindingAuditResponse(
                 null,
                 null,
                 null,
+                null,
+                null,
                 null);
     }
 
@@ -118,6 +159,8 @@ public record FindingAuditResponse(
                 entity.getNewSeverity(),
                 entity.getPreviousDueAt(),
                 entity.getNewDueAt(),
+                entity.getPreviousAssetId(),
+                entity.getNewAssetId(),
                 entity.getReason());
     }
 }

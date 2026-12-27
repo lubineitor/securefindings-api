@@ -911,9 +911,10 @@ public class FindingService {
                 Finding updatedFinding = currentFinding.withAssetId(assetId);
                 Finding savedFinding = save(updatedFinding, organizationId);
 
-                auditService.register(
+                auditService.registerAssetLinkChange(
                                 savedFinding.id(),
-                                AuditAction.UPDATED,
+                                currentFinding.assetId(),
+                                savedFinding.assetId(),
                                 currentActor());
 
                 return savedFinding;

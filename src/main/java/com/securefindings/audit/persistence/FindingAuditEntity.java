@@ -68,6 +68,12 @@ public class FindingAuditEntity {
     @Column(name = "new_due_at", updatable = false)
     private Instant newDueAt;
 
+    @Column(name = "previous_asset_id", updatable = false)
+    private UUID previousAssetId;
+
+    @Column(name = "new_asset_id", updatable = false)
+    private UUID newAssetId;
+
     protected FindingAuditEntity() {
     }
 
@@ -86,7 +92,9 @@ public class FindingAuditEntity {
                 event.previousSeverity(),
                 event.newSeverity(),
                 event.previousDueAt(),
-                event.newDueAt());
+                event.newDueAt(),
+                event.previousAssetId(),
+                event.newAssetId());
     }
 
     public FindingAuditEntity(
@@ -160,6 +168,42 @@ public class FindingAuditEntity {
             FindingSeverity newSeverity,
             Instant previousDueAt,
             Instant newDueAt) {
+        this(
+                id,
+                findingId,
+                organizationId,
+                action,
+                actor,
+                occurredAt,
+                requestId,
+                previousStatus,
+                newStatus,
+                reason,
+                previousSeverity,
+                newSeverity,
+                previousDueAt,
+                newDueAt,
+                null,
+                null);
+    }
+
+    public FindingAuditEntity(
+            UUID id,
+            UUID findingId,
+            UUID organizationId,
+            AuditAction action,
+            String actor,
+            Instant occurredAt,
+            String requestId,
+            FindingStatus previousStatus,
+            FindingStatus newStatus,
+            String reason,
+            FindingSeverity previousSeverity,
+            FindingSeverity newSeverity,
+            Instant previousDueAt,
+            Instant newDueAt,
+            UUID previousAssetId,
+            UUID newAssetId) {
         this.id = Objects.requireNonNull(id);
         this.findingId = Objects.requireNonNull(findingId);
         this.organizationId = Objects.requireNonNull(organizationId);
@@ -174,6 +218,8 @@ public class FindingAuditEntity {
         this.newSeverity = newSeverity;
         this.previousDueAt = previousDueAt;
         this.newDueAt = newDueAt;
+        this.previousAssetId = previousAssetId;
+        this.newAssetId = newAssetId;
     }
 
     public FindingAuditEntity(
@@ -295,5 +341,13 @@ public class FindingAuditEntity {
 
     public Instant getNewDueAt() {
         return newDueAt;
+    }
+
+    public UUID getPreviousAssetId() {
+        return previousAssetId;
+    }
+
+    public UUID getNewAssetId() {
+        return newAssetId;
     }
 }

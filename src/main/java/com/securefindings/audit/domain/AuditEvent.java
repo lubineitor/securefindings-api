@@ -21,7 +21,9 @@ public record AuditEvent(
                 FindingSeverity previousSeverity,
                 FindingSeverity newSeverity,
                 Instant previousDueAt,
-                Instant newDueAt) {
+                Instant newDueAt,
+                UUID previousAssetId,
+                UUID newAssetId) {
 
         private static final int MIN_REASON_CODE_POINTS = 10;
         private static final int MAX_REASON_CODE_POINTS = 500;
@@ -84,6 +86,10 @@ public record AuditEvent(
                                 throw new IllegalArgumentException(
                                                 "Una transición de estado no puede incluir fechas límite");
                         }
+                        if (previousAssetId != null || newAssetId != null) {
+                                throw new IllegalArgumentException(
+                                                "Una transición de estado no puede incluir activos");
+                        }
                 } else if (action == AuditAction.SEVERITY_CHANGED) {
                         Objects.requireNonNull(
                                         previousSeverity,
@@ -101,9 +107,11 @@ public record AuditEvent(
                                         || newStatus != null
                                         || reason != null
                                         || previousDueAt != null
-                                        || newDueAt != null) {
+                                        || newDueAt != null
+                                        || previousAssetId != null
+                                        || newAssetId != null) {
                                 throw new IllegalArgumentException(
-                                                "Una transición de severidad no puede incluir estados, fecha límite ni motivo");
+                                                "Una transición de severidad no puede incluir otros valores");
                         }
                 } else if (action == AuditAction.DUE_DATE_CHANGED) {
                         if (Objects.equals(previousDueAt, newDueAt)) {
@@ -115,9 +123,27 @@ public record AuditEvent(
                                         || newStatus != null
                                         || reason != null
                                         || previousSeverity != null
-                                        || newSeverity != null) {
+                                        || newSeverity != null
+                                        || previousAssetId != null
+                                        || newAssetId != null) {
                                 throw new IllegalArgumentException(
-                                                "Una transición de fecha límite no puede incluir estados, severidad ni motivo");
+                                                "Una transición de fecha límite no puede incluir otros valores");
+                        }
+                } else if (action == AuditAction.ASSET_LINK_CHANGED) {
+                        if (Objects.equals(previousAssetId, newAssetId)) {
+                                throw new IllegalArgumentException(
+                                                "La transición de activo asociado debe cambiar el valor");
+                        }
+
+                        if (previousStatus != null
+                                        || newStatus != null
+                                        || reason != null
+                                        || previousSeverity != null
+                                        || newSeverity != null
+                                        || previousDueAt != null
+                                        || newDueAt != null) {
+                                throw new IllegalArgumentException(
+                                                "Una transición de activo no puede incluir otros valores");
                         }
                 } else if (previousStatus != null
                                 || newStatus != null
@@ -125,12 +151,15 @@ public record AuditEvent(
                                 || previousSeverity != null
                                 || newSeverity != null
                                 || previousDueAt != null
-                                || newDueAt != null) {
+                                || newDueAt != null
+                                || previousAssetId != null
+                                || newAssetId != null) {
                         throw new IllegalArgumentException(
                                         "Solo una transición puede incluir sus valores anteriores y nuevos");
                 }
         }
 
+        /** Compatibilidad con el constructor anterior, previo a la auditoría de activos. */
         public AuditEvent(
                         UUID findingId,
                         UUID organizationId,
@@ -140,7 +169,11 @@ public record AuditEvent(
                         String requestId,
                         FindingStatus previousStatus,
                         FindingStatus newStatus,
-                        String reason) {
+                        String reason,
+                        FindingSeverity previousSeverity,
+                        FindingSeverity newSeverity,
+                        Instant previousDueAt,
+                        Instant newDueAt) {
                 this(
                                 findingId,
                                 organizationId,
@@ -151,8 +184,10 @@ public record AuditEvent(
                                 previousStatus,
                                 newStatus,
                                 reason,
-                                null,
-                                null,
+                                previousSeverity,
+                                newSeverity,
+                                previousDueAt,
+                                newDueAt,
                                 null,
                                 null);
         }
@@ -182,6 +217,36 @@ public record AuditEvent(
                                 previousSeverity,
                                 newSeverity,
                                 null,
+                                null,
+                                null,
+                                null);
+        }
+
+        public AuditEvent(
+                        UUID findingId,
+                        UUID organizationId,
+                        AuditAction action,
+                        String actor,
+                        Instant occurredAt,
+                        String requestId,
+                        FindingStatus previousStatus,
+                        FindingStatus newStatus,
+                        String reason) {
+                this(
+                                findingId,
+                                organizationId,
+                                action,
+                                actor,
+                                occurredAt,
+                                requestId,
+                                previousStatus,
+                                newStatus,
+                                reason,
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
                                 null);
         }
 
@@ -207,6 +272,8 @@ public record AuditEvent(
                                 null,
                                 null,
                                 null,
+                                null,
+                                null,
                                 null);
         }
 
@@ -224,6 +291,8 @@ public record AuditEvent(
                                 actor,
                                 occurredAt,
                                 requestId,
+                                null,
+                                null,
                                 null,
                                 null,
                                 null,

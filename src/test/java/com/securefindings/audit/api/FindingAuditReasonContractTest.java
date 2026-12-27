@@ -46,9 +46,9 @@ class FindingAuditReasonContractTest {
 
         assertEquals(reason, response.reason());
         assertTrue(csv.contains(
-                "\"newStatus\",\"previousSeverity\",\"newSeverity\",\"previousDueAt\",\"newDueAt\",\"reason\""));
+                "\"newStatus\",\"previousSeverity\",\"newSeverity\",\"previousDueAt\",\"newDueAt\",\"previousAssetId\",\"newAssetId\",\"reason\""));
         assertTrue(csv.contains(
-                "\"IN_PROGRESS\",\"\",\"\",\"\",\"\",\"Validado por \"\"pentest\"\", reproducido\""));
+                "\"IN_PROGRESS\",\"\",\"\",\"\",\"\",\"\",\"\",\"Validado por \"\"pentest\"\", reproducido\""));
     }
 
     @Test
@@ -96,5 +96,41 @@ class FindingAuditReasonContractTest {
 
         assertNull(response.previousDueAt());
         assertEquals(newDueAt, response.newDueAt());
+    }
+
+    @Test
+    void deberiaExponerLosActivosAnteriorYNuevoEnLaRespuestaYElCsv() {
+        UUID previousAssetId = UUID.fromString(
+                "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        UUID newAssetId = UUID.fromString(
+                "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        FindingAuditEntity entity = new FindingAuditEntity(
+                EVENT_ID,
+                FINDING_ID,
+                ORGANIZATION_ID,
+                AuditAction.ASSET_LINK_CHANGED,
+                "analista",
+                Instant.parse("2026-12-27T10:00:00Z"),
+                "asset-link-req-1",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                previousAssetId,
+                newAssetId);
+
+        FindingAuditResponse response = FindingAuditResponse.from(entity);
+        String csv = new FindingAuditCsvExporter().toCsv(List.of(entity));
+
+        assertEquals(previousAssetId, response.previousAssetId());
+        assertEquals(newAssetId, response.newAssetId());
+        assertTrue(csv.contains(
+                "\"ASSET_LINK_CHANGED\",\"analista\",\"2026-12-27T10:00:00Z\","
+                        + "\"asset-link-req-1\",\"\",\"\",\"\",\"\",\"\",\"\","
+                        + "\"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa\","
+                        + "\"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb\",\"\""));
     }
 }
