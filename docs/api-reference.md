@@ -879,7 +879,9 @@ Ejemplo para quitar la fecha límite del lote:
 hallazgos de la organización actual. La operación valida que todos los
 identificadores pertenezcan a la organización antes de guardar cambios. Si falta
 un hallazgo o hay identificadores duplicados, no se modifica ninguno. Cada
-hallazgo actualizado genera un evento `UPDATED`.
+hallazgo cuya severidad cambie genera un evento `SEVERITY_CHANGED` con los campos
+`previousSeverity` y `newSeverity`. Si la severidad ya coincide con la solicitada,
+se registra `UPDATED` sin una transición de severidad.
 
 ```json
 {
@@ -978,7 +980,7 @@ Parámetros:
 |---|---:|---:|---|
 | `page` | No | `0` | Número de página. |
 | `size` | No | `20` | Elementos por página. Valores entre `1` y `100`. |
-| `action` | No | — | `CREATED`, `UPDATED`, `DELETED` o `COMMENTED`. |
+| `action` | No | — | `CREATED`, `UPDATED`, `STATUS_CHANGED`, `SEVERITY_CHANGED`, `DELETED`, `COMMENTED` o `COMMENT_EDITED`. |
 | `requestId` | No | — | Identificador de petición válido, máximo `64` caracteres. |
 | `actor` | No | — | Filtra por actor responsable mediante coincidencia exacta. Máximo `255` caracteres. |
 | `occurredFrom` | No | — | Fecha y hora inicial inclusiva, en formato ISO-8601. |
@@ -997,6 +999,11 @@ GET /api/v1/findings/3bfa1ad2-eee1-4ea5-ba7c-16b47d1da147/audit?action=UPDATED&r
 ```
 
 Los filtros siempre se aplican dentro de la organización asociada al token JWT.
+
+Los eventos `SEVERITY_CHANGED` incluyen `previousSeverity` y `newSeverity`.
+Estos campos también aparecen en la exportación CSV. El historial conserva la
+severidad anterior y la nueva tanto en la consulta del hallazgo como en la
+auditoría global de la organización.
 
 #### Auditoría de activos de la organización
 

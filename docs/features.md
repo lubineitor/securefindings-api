@@ -14,8 +14,18 @@ La API permite:
 - Actualizar título, descripción y severidad.
 - Actualizar el estado.
 - Cambiar el estado o asignar una fecha límite a varios hallazgos desde el panel.
+- Cambiar la severidad de hasta 100 hallazgos en una operación atómica.
 - Eliminar hallazgos.
 - Mantener los eventos de auditoría después de una eliminación.
+
+#### Trazabilidad de cambios de severidad
+
+Cuando una actualización individual o masiva modifica la severidad de un
+hallazgo, se registra un evento `SEVERITY_CHANGED` con el valor anterior y el
+nuevo. El historial individual y el historial global de la organización muestran
+la transición, y sus filtros permiten consultar esa acción. La exportación CSV
+incluye las columnas `previousSeverity` y `newSeverity`. Si una actualización no
+cambia la severidad, conserva el evento general `UPDATED`.
 
 Cada hallazgo contiene:
 
