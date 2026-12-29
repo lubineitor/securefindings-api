@@ -130,6 +130,7 @@ El workflow de integración continua:
 - Genera y valida `target/classes/META-INF/sbom/application.cdx.json` en formato CycloneDX.
 - Publica el SBOM como artefacto de la ejecución durante 30 días.
 - Revisa dependencias en pull requests.
+- Valida la configuración de Prometheus y Alertmanager, y prueba con promtool la alerta de disponibilidad.
 
 La revisión de dependencias está definida dentro de `ci.yml`; no existe un workflow independiente llamado `dependency-review.yml`.
 
