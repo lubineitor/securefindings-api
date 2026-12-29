@@ -1,6 +1,7 @@
 package com.securefindings.finding.persistence;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -25,14 +26,23 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import com.securefindings.asset.application.AssetService;
+import com.securefindings.asset.domain.Asset;
+import com.securefindings.asset.domain.AssetCriticality;
+import com.securefindings.asset.domain.AssetEnvironment;
+import com.securefindings.asset.domain.AssetType;
 import com.securefindings.audit.application.AuditService;
 import com.securefindings.audit.domain.AuditAction;
 import com.securefindings.audit.persistence.FindingAuditRepository;
+import com.securefindings.finding.application.FindingBulkAssetService;
 import com.securefindings.finding.application.FindingBulkDeleteService;
+import com.securefindings.finding.application.FindingBulkDueDateService;
+import com.securefindings.finding.application.FindingBulkSeverityService;
 import com.securefindings.finding.application.FindingNotFoundException;
 import com.securefindings.finding.application.FindingService;
 import com.securefindings.finding.domain.Finding;
 import com.securefindings.finding.domain.FindingSeverity;
+import com.securefindings.finding.domain.FindingStatus;
 
 @Testcontainers
 @SpringBootTest
@@ -85,6 +95,18 @@ class FindingOrganizationIsolationIntegrationTest {
 
         @Autowired
         private FindingBulkDeleteService bulkDeleteService;
+
+        @Autowired
+        private FindingBulkAssetService bulkAssetService;
+
+        @Autowired
+        private FindingBulkDueDateService bulkDueDateService;
+
+        @Autowired
+        private FindingBulkSeverityService bulkSeverityService;
+
+        @Autowired
+        private AssetService assetService;
 
         @BeforeEach
         void prepararSegundaOrganizacion() {
@@ -273,5 +295,141 @@ class FindingOrganizationIsolationIntegrationTest {
                                 .filter(event -> event.getFindingId().equals(ownFinding.id())
                                                 || event.getFindingId().equals(foreignFinding.id()))
                                 .noneMatch(event -> event.getAction() == AuditAction.DELETED));
+        }
+
+        @Test
+        void unaOrganizacionNoDebeCambiarLaFechaLimiteDeUnLoteMixto() {
+                List<Finding> findings = crearHallazgosDeDosOrganizaciones();
+                Finding ownFinding = findings.get(0);
+                Finding foreignFinding = findings.get(1);
+                Instant dueAt = Instant.parse("2030-01-15T10:00:00Z");
+
+                assertThrows(
+                                FindingNotFoundException.class,
+                                () -> bulkDueDateService.updateDueDates(
+                                                List.of(ownFinding.id(), foreignFinding.id()),
+                                                dueAt));
+
+                assertNull(findingRepository.findByIdAndOrganizationId(
+                                ownFinding.id(), ORGANIZATION_A)
+                                .orElseThrow()
+                                .getDueAt());
+                assertNull(findingRepository.findByIdAndOrganizationId(
+                                foreignFinding.id(), ORGANIZATION_B)
+                                .orElseThrow()
+                                .getDueAt());
+                comprobarQueNoHayAuditoria(findings, AuditAction.DUE_DATE_CHANGED);
+        }
+
+        @Test
+        void unaOrganizacionNoDebeCambiarLaSeveridadDeUnLoteMixto() {
+                List<Finding> findings = crearHallazgosDeDosOrganizaciones();
+                Finding ownFinding = findings.get(0);
+                Finding foreignFinding = findings.get(1);
+
+                assertThrows(
+                                FindingNotFoundException.class,
+                                () -> bulkSeverityService.updateSeverities(
+                                                List.of(ownFinding.id(), foreignFinding.id()),
+                                                FindingSeverity.CRITICAL));
+
+                assertEquals(
+                                FindingSeverity.HIGH,
+                                findingRepository.findByIdAndOrganizationId(
+                                                ownFinding.id(), ORGANIZATION_A)
+                                                .orElseThrow()
+                                                .getSeverity());
+                assertEquals(
+                                FindingSeverity.MEDIUM,
+                                findingRepository.findByIdAndOrganizationId(
+                                                foreignFinding.id(), ORGANIZATION_B)
+                                                .orElseThrow()
+                                                .getSeverity());
+                comprobarQueNoHayAuditoria(findings, AuditAction.SEVERITY_CHANGED);
+        }
+
+        @Test
+        void unaOrganizacionNoDebeCambiarElEstadoDeUnLoteMixto() {
+                List<Finding> findings = crearHallazgosDeDosOrganizaciones();
+                Finding ownFinding = findings.get(0);
+                Finding foreignFinding = findings.get(1);
+
+                assertThrows(
+                                FindingNotFoundException.class,
+                                () -> findingService.updateStatuses(
+                                                List.of(ownFinding.id(), foreignFinding.id()),
+                                                FindingStatus.IN_PROGRESS));
+
+                assertEquals(
+                                FindingStatus.OPEN,
+                                findingRepository.findByIdAndOrganizationId(
+                                                ownFinding.id(), ORGANIZATION_A)
+                                                .orElseThrow()
+                                                .getStatus());
+                assertEquals(
+                                FindingStatus.OPEN,
+                                findingRepository.findByIdAndOrganizationId(
+                                                foreignFinding.id(), ORGANIZATION_B)
+                                                .orElseThrow()
+                                                .getStatus());
+                comprobarQueNoHayAuditoria(findings, AuditAction.STATUS_CHANGED);
+        }
+
+        @Test
+        void unaOrganizacionNoDebeAsociarUnActivoAUnLoteMixto() {
+                List<Finding> findings = crearHallazgosDeDosOrganizaciones();
+                Finding ownFinding = findings.get(0);
+                Finding foreignFinding = findings.get(1);
+                Asset asset = assetService.create(
+                                "API aislada para pruebas",
+                                "bulk-isolation-" + UUID.randomUUID(),
+                                AssetType.API,
+                                AssetEnvironment.PRODUCTION,
+                                AssetCriticality.HIGH);
+
+                assertThrows(
+                                FindingNotFoundException.class,
+                                () -> bulkAssetService.updateAsset(
+                                                List.of(ownFinding.id(), foreignFinding.id()),
+                                                asset.id()));
+
+                assertNull(findingRepository.findByIdAndOrganizationId(
+                                ownFinding.id(), ORGANIZATION_A)
+                                .orElseThrow()
+                                .getAssetId());
+                assertNull(findingRepository.findByIdAndOrganizationId(
+                                foreignFinding.id(), ORGANIZATION_B)
+                                .orElseThrow()
+                                .getAssetId());
+                comprobarQueNoHayAuditoria(findings, AuditAction.ASSET_LINK_CHANGED);
+        }
+
+        private List<Finding> crearHallazgosDeDosOrganizaciones() {
+                autenticarEnOrganizacion(ORGANIZATION_A);
+
+                Finding ownFinding = findingService.create(
+                                "Hallazgo propio del lote",
+                                "Pertenece a la organización A",
+                                FindingSeverity.HIGH);
+
+                autenticarEnOrganizacion(ORGANIZATION_B);
+
+                Finding foreignFinding = findingService.create(
+                                "Hallazgo ajeno del lote",
+                                "Pertenece a la organización B",
+                                FindingSeverity.MEDIUM);
+
+                autenticarEnOrganizacion(ORGANIZATION_A);
+                return List.of(ownFinding, foreignFinding);
+        }
+
+        private void comprobarQueNoHayAuditoria(
+                        List<Finding> findings,
+                        AuditAction action) {
+                assertTrue(findingAuditRepository.findAll().stream()
+                                .noneMatch(event -> event.getAction() == action
+                                                && findings.stream()
+                                                                .anyMatch(finding -> finding.id()
+                                                                                .equals(event.getFindingId()))));
         }
 }
