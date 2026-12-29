@@ -122,7 +122,7 @@ en este documento y en `SECURITY.md`.
   organizaciones en producción, incluidos responsables y recuperación del
   servicio.
 - Revisar los orígenes CORS configurados para el panel, TLS, gestión centralizada y rotación de secretos.
-- Revisar los hallazgos Trivy y definir umbrales de bloqueo, fijar las referencias por digest y completar los controles de ejecución del contenedor en el despliegue.
+- Revisar los hallazgos Trivy y definir umbrales de bloqueo. Mantener actualizada la referencia de la imagen base fijada por digest y completar los controles de ejecución del contenedor en el despliegue.
 - Definir e implantar para producción una política de copias de seguridad y restauración con frecuencia, retención, ubicación protegida, cifrado, RPO/RTO y pruebas periódicas. Los scripts actuales cubren únicamente el flujo local. Definir por separado la retención de auditoría.
 - Automatizar el despliegue y documentar la operación del entorno.
 - Revisar los límites del rate limiter junto con el API Gateway o la protección

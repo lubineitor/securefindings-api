@@ -262,6 +262,7 @@ Estos mecanismos no sustituyen a una protección perimetral ni a medidas especí
 - Perfil `prod` sin defaults locales para los hosts de PostgreSQL y Redis, el emisor y la audiencia JWT.
 - Swagger UI y OpenAPI desactivados en el perfil `prod`.
 - La imagen de runtime usa Eclipse Temurin JRE 21 y ejecuta con el UID/GID no privilegiado `10001:10001`.
+- La referencia de la imagen base está fijada mediante un digest SHA-256 de su índice multi-plataforma.
 - El contexto Docker excluye `.env`, `.secrets` y el contenido de `target` distinto del JAR final.
 - CI construye la imagen y comprueba el usuario efectivo configurado.
 
@@ -275,7 +276,7 @@ Estos mecanismos no sustituyen a una protección perimetral ni a medidas especí
 - Gestión centralizada de secretos.
 - Rotación de credenciales.
 - Configuración TLS para producción.
-- Escaneo de imágenes, fijación de referencias por digest y controles de ejecución del contenedor en el despliegue.
+- Escaneo de imágenes y controles de ejecución del contenedor en el despliegue.
 
 ### SF-SEC-009 - Observabilidad y alertas
 
@@ -397,7 +398,7 @@ sistema base o en las dependencias de la aplicación.
   una línea base de hallazgos.
 - El análisis no sustituye a la revisión de vulnerabilidades ni garantiza que
   la imagen esté libre de defectos.
-- La referencia de imagen base aún no está fijada por digest.
+- El digest fijado requiere revisión y actualización periódicas. No hay un proceso automatizado de actualización de esta referencia.
 
 **Evidencias:**
 
