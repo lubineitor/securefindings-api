@@ -48,8 +48,9 @@ en este documento y en `SECURITY.md`.
   protegida frente a la inyección de fórmulas.
 - Resumen del inventario de activos por estado, tipo, entorno y criticidad, con
   filtros de fechas y aislamiento por organización.
-- Exportación CSV de la auditoría global de hallazgos, filtrada por organización
-  y protegida frente a la inyección de fórmulas.
+- Consulta paginada y exportación CSV de la auditoría global de hallazgos,
+  filtrables por hallazgo, acción, actor, `requestId` y fechas, aisladas por
+  organización y protegidas frente a la inyección de fórmulas.
 - Fecha límite opcional para hallazgos, disponible en creación, actualización y exportación CSV.
 - Consulta paginada de hallazgos próximos a vencer dentro de una ventana configurable de 1 a 90 días, con filtros opcionales por severidad y activo, limitada a estados abiertos y en curso y aislada por organización.
 - Resumen de próximos vencimientos por estado y severidad, con ventana configurable y aislamiento por organización.

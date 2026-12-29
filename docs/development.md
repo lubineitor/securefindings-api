@@ -99,6 +99,7 @@ Las pruebas cubren:
 - Filtros de auditoría por `requestId`.
 - Filtros del historial de auditoría por actor.
 - Filtros combinados de auditoría por acción, identificador de petición y actor.
+- Filtro por UUID de hallazgo en la consulta y exportación de auditoría global.
 - Ordenación.
 - Rechazo de parámetros de ordenación no permitidos.
 - Limitación por dirección IP.

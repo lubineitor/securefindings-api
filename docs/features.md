@@ -389,9 +389,12 @@ La auditoría global también puede descargarse en CSV:
 GET /api/v1/organizations/current/audit/export
 ```
 
-Acepta los filtros `action`, `requestId`, `actor`, `occurredFrom` y
-`occurredTo`. El archivo UTF-8 `securefindings-finding-audit.csv` incluye las
-columnas `id`, `findingId`, `action`, `actor`, `occurredAt`, `requestId`,
+Acepta los filtros `findingId`, `action`, `requestId`, `actor`, `occurredFrom` y
+`occurredTo`. `findingId` debe ser un UUID válido y limita la consulta a los
+eventos de un hallazgo concreto dentro de la organización asociada al token. El
+mismo filtro se aplica a la consulta paginada y a la exportación CSV. El archivo
+UTF-8 `securefindings-finding-audit.csv` incluye las columnas `id`, `findingId`,
+`action`, `actor`, `occurredAt`, `requestId`,
 `previousStatus`, `newStatus`, `previousSeverity`, `newSeverity`,
 `previousDueAt` y `newDueAt`.
 Las celdas se escapan y neutralizan para evitar fórmulas en hojas de cálculo.
@@ -404,9 +407,10 @@ con el código `AUDIT_EXPORT_LIMIT_EXCEEDED` y el límite en `errors.limit`.
 
 El panel permite consultar de forma paginada el historial completo de hallazgos
 de la organización actual, incluidos los eventos de hallazgos eliminados. Se
-puede filtrar por acción, actor, identificador de petición y rango de fechas.
-Cada fila muestra el hallazgo afectado, el evento, el responsable, la fecha y,
-cuando está disponible, el cambio de estado, severidad o fecha límite.
+puede filtrar por identificador del hallazgo, acción, actor, identificador de
+petición y rango de fechas. Cada fila muestra el hallazgo afectado, el evento, el
+responsable, la fecha y, cuando está disponible, el cambio de estado, severidad o
+fecha límite.
 
 La tabla consulta 20 eventos por página. La exportación descarga el resultado
 filtrado a CSV y conserva el límite de 1.000 eventos aplicado por la API.
@@ -415,6 +419,7 @@ filtrado a CSV y conserva el límite de 1.000 eventos aplicado por la API.
 
 El historial puede filtrarse por:
 
+- Identificador UUID del hallazgo en la auditoría global de la organización.
 - Acción de auditoría.
 - Identificador de petición.
 - Actor.
