@@ -38,7 +38,7 @@ SecureFindings permanece en desarrollo activo y no se considera preparado para p
 | :--- | :--- | :--- |
 | A01 - Broken Access Control | RBAC, aislamiento por organización, autorización por operación y validación de pertenencia de recursos. | Parcial |
 | A02 - Security Misconfiguration | Configuración mediante variables de entorno, credenciales excluidas del repositorio, exposición limitada de Actuator, CORS explícito y perfil de producción sin defaults locales para dependencias críticas. | Parcial |
-| A03 - Software Supply Chain Failures | SBOM CycloneDX, Dependency Review en pull requests y análisis estático complementario mediante CodeQL. | Parcial |
+| A03 - Software Supply Chain Failures | SBOM CycloneDX, Dependency Review, CodeQL y escaneo Trivy de la imagen de runtime. | Parcial |
 | A04 - Cryptographic Failures | Validación de firmas JWT mediante Spring Security y Keycloak. | Parcial |
 | A05 - Injection | Parámetros enlazados, validación de entradas, ordenación mediante listas permitidas y neutralización de fórmulas CSV. | Parcial |
 | A06 - Insecure Design | Modelo de amenazas, validación de reglas de negocio, aislamiento multi-tenant y limitación de recursos. | Parcial |
@@ -376,6 +376,33 @@ incluidos en una versión del proyecto.
   vulnerabilidades.
 - La generación del SBOM no demuestra que su contenido corresponda al artefacto
   desplegado ni valida la procedencia de ese artefacto.
+
+### SF-SEC-013 - Escaneo de vulnerabilidades de la imagen
+
+**Estado:** Parcial.
+
+**Riesgo:** publicación de una imagen con vulnerabilidades conocidas en su
+sistema base o en las dependencias de la aplicación.
+
+**Controles:**
+
+- CI escanea la imagen final con Trivy, incluyendo componentes del sistema
+  operativo y bibliotecas de la aplicación.
+- El informe JSON se publica como artefacto durante 30 días.
+- La acción de Trivy se referencia mediante un SHA completo.
+
+**Limitaciones:**
+
+- El análisis es informativo y no bloquea la compilación mientras se establece
+  una línea base de hallazgos.
+- El análisis no sustituye a la revisión de vulnerabilidades ni garantiza que
+  la imagen esté libre de defectos.
+- La referencia de imagen base aún no está fijada por digest.
+
+**Evidencias:**
+
+- `Dockerfile`.
+- `.github/workflows/ci.yml`.
 
 ## Estrategia de verificación
 

@@ -131,6 +131,7 @@ El workflow de integración continua:
 - Compila el proyecto.
 - Ejecuta las pruebas.
 - Construye la imagen Docker de runtime y verifica que use el usuario no privilegiado `10001:10001`.
+- Escanea con Trivy la imagen final y publica un informe JSON como artefacto durante 30 días. El resultado es informativo y no bloquea CI.
 - Genera y valida `target/classes/META-INF/sbom/application.cdx.json` en formato CycloneDX.
 - Publica el SBOM como artefacto de la ejecución durante 30 días.
 - Revisa dependencias en pull requests.

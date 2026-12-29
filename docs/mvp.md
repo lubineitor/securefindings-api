@@ -99,6 +99,8 @@ en este documento y en `SECURITY.md`.
   y audiencia JWT, y documentación Swagger/OpenAPI desactivada.
 - Imagen Docker de runtime basada en JRE 21, ejecución no privilegiada y
   comprobación del usuario de la imagen durante CI.
+- Escaneo Trivy de la imagen final y publicación del informe JSON como artefacto
+  de CI durante 30 días, con resultado informativo.
 
 ## Criterios de aceptación del MVP
 
@@ -120,7 +122,7 @@ en este documento y en `SECURITY.md`.
   organizaciones en producción, incluidos responsables y recuperación del
   servicio.
 - Revisar los orígenes CORS configurados para el panel, TLS, gestión centralizada y rotación de secretos.
-- Escanear las imágenes, fijar las referencias por digest y completar los controles de ejecución del contenedor en el despliegue.
+- Revisar los hallazgos Trivy y definir umbrales de bloqueo, fijar las referencias por digest y completar los controles de ejecución del contenedor en el despliegue.
 - Definir copias de seguridad, restauración y retención de auditoría.
 - Automatizar el despliegue y documentar la operación del entorno.
 - Revisar los límites del rate limiter junto con el API Gateway o la protección
