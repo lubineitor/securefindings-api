@@ -42,6 +42,7 @@ src/
 │   │           └── security/
 │   └── resources/
 │       ├── application.properties
+│       ├── application-prod.properties
 │       └── db/
 │           └── migration/
 └── test/

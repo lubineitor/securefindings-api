@@ -95,6 +95,8 @@ en este documento y en `SECURITY.md`.
 - Generación de un SBOM CycloneDX en JSON con dependencias directas y
   transitivas, excluyendo dependencias de pruebas, y publicación como artefacto
   de CI.
+- Perfil Spring `prod` con configuración explícita de PostgreSQL, Redis, emisor
+  y audiencia JWT, y documentación Swagger/OpenAPI desactivada.
 
 ## Criterios de aceptación del MVP
 

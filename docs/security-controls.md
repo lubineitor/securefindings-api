@@ -37,7 +37,7 @@ SecureFindings permanece en desarrollo activo y no se considera preparado para p
 | Categoría | Controles existentes | Estado |
 | :--- | :--- | :--- |
 | A01 - Broken Access Control | RBAC, aislamiento por organización, autorización por operación y validación de pertenencia de recursos. | Parcial |
-| A02 - Security Misconfiguration | Configuración mediante variables de entorno, credenciales excluidas del repositorio, exposición limitada de Actuator y CORS con lista explícita de orígenes. | Parcial |
+| A02 - Security Misconfiguration | Configuración mediante variables de entorno, credenciales excluidas del repositorio, exposición limitada de Actuator, CORS explícito y perfil de producción sin defaults locales para dependencias críticas. | Parcial |
 | A03 - Software Supply Chain Failures | SBOM CycloneDX, Dependency Review en pull requests y análisis estático complementario mediante CodeQL. | Parcial |
 | A04 - Cryptographic Failures | Validación de firmas JWT mediante Spring Security y Keycloak. | Parcial |
 | A05 - Injection | Parámetros enlazados, validación de entradas, ordenación mediante listas permitidas y neutralización de fórmulas CSV. | Parcial |
@@ -259,6 +259,8 @@ Estos mecanismos no sustituyen a una protección perimetral ni a medidas especí
 - Exposición limitada de endpoints Actuator.
 - Lista explícita de orígenes CORS configurables para `/api/v1/**`.
 - Rechazo del comodín `*` y credenciales CORS deshabilitadas.
+- Perfil `prod` sin defaults locales para los hosts de PostgreSQL y Redis, el emisor y la audiencia JWT.
+- Swagger UI y OpenAPI desactivados en el perfil `prod`.
 
 **Referencias:**
 

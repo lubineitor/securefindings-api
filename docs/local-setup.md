@@ -75,6 +75,24 @@ para configurar y ejecutar el entorno opcional de observabilidad.
 > [!IMPORTANT]
 > El archivo `.env` puede contener credenciales y secretos. Nunca debe subirse al repositorio.
 
+## Preparar el perfil de producción
+
+El archivo `application-prod.properties` requiere valores de despliegue para
+PostgreSQL, Redis, el emisor JWT y la audiencia. También desactiva Swagger UI y
+el endpoint OpenAPI. Para activarlo desde PowerShell:
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE = "prod"
+.\mvnw.cmd spring-boot:run
+```
+
+Antes de iniciar la aplicación, configura en el entorno de ejecución
+`POSTGRES_HOST`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`,
+`REDIS_HOST`, `KEYCLOAK_ISSUER_URI` y `JWT_AUDIENCE`. Los puertos de PostgreSQL
+y Redis mantienen los valores predeterminados 5432 y 6379. En despliegues,
+inyecta las credenciales desde el mecanismo de secretos del entorno y no copies
+el `.env` local. El perfil no configura TLS ni automatiza el despliegue.
+
 ## Infraestructura básica
 
 Iniciar PostgreSQL, Redis y Keycloak:
