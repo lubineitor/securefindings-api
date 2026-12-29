@@ -162,6 +162,22 @@ class FindingBulkAssetControllerTest {
         verify(bulkAssetService).updateAsset(ids, ASSET_ID);
     }
 
+    @Test
+    @WithMockUser(username = "metrics", roles = "METRICS_READER")
+    void deberiaRechazarElAccesoAlRolMetricsReader() throws Exception {
+        mockMvc.perform(patch(ENDPOINT)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "findingIds": ["11111111-1111-1111-1111-111111111111"],
+                          "assetId": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+                        }
+                        """))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(bulkAssetService);
+    }
+
     private Finding finding(UUID id) {
         Instant now = Instant.parse("2026-12-01T10:00:00Z");
         return new Finding(

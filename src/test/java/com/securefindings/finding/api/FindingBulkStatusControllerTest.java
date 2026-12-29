@@ -111,6 +111,22 @@ class FindingBulkStatusControllerTest {
         verifyNoInteractions(findingService);
     }
 
+    @Test
+    @WithMockUser(username = "metrics", roles = "METRICS_READER")
+    void deberiaRechazarElAccesoAlRolMetricsReader() throws Exception {
+        mockMvc.perform(patch("/api/v1/findings/status/bulk")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "findingIds": ["11111111-1111-1111-1111-111111111111"],
+                          "status": "IN_PROGRESS"
+                        }
+                        """))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(findingService);
+    }
+
     private Finding finding(UUID id, FindingStatus status) {
         Instant createdAt = Instant.parse("2026-11-01T10:00:00Z");
 
