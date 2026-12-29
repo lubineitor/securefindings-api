@@ -1,0 +1,25 @@
+rule_files:
+  - /etc/prometheus/rules/securefindings.yml
+
+evaluation_interval: 30s
+
+tests:
+  - name: "La alerta de disponibilidad espera un minuto antes de dispararse"
+    interval: 30s
+    input_series:
+      - series: 'up{job="securefindings-api", instance="securefindings-api:8080"}'
+        values: "0 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: SecureFindingsApiUnavailable
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: SecureFindingsApiUnavailable
+        exp_alerts:
+          - exp_labels:
+              instance: securefindings-api:8080
+              job: securefindings-api
+              severity: critical
+            exp_annotations:
+              summary: "SecureFindings API no responde"
+              description: "Prometheus no puede recopilar las métricas de la API durante al menos un minuto; puede estar caída o fallar la autenticación del scraper."

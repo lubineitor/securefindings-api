@@ -52,6 +52,38 @@ jobs:
           chmod +x mvnw
           ./mvnw --batch-mode --no-transfer-progress clean verify
 
+      - name: Validar configuración de observabilidad
+        run: |
+          secret_file="$(mktemp)"
+          trap 'rm -f "$secret_file"' EXIT
+          printf '%s' 'ci-placeholder-secret' > "$secret_file"
+          chmod 644 "$secret_file"
+
+          docker run --rm \
+            --entrypoint /bin/promtool \
+            -v "$GITHUB_WORKSPACE/observability/prometheus:/etc/prometheus:ro" \
+            -v "$secret_file:/run/secrets/prometheus_client_secret:ro" \
+            prom/prometheus:v3.14.0 \
+            check config /etc/prometheus/prometheus.yml
+
+          docker run --rm \
+            --entrypoint /bin/promtool \
+            -v "$GITHUB_WORKSPACE/observability/prometheus:/etc/prometheus:ro" \
+            prom/prometheus:v3.14.0 \
+            check rules /etc/prometheus/rules/securefindings.yml
+
+          docker run --rm \
+            --entrypoint /bin/promtool \
+            -v "$GITHUB_WORKSPACE/observability/prometheus:/etc/prometheus:ro" \
+            prom/prometheus:v3.14.0 \
+            test rules /etc/prometheus/rules/securefindings_test.yml
+
+          docker run --rm \
+            --entrypoint /bin/amtool \
+            -v "$GITHUB_WORKSPACE/observability/alertmanager:/etc/alertmanager:ro" \
+            quay.io/prometheus/alertmanager:v0.34.1 \
+            check-config /etc/alertmanager/alertmanager.yml
+
       - name: Verificar SBOM CycloneDX
         run: test -s target/classes/META-INF/sbom/application.cdx.json
 
