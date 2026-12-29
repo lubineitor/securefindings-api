@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.AfterEach;
@@ -26,6 +27,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import com.securefindings.audit.application.AuditService;
 import com.securefindings.audit.domain.AuditAction;
+import com.securefindings.audit.persistence.FindingAuditRepository;
+import com.securefindings.finding.application.FindingBulkDeleteService;
 import com.securefindings.finding.application.FindingNotFoundException;
 import com.securefindings.finding.application.FindingService;
 import com.securefindings.finding.domain.Finding;
@@ -76,6 +79,12 @@ class FindingOrganizationIsolationIntegrationTest {
 
         @Autowired
         private FindingRepository findingRepository;
+
+        @Autowired
+        private FindingAuditRepository findingAuditRepository;
+
+        @Autowired
+        private FindingBulkDeleteService bulkDeleteService;
 
         @BeforeEach
         void prepararSegundaOrganizacion() {
@@ -231,5 +240,38 @@ class FindingOrganizationIsolationIntegrationTest {
                 securityContext.setAuthentication(authentication);
 
                 SecurityContextHolder.setContext(securityContext);
+        }
+
+        @Test
+        void unaOrganizacionNoDebeEliminarUnLoteConHallazgoDeOtra() {
+                autenticarEnOrganizacion(ORGANIZATION_A);
+
+                Finding ownFinding = findingService.create(
+                                "Hallazgo propio del lote",
+                                "Debe conservarse si el lote incluye un hallazgo ajeno",
+                                FindingSeverity.HIGH);
+
+                autenticarEnOrganizacion(ORGANIZATION_B);
+
+                Finding foreignFinding = findingService.create(
+                                "Hallazgo ajeno del lote",
+                                "Pertenece a otra organización",
+                                FindingSeverity.MEDIUM);
+
+                autenticarEnOrganizacion(ORGANIZATION_A);
+
+                assertThrows(
+                                FindingNotFoundException.class,
+                                () -> bulkDeleteService.delete(
+                                                List.of(ownFinding.id(), foreignFinding.id())));
+
+                assertTrue(findingRepository.findByIdAndOrganizationId(
+                                ownFinding.id(), ORGANIZATION_A).isPresent());
+                assertTrue(findingRepository.findByIdAndOrganizationId(
+                                foreignFinding.id(), ORGANIZATION_B).isPresent());
+                assertTrue(findingAuditRepository.findAll().stream()
+                                .filter(event -> event.getFindingId().equals(ownFinding.id())
+                                                || event.getFindingId().equals(foreignFinding.id()))
+                                .noneMatch(event -> event.getAction() == AuditAction.DELETED));
         }
 }
