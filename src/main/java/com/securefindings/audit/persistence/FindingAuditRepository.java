@@ -99,6 +99,7 @@ public interface FindingAuditRepository
                         SELECT event
                         FROM FindingAuditEntity event
                         WHERE event.organizationId = :organizationId
+                          AND (:findingId IS NULL OR event.findingId = :findingId)
                           AND (:action IS NULL OR event.action = :action)
                           AND (:requestId IS NULL OR event.requestId = :requestId)
                           AND (:actor IS NULL OR event.actor = :actor)
@@ -107,6 +108,7 @@ public interface FindingAuditRepository
                         """)
         Page<FindingAuditEntity> findPageByOrganizationIdAndFilters(
                         @Param("organizationId") UUID organizationId,
+                        @Param("findingId") UUID findingId,
                         @Param("action") AuditAction action,
                         @Param("requestId") String requestId,
                         @Param("actor") String actor,

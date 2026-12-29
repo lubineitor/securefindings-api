@@ -673,9 +673,10 @@ class AuditServiceTest {
                 Instant occurredFrom = Instant.parse("2026-10-01T00:00:00Z");
                 Instant occurredTo = Instant.parse("2026-10-31T23:59:59Z");
 
+                UUID findingId = UUID.randomUUID();
                 FindingAuditEntity event = new FindingAuditEntity(
                                 UUID.randomUUID(),
-                                UUID.randomUUID(),
+                                findingId,
                                 ORGANIZATION_ID,
                                 AuditAction.UPDATED,
                                 "analista",
@@ -691,6 +692,7 @@ class AuditServiceTest {
                                 .thenReturn(ORGANIZATION_ID);
                 when(auditRepository.findPageByOrganizationIdAndFilters(
                                 eq(ORGANIZATION_ID),
+                                eq(findingId),
                                 eq(AuditAction.UPDATED),
                                 eq("audit-request-123"),
                                 eq("analista"),
@@ -700,6 +702,7 @@ class AuditServiceTest {
                                 .thenReturn(auditPage);
 
                 List<FindingAuditEntity> result = auditService.findForOrganizationExport(
+                                findingId,
                                 AuditAction.UPDATED,
                                 "audit-request-123",
                                 "analista",
@@ -711,6 +714,7 @@ class AuditServiceTest {
                 ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
                 verify(auditRepository).findPageByOrganizationIdAndFilters(
                                 eq(ORGANIZATION_ID),
+                                eq(findingId),
                                 eq(AuditAction.UPDATED),
                                 eq("audit-request-123"),
                                 eq("analista"),
@@ -722,6 +726,49 @@ class AuditServiceTest {
                 assertEquals(
                                 AuditService.MAX_EXPORT_ROWS + 1,
                                 pageableCaptor.getValue().getPageSize());
+        }
+
+        @Test
+        void deberiaFiltrarLaAuditoriaGlobalPorHallazgoDentroDeLaOrganizacion() {
+                UUID findingId = UUID.randomUUID();
+                Page<FindingAuditEntity> auditPage = new PageImpl<>(
+                                List.of(),
+                                PageRequest.of(0, 20),
+                                0);
+
+                when(organizationContext.currentOrganizationId())
+                                .thenReturn(ORGANIZATION_ID);
+                when(auditRepository.findPageByOrganizationIdAndFilters(
+                                eq(ORGANIZATION_ID),
+                                eq(findingId),
+                                eq(null),
+                                eq(null),
+                                eq(null),
+                                eq(null),
+                                eq(null),
+                                any(Pageable.class)))
+                                .thenReturn(auditPage);
+
+                Page<FindingAuditEntity> result = auditService.findPageByOrganization(
+                                0,
+                                20,
+                                findingId,
+                                null,
+                                null,
+                                null,
+                                null,
+                                null);
+
+                assertEquals(0, result.getTotalElements());
+                verify(auditRepository).findPageByOrganizationIdAndFilters(
+                                eq(ORGANIZATION_ID),
+                                eq(findingId),
+                                eq(null),
+                                eq(null),
+                                eq(null),
+                                eq(null),
+                                eq(null),
+                                any(Pageable.class));
         }
 
         @Test
@@ -745,12 +792,14 @@ class AuditServiceTest {
                                 eq(null),
                                 eq(null),
                                 eq(null),
+                                eq(null),
                                 any(Pageable.class)))
                                 .thenReturn(auditPage);
 
                 assertThrows(
                                 AuditExportLimitExceededException.class,
                                 () -> auditService.findForOrganizationExport(
+                                                null,
                                                 null,
                                                 null,
                                                 null,
@@ -766,6 +815,7 @@ class AuditServiceTest {
                 assertThrows(
                                 IllegalArgumentException.class,
                                 () -> auditService.findForOrganizationExport(
+                                                null,
                                                 null,
                                                 null,
                                                 null,

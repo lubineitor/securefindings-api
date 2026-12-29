@@ -3,6 +3,7 @@ package com.securefindings.audit.api;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.data.domain.Page;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -67,6 +68,8 @@ public class OrganizationAuditController {
 
             @Parameter(description = "Número máximo de eventos por página", example = "20", in = ParameterIn.QUERY) @RequestParam(name = "size", defaultValue = "20") @Min(1) @Max(100) int size,
 
+            @Parameter(description = "Filtrar por identificador del hallazgo", example = "00000000-0000-0000-0000-000000000101", in = ParameterIn.QUERY) @RequestParam(name = "findingId", required = false) UUID findingId,
+
             @Parameter(description = "Filtrar por acción de auditoría", example = "UPDATED", in = ParameterIn.QUERY) @RequestParam(name = "action", required = false) AuditAction action,
 
             @Parameter(description = "Filtrar por identificador de petición", example = "audit-request-123", in = ParameterIn.QUERY) @RequestParam(name = "requestId", required = false) @Pattern(regexp = "[A-Za-z0-9][A-Za-z0-9._-]{0,63}", message = "El identificador de petición no tiene un formato válido") String requestId,
@@ -80,6 +83,7 @@ public class OrganizationAuditController {
         Page<FindingAuditEntity> auditPage = auditService.findPageByOrganization(
                 page,
                 size,
+                findingId,
                 action,
                 requestId,
                 actor,
@@ -100,6 +104,8 @@ public class OrganizationAuditController {
             @ApiResponse(responseCode = "403", description = "El usuario no tiene permisos")
     })
     public ResponseEntity<byte[]> exportOrganizationAudit(
+            @Parameter(description = "Filtrar por identificador del hallazgo", example = "00000000-0000-0000-0000-000000000101", in = ParameterIn.QUERY) @RequestParam(name = "findingId", required = false) UUID findingId,
+
             @Parameter(description = "Filtrar por acción", example = "UPDATED", in = ParameterIn.QUERY) @RequestParam(name = "action", required = false) AuditAction action,
 
             @Parameter(description = "Filtrar por identificador de petición", example = "audit-request-123", in = ParameterIn.QUERY) @RequestParam(name = "requestId", required = false) @Pattern(regexp = "[A-Za-z0-9][A-Za-z0-9._-]{0,63}", message = "El identificador de petición no tiene un formato válido") String requestId,
@@ -111,6 +117,7 @@ public class OrganizationAuditController {
             @Parameter(description = "Fecha final inclusiva en formato ISO-8601", in = ParameterIn.QUERY) @RequestParam(name = "occurredTo", required = false) @DateTimeFormat(iso = ISO.DATE_TIME) Instant occurredTo) {
 
         List<FindingAuditEntity> events = auditService.findForOrganizationExport(
+                findingId,
                 action,
                 requestId,
                 actor,

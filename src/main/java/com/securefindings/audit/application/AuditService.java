@@ -349,6 +349,7 @@ public class AuditService {
 
         @Transactional(readOnly = true)
         public List<FindingAuditEntity> findForOrganizationExport(
+                        UUID findingId,
                         AuditAction action,
                         String requestId,
                         String actor,
@@ -373,6 +374,7 @@ public class AuditService {
 
                 Page<FindingAuditEntity> auditPage = auditRepository.findPageByOrganizationIdAndFilters(
                                 organizationId,
+                                findingId,
                                 action,
                                 requestId,
                                 actor,
@@ -392,6 +394,7 @@ public class AuditService {
         public Page<FindingAuditEntity> findPageByOrganization(
                         int page,
                         int size,
+                        UUID findingId,
                         AuditAction action,
                         String requestId,
                         String actor,
@@ -410,6 +413,7 @@ public class AuditService {
 
                 return auditRepository.findPageByOrganizationIdAndFilters(
                                 organizationId,
+                                findingId,
                                 action,
                                 requestId,
                                 actor,

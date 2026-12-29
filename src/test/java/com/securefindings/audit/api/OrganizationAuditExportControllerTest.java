@@ -87,6 +87,7 @@ class OrganizationAuditExportControllerTest {
                 when(event.getRequestId()).thenReturn("audit-request-123");
 
                 when(auditService.findForOrganizationExport(
+                                FINDING_ID,
                                 AuditAction.UPDATED,
                                 "audit-request-123",
                                 "analista",
@@ -96,6 +97,7 @@ class OrganizationAuditExportControllerTest {
                 when(findingAuditCsvExporter.toCsv(events)).thenReturn(csv);
 
                 mockMvc.perform(get("/api/v1/organizations/current/audit/export")
+                                .param("findingId", FINDING_ID.toString())
                                 .param("action", "UPDATED")
                                 .param("requestId", "audit-request-123")
                                 .param("actor", "analista")
@@ -111,6 +113,7 @@ class OrganizationAuditExportControllerTest {
                                 .andExpect(content().string(csv));
 
                 verify(auditService).findForOrganizationExport(
+                                FINDING_ID,
                                 AuditAction.UPDATED,
                                 "audit-request-123",
                                 "analista",
@@ -122,6 +125,7 @@ class OrganizationAuditExportControllerTest {
         @Test
         void deberiaResponder413SiLaExportacionSuperaElLimite() throws Exception {
                 when(auditService.findForOrganizationExport(
+                                null,
                                 null,
                                 null,
                                 null,
@@ -152,6 +156,7 @@ class OrganizationAuditExportControllerTest {
         @Test
         void deberiaRechazarUnRangoDeFechasInvertido() throws Exception {
                 when(auditService.findForOrganizationExport(
+                                null,
                                 null,
                                 null,
                                 null,

@@ -80,6 +80,7 @@ class OrganizationAuditControllerTest {
                 when(auditService.findPageByOrganization(
                                 1,
                                 10,
+                                FINDING_ID,
                                 AuditAction.UPDATED,
                                 "audit-request-123",
                                 "analista",
@@ -90,6 +91,7 @@ class OrganizationAuditControllerTest {
                 mockMvc.perform(get("/api/v1/organizations/current/audit")
                                 .param("page", "1")
                                 .param("size", "10")
+                                .param("findingId", FINDING_ID.toString())
                                 .param("action", "UPDATED")
                                 .param("requestId", "audit-request-123")
                                 .param("actor", "analista")
@@ -108,6 +110,7 @@ class OrganizationAuditControllerTest {
                 verify(auditService).findPageByOrganization(
                                 1,
                                 10,
+                                FINDING_ID,
                                 AuditAction.UPDATED,
                                 "audit-request-123",
                                 "analista",
