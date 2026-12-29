@@ -115,7 +115,7 @@ en este documento y en `SECURITY.md`.
 - Definir el procedimiento operativo de alta, suspensión y reactivación de
   organizaciones en producción, incluidos responsables y recuperación del
   servicio.
-- Revisar CORS, TLS, gestión centralizada y rotación de secretos.
+- Revisar los orígenes CORS configurados para el panel, TLS, gestión centralizada y rotación de secretos.
 - Endurecer y escanear imágenes y contenedores.
 - Definir copias de seguridad, restauración y retención de auditoría.
 - Automatizar el despliegue y documentar la operación del entorno.

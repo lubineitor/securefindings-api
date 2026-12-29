@@ -37,6 +37,7 @@ Editar el archivo `.env` y sustituir las credenciales de ejemplo por valores pro
 | `KEYCLOAK_ADMIN_PASSWORD` | Contraseña del administrador de Keycloak. |
 | `KEYCLOAK_ISSUER_URI` | Emisor de los tokens JWT. |
 | `JWT_AUDIENCE` | Audiencia esperada por la API. |
+| `SECUREFINDINGS_CORS_ALLOWED_ORIGINS` | Orígenes autorizados para llamadas web desde otro origen. |
 | `PROMETHEUS_CLIENT_SECRET` | Secreto del cliente de monitorización. |
 | `GRAFANA_ADMIN_USERNAME` | Usuario administrador de Grafana. |
 | `GRAFANA_ADMIN_PASSWORD` | Contraseña del administrador de Grafana. |
@@ -48,6 +49,20 @@ Su valor local es:
 ```properties
 JWT_AUDIENCE=securefindings-api
 ```
+
+### Configuración CORS para el panel
+
+CORS queda sin orígenes autorizados por defecto. Si el panel se ejecuta en otro
+origen, añade ese origen a `SECUREFINDINGS_CORS_ALLOWED_ORIGINS` en el archivo
+`.env`. Por ejemplo:
+
+```properties
+SECUREFINDINGS_CORS_ALLOWED_ORIGINS=http://localhost:5173
+```
+
+Se pueden indicar varios orígenes separados por comas. La lista se aplica solo a
+`/api/v1/**`, no permite credenciales y rechaza el comodín `*`. Si el panel y la
+API se sirven desde el mismo origen, no hace falta definir la variable.
 
 La variable `PROMETHEUS_CLIENT_SECRET` es necesaria durante la importación
 del realm de Keycloak, incluso cuando no se inicia la infraestructura
