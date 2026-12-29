@@ -100,7 +100,7 @@ public class SecurityConfig {
                         @Value("${securefindings.cors.allowed-origins:}") String configuredOrigins) {
 
                 List<String> allowedOrigins = Arrays.stream(configuredOrigins.split(","))
-                                .map(String::trim)
+                                .map(origin -> origin == null ? "" : origin.trim())
                                 .filter(origin -> !origin.isEmpty())
                                 .distinct()
                                 .toList();
