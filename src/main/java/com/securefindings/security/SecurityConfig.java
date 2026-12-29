@@ -1,6 +1,8 @@
 package com.securefindings.security;
 
 import java.time.Clock;
+import java.util.Arrays;
+import java.util.List;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,6 +20,9 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtGra
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
@@ -91,8 +96,37 @@ public class SecurityConfig {
         }
 
         @Bean
+        CorsConfigurationSource corsConfigurationSource(
+                        @Value("${securefindings.cors.allowed-origins:}") String configuredOrigins) {
+
+                List<String> allowedOrigins = Arrays.stream(configuredOrigins.split(","))
+                                .map(String::trim)
+                                .filter(origin -> !origin.isEmpty())
+                                .distinct()
+                                .toList();
+
+                if (allowedOrigins.contains("*")) {
+                        throw new IllegalArgumentException(
+                                        "La configuración CORS debe especificar orígenes concretos");
+                }
+
+                CorsConfiguration cors = new CorsConfiguration();
+                cors.setAllowedOrigins(allowedOrigins);
+                cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
+                cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Request-ID"));
+                cors.setExposedHeaders(List.of("X-Request-ID"));
+                cors.setAllowCredentials(false);
+                cors.setMaxAge(600L);
+
+                UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+                source.registerCorsConfiguration("/api/v1/**", cors);
+                return source;
+        }
+
+        @Bean
         SecurityFilterChain securityFilterChain(
                         HttpSecurity http,
+                        CorsConfigurationSource corsConfigurationSource,
                         JwtAuthenticationConverter jwtAuthenticationConverter,
                         SecurityErrorHandler securityErrorHandler,
                         RequestCorrelationFilter requestCorrelationFilter,
@@ -101,6 +135,7 @@ public class SecurityConfig {
                         throws Exception {
 
                 http
+                                .cors(cors -> cors.configurationSource(corsConfigurationSource))
                                 .csrf(csrf -> csrf
                                                 .ignoringRequestMatchers("/api/v1/**"))
                                 .sessionManagement(session -> session
