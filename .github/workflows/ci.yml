@@ -119,7 +119,7 @@ jobs:
             check-config /etc/alertmanager/alertmanager.yml
 
       - name: Verificar SBOM CycloneDX
-        run: test -s target/classes/META-INF/sbom/application.cdx.json
+        run: python3 scripts/validate_cyclonedx_sbom.py target/classes/META-INF/sbom/application.cdx.json
 
       - name: Publicar SBOM CycloneDX
         uses: actions/upload-artifact@v7.0.2

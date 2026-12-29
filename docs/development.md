@@ -132,7 +132,7 @@ El workflow de integración continua:
 - Ejecuta las pruebas.
 - Construye la imagen Docker de runtime y verifica que use el usuario no privilegiado `10001:10001`.
 - Escanea con Trivy la imagen final para vulnerabilidades y secretos, añade conteos al resumen del job sin incluir valores detectados y publica durante 30 días un informe JSON saneado. El artefacto conserva los detalles de vulnerabilidad y los metadatos de los secretos, pero excluye los valores y fragmentos detectados. El resultado es informativo y no bloquea CI.
-- Genera y valida `target/classes/META-INF/sbom/application.cdx.json` en formato CycloneDX.
+- Genera el SBOM CycloneDX y valida su estructura básica, los componentes y sus referencias.
 - Publica el SBOM como artefacto de la ejecución durante 30 días.
 - Revisa dependencias en pull requests.
 - Valida la configuración de Prometheus y Alertmanager, y prueba con promtool la alerta de disponibilidad.
@@ -144,13 +144,16 @@ CodeQL analiza el código Java para detectar posibles problemas de seguridad y c
 ### SBOM CycloneDX
 
 La ejecución de `clean verify` genera `target/classes/META-INF/sbom/application.cdx.json` con las dependencias
-directas y transitivas del proyecto. Se excluye el scope `test`. En CI se comprueba
-que el archivo exista y no esté vacío, y se publica como artefacto descargable
-con una retención de 30 días.
+directas y transitivas del proyecto. Se excluye el scope `test`. En CI se valida
+que el archivo sea JSON, declare CycloneDX y una versión de especificación, e
+incluya componentes con nombre y tipo. También se comprueba que las referencias
+`bom-ref` de los componentes no estén duplicadas. El artefacto se publica con
+una retención de 30 días. Esta comprobación estructural no equivale a validar
+todo el documento contra el esquema JSON oficial de CycloneDX.
 
 ```powershell
 .\mvnw.cmd clean verify
-Test-Path .\target\classes\META-INF\sbom\application.cdx.json
+py -3 .\scripts\validate_cyclonedx_sbom.py .\target\classes\META-INF\sbom\application.cdx.json
 ```
 
 El SBOM facilita inventariar componentes. No sustituye a un análisis de
