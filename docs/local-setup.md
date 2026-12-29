@@ -587,6 +587,70 @@ Los volúmenes persistentes se conservan.
 > No utilizar la opción `-v` de Docker Compose si se desea conservar
 > los datos de PostgreSQL, Keycloak y los demás servicios persistentes.
 
+## Copias y restauración local de PostgreSQL
+
+Estos scripts sirven para el entorno local y requieren que el servicio
+`postgres` de Docker Compose esté iniciado. No configuran copias automáticas
+ni sustituyen una política de recuperación para producción.
+
+### Crear una copia
+
+Crear una copia en la carpeta predeterminada
+`%USERPROFILE%\SecureFindings-backups`:
+
+```powershell
+.\scripts\backup-postgres.ps1
+```
+
+Para elegir otra carpeta:
+
+```powershell
+.\scripts\backup-postgres.ps1 -BackupDirectory "D:\Backups\SecureFindings"
+```
+
+El script genera un archivo PostgreSQL de formato custom, lo valida con
+`pg_restore --list` y elimina el archivo temporal del contenedor. Esa
+comprobación confirma que se puede leer el índice del archivo. No reemplaza una
+prueba completa de restauración.
+
+### Restaurar una copia
+
+Detener primero la aplicación Spring Boot para evitar conexiones durante la
+restauración. Mantener PostgreSQL iniciado y seleccionar el archivo que se
+quiere recuperar:
+
+```powershell
+$backup = Get-ChildItem -LiteralPath "$env:USERPROFILE\SecureFindings-backups" -Filter "securefindings-postgres-*.dump" -File |
+    Sort-Object LastWriteTime -Descending |
+    Select-Object -First 1
+
+if ($null -eq $backup) {
+    throw "No se encontró ninguna copia de SecureFindings."
+}
+
+.\scripts\restore-postgres.ps1 -BackupFile $backup.FullName -WhatIf
+```
+
+Después de comprobar la vista previa, ejecutar la restauración:
+
+```powershell
+.\scripts\restore-postgres.ps1 -BackupFile $backup.FullName
+```
+
+El script valida el archivo y solicita confirmación antes de usar
+`pg_restore`. La restauración elimina y recrea los objetos presentes en la
+copia dentro de la base configurada para el servicio `postgres`. Los objetos
+creados después de la copia y que no aparezcan en ella pueden permanecer. La
+operación se ejecuta en una transacción para que un error revierta sus cambios.
+En bases grandes, revisar si esa transacción resulta adecuada por los bloqueos que mantiene durante la restauración.
+`-WhatIf` omite la restauración, aunque copia temporalmente el archivo al
+contenedor para validarlo.
+
+Utilizar únicamente copias de origen confiable. Los archivos contienen datos
+de la base y deben guardarse con acceso restringido y cifrado cuando se
+almacenen fuera del equipo local. La copia local no define por sí sola la
+frecuencia, retención ni objetivos de recuperación para producción.
+
 ## Consideraciones de seguridad
 
 La configuración descrita está destinada exclusivamente al desarrollo local.
