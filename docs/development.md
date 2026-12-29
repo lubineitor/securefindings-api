@@ -83,6 +83,7 @@ Las pruebas cubren:
 - Validación de peticiones.
 - Respuestas `400`, `401`, `403`, `404`, `409` y `429`.
 - Seguridad y roles.
+- Rechazo de `METRICS_READER` en los endpoints masivos de estado y asociación de activos.
 - Contexto de organización.
 - Aislamiento entre organizaciones en borrado y actualizaciones por lote de estado, severidad, fecha límite y activo, con rechazo atómico de lotes mixtos.
 - Persistencia con PostgreSQL.
