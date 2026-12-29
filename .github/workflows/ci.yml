@@ -33,12 +33,12 @@ jobs:
 
     steps:
       - name: Descargar el código
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
       - name: Configurar Java 21
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: "21"
@@ -54,6 +54,9 @@ jobs:
 
       - name: Probar el resumen del escaneo Trivy
         run: python3 -m unittest discover -s scripts/tests -p 'test_*.py'
+
+      - name: Validar referencias de acciones de GitHub
+        run: python3 scripts/validate_github_action_pins.py .github/workflows
 
       - name: Verificar digest de la imagen base
         run: grep -Eq '^FROM eclipse-temurin:21-jre-jammy@sha256:[a-f0-9]{64}$' Dockerfile
@@ -82,7 +85,7 @@ jobs:
           rm trivy-image-report.json
 
       - name: Publicar informe Trivy
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: trivy-image-scan
           path: trivy-image-report.sanitized.json
@@ -125,7 +128,7 @@ jobs:
         run: python3 scripts/validate_cyclonedx_sbom.py target/classes/META-INF/sbom/application.cdx.json
 
       - name: Publicar SBOM CycloneDX
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: securefindings-sbom
           path: target/classes/META-INF/sbom/application.cdx.json
@@ -142,11 +145,11 @@ jobs:
 
     steps:
       - name: Descargar el código
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
       - name: Analizar dependencias modificadas
-        uses: actions/dependency-review-action@v5
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5
         with:
           fail-on-severity: moderate
