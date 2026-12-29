@@ -314,6 +314,8 @@ La configuración de alertas debe validarse en el entorno de despliegue. La moni
 - Análisis de código Java mediante CodeQL.
 - Ejecución en push y pull request.
 - Ejecución periódica del análisis.
+- Referencias de acciones de GitHub fijadas a commits SHA completos.
+- Validación automatizada de esos pines en CI.
 
 **Evidencias:**
 
@@ -324,6 +326,7 @@ La configuración de alertas debe validarse en el entorno de despliegue. La moni
 - CodeQL no garantiza la ausencia de vulnerabilidades.
 - El análisis estático no sustituye al análisis de composición de software (SCA).
 - La cadena de suministro requiere controles adicionales sobre dependencias, workflows, artefactos y distribución.
+- Los pines por SHA no reciben actualizaciones automáticas y requieren revisión periódica.
 
 ### SF-SEC-011 - Gestión segura de errores
 

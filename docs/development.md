@@ -136,9 +136,13 @@ El workflow de integración continua:
 - Genera el SBOM CycloneDX y valida su estructura básica, los componentes y sus referencias.
 - Publica el SBOM como artefacto de la ejecución durante 30 días.
 - Revisa dependencias en pull requests.
+- Comprueba que las acciones de los workflows estén fijadas por SHA completo.
 - Valida la configuración de Prometheus y Alertmanager, y prueba con promtool la alerta de disponibilidad.
 
 La revisión de dependencias está definida dentro de `ci.yml`; no existe un workflow independiente llamado `dependency-review.yml`.
+
+Las referencias de acciones de GitHub se fijan a un commit SHA completo. El validador de CI detecta si un cambio reintroduce referencias por etiqueta, como `@v7`, sin un SHA inmutable.
+Al actualizarlas, verifica el SHA en el repositorio oficial de cada acción. Los pines requieren mantenimiento manual para incorporar nuevas versiones.
 
 La referencia `eclipse-temurin:21-jre-jammy` del `Dockerfile` usa un digest SHA-256. Al actualizarla, verifica el digest publicado por Docker Hub para la imagen oficial y ejecuta CI. El pin conserva la selección multi-plataforma del índice de imagen.
 
