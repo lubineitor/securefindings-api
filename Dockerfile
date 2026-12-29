@@ -1,4 +1,4 @@
-FROM eclipse-temurin:21-jre-jammy
+FROM eclipse-temurin:21-jre-jammy@sha256:82f1bb6eea38a04669b8c8a2acd21112cf4048805e652729d5de7f62335cb31a
 
 WORKDIR /app
 

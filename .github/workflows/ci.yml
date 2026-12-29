@@ -55,6 +55,9 @@ jobs:
       - name: Probar el resumen del escaneo Trivy
         run: python3 -m unittest discover -s scripts/tests -p 'test_*.py'
 
+      - name: Verificar digest de la imagen base
+        run: grep -Eq '^FROM eclipse-temurin:21-jre-jammy@sha256:[a-f0-9]{64}$' Dockerfile
+
       - name: Construir imagen Docker y comprobar el usuario
         run: |
           docker build --tag securefindings-api:ci .
