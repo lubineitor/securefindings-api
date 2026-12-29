@@ -97,6 +97,8 @@ en este documento y en `SECURITY.md`.
   de CI.
 - Perfil Spring `prod` con configuración explícita de PostgreSQL, Redis, emisor
   y audiencia JWT, y documentación Swagger/OpenAPI desactivada.
+- Imagen Docker de runtime basada en JRE 21, ejecución no privilegiada y
+  comprobación del usuario de la imagen durante CI.
 
 ## Criterios de aceptación del MVP
 
@@ -118,7 +120,7 @@ en este documento y en `SECURITY.md`.
   organizaciones en producción, incluidos responsables y recuperación del
   servicio.
 - Revisar los orígenes CORS configurados para el panel, TLS, gestión centralizada y rotación de secretos.
-- Endurecer y escanear imágenes y contenedores.
+- Escanear las imágenes, fijar las referencias por digest y completar los controles de ejecución del contenedor en el despliegue.
 - Definir copias de seguridad, restauración y retención de auditoría.
 - Automatizar el despliegue y documentar la operación del entorno.
 - Revisar los límites del rate limiter junto con el API Gateway o la protección

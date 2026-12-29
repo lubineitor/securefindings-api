@@ -93,6 +93,22 @@ y Redis mantienen los valores predeterminados 5432 y 6379. En despliegues,
 inyecta las credenciales desde el mecanismo de secretos del entorno y no copies
 el `.env` local. El perfil no configura TLS ni automatiza el despliegue.
 
+## Construir la imagen de la API
+
+La imagen se construye a partir del JAR generado por Maven. El Dockerfile usa
+una imagen JRE 21 y ejecuta la aplicación con el usuario no privilegiado
+`10001:10001`. Los archivos `.env` y `.secrets` se excluyen del contexto.
+
+```powershell
+.\mvnw.cmd --batch-mode --no-transfer-progress clean verify
+docker build --tag securefindings-api:local .
+docker image inspect --format '{{.Config.User}}' securefindings-api:local
+```
+
+El tercer comando debe mostrar `10001:10001`. La imagen queda construida, pero
+este procedimiento no inicia un contenedor ni configura la conectividad con
+PostgreSQL, Redis o Keycloak.
+
 ## Infraestructura básica
 
 Iniciar PostgreSQL, Redis y Keycloak:

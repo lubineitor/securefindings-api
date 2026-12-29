@@ -261,6 +261,9 @@ Estos mecanismos no sustituyen a una protección perimetral ni a medidas especí
 - Rechazo del comodín `*` y credenciales CORS deshabilitadas.
 - Perfil `prod` sin defaults locales para los hosts de PostgreSQL y Redis, el emisor y la audiencia JWT.
 - Swagger UI y OpenAPI desactivados en el perfil `prod`.
+- La imagen de runtime usa Eclipse Temurin JRE 21 y ejecuta con el UID/GID no privilegiado `10001:10001`.
+- El contexto Docker excluye `.env`, `.secrets` y el contenido de `target` distinto del JAR final.
+- CI construye la imagen y comprueba el usuario efectivo configurado.
 
 **Referencias:**
 
@@ -272,7 +275,7 @@ Estos mecanismos no sustituyen a una protección perimetral ni a medidas especí
 - Gestión centralizada de secretos.
 - Rotación de credenciales.
 - Configuración TLS para producción.
-- Revisión y endurecimiento de la infraestructura.
+- Escaneo de imágenes, fijación de referencias por digest y controles de ejecución del contenedor en el despliegue.
 
 ### SF-SEC-009 - Observabilidad y alertas
 
