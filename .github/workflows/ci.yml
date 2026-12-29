@@ -52,6 +52,9 @@ jobs:
           chmod +x mvnw
           ./mvnw --batch-mode --no-transfer-progress clean verify
 
+      - name: Probar el resumen del escaneo Trivy
+        run: python3 -m unittest discover -s scripts/tests -p 'test_*.py'
+
       - name: Construir imagen Docker y comprobar el usuario
         run: |
           docker build --tag securefindings-api:ci .
@@ -63,16 +66,23 @@ jobs:
         with:
           image-ref: securefindings-api:ci
           scan-type: image
+          scanners: vuln,secret
           format: json
           output: trivy-image-report.json
           vuln-type: os,library
           exit-code: "0"
 
+      - name: Resumir y sanitizar el informe Trivy
+        run: |
+          python3 scripts/summarize_trivy_report.py trivy-image-report.json \
+            --sanitized-report trivy-image-report.sanitized.json
+          rm trivy-image-report.json
+
       - name: Publicar informe Trivy
         uses: actions/upload-artifact@v7.0.2
         with:
           name: trivy-image-scan
-          path: trivy-image-report.json
+          path: trivy-image-report.sanitized.json
           if-no-files-found: error
           retention-days: 30
 
