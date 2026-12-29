@@ -58,6 +58,24 @@ jobs:
           actual_user="$(docker image inspect --format='{{.Config.User}}' securefindings-api:ci)"
           test "$actual_user" = "10001:10001"
 
+      - name: Escanear imagen con Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: securefindings-api:ci
+          scan-type: image
+          format: json
+          output: trivy-image-report.json
+          vuln-type: os,library
+          exit-code: "0"
+
+      - name: Publicar informe Trivy
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: trivy-image-scan
+          path: trivy-image-report.json
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Validar configuración de observabilidad
         run: |
           secret_file="$(mktemp)"
