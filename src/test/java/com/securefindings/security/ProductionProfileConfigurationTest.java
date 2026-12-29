@@ -1,0 +1,52 @@
+package com.securefindings.security;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Properties;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.core.io.ClassPathResource;
+
+class ProductionProfileConfigurationTest {
+
+        @Test
+        void deberiaExigirConfiguracionCriticaYDesactivarOpenApiEnPerfilProd()
+                        throws IOException {
+
+                Properties properties = new Properties();
+
+                try (InputStream input = new ClassPathResource("application-prod.properties")
+                                .getInputStream()) {
+                        properties.load(input);
+                }
+
+                assertEquals(
+                                "jdbc:postgresql://${POSTGRES_HOST}:${POSTGRES_PORT:5432}/${POSTGRES_DB}",
+                                properties.getProperty("spring.datasource.url"));
+                assertEquals(
+                                "${POSTGRES_USER}",
+                                properties.getProperty("spring.datasource.username"));
+                assertEquals(
+                                "${POSTGRES_PASSWORD}",
+                                properties.getProperty("spring.datasource.password"));
+                assertEquals(
+                                "${KEYCLOAK_ISSUER_URI}",
+                                properties.getProperty(
+                                                "spring.security.oauth2.resourceserver.jwt.issuer-uri"));
+                assertEquals(
+                                "${JWT_AUDIENCE}",
+                                properties.getProperty(
+                                                "spring.security.oauth2.resourceserver.jwt.audiences[0]"));
+                assertEquals(
+                                "${REDIS_HOST}",
+                                properties.getProperty("spring.data.redis.host"));
+                assertEquals(
+                                "false",
+                                properties.getProperty("springdoc.api-docs.enabled"));
+                assertEquals(
+                                "false",
+                                properties.getProperty("springdoc.swagger-ui.enabled"));
+        }
+}
