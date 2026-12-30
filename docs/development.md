@@ -133,7 +133,12 @@ El workflow de integración continua:
 - Ejecuta las pruebas.
 - Construye la imagen Docker de runtime y verifica que use el usuario no privilegiado `10001:10001`.
 - Comprueba que la imagen base del Dockerfile esté fijada por digest SHA-256 y construye la imagen para verificar que la referencia exista.
-- Escanea con Trivy la imagen final para vulnerabilidades y secretos, añade conteos al resumen del job sin incluir valores detectados y publica durante 30 días un informe JSON saneado. El artefacto conserva los detalles de vulnerabilidad y los metadatos de los secretos, pero excluye los valores y fragmentos detectados. El resultado es informativo y no bloquea CI.
+- Escanea la imagen final con Trivy v0.77.0 para detectar vulnerabilidades de
+  paquetes del sistema operativo y bibliotecas, además de secretos. Añade los
+  conteos al resumen del job sin mostrar valores detectados.
+- Publica durante 30 días un informe JSON saneado. El artefacto conserva los
+  detalles de vulnerabilidades y los metadatos de los secretos, pero elimina los
+  valores y fragmentos detectados. El resultado es informativo y no bloquea CI.
 - Genera el SBOM CycloneDX y valida su estructura básica, los componentes y sus referencias.
 - Publica el SBOM como artefacto de la ejecución durante 30 días.
 - Revisa dependencias en pull requests.

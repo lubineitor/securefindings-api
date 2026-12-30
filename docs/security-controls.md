@@ -390,10 +390,12 @@ sistema base o en las dependencias de la aplicación.
 
 **Controles:**
 
-- CI escanea la imagen final con Trivy, incluyendo componentes del sistema
-  operativo y bibliotecas de la aplicación.
-- El informe JSON se publica como artefacto durante 30 días.
-- La acción de Trivy se referencia mediante un SHA completo.
+- CI escanea la imagen final con Trivy v0.77.0 mediante la acción v0.36.0,
+  referenciada por SHA completo. El análisis busca vulnerabilidades en paquetes
+  del sistema operativo y bibliotecas de la aplicación, además de secretos en la
+  imagen. No incluye escaneo de configuraciones de IaC.
+- Antes de publicar el informe JSON durante 30 días, CI elimina los valores y
+  fragmentos asociados a las detecciones de secretos.
 
 **Limitaciones:**
 
