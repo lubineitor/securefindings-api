@@ -137,7 +137,7 @@ Todos los puertos publicados por Docker Compose están vinculados a
 | :--- | :--- | :--- |
 | PostgreSQL | `localhost:5432` | Persistencia de datos. |
 | Redis | `localhost:6379` | Rate limiting distribuido. |
-| Keycloak | `http://localhost:8081` | Gestión de identidades y autenticación. |
+| Keycloak 26.8.4 | `http://localhost:8081` | Gestión de identidades y autenticación. |
 
 Esperar hasta que todos los servicios estén disponibles antes de iniciar la aplicación.
 
