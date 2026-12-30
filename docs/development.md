@@ -6,7 +6,7 @@
 
 - Java 21.
 - Maven.
-- Spring Boot.
+- Spring Boot 4.1.4.
 - Spring Web MVC.
 - Spring Data JPA.
 - Spring Security.
@@ -20,6 +20,7 @@
 - Mockito.
 - MockMvc.
 - OpenAPI y Swagger UI.
+- Springdoc OpenAPI 3.1.1.
 - GitHub Actions.
 - CodeQL.
 - CycloneDX para generar el SBOM de dependencias.
