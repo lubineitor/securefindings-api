@@ -86,6 +86,7 @@ Las pruebas cubren:
 - Respuestas `400`, `401`, `403`, `404`, `409` y `429`.
 - Seguridad y roles.
 - Configuración del perfil `prod` y desactivación de Swagger/OpenAPI.
+- Generación de la especificación OpenAPI, metadatos de la API y esquema de seguridad Bearer JWT.
 - CORS con lista explícita de orígenes y rechazo de orígenes no configurados.
 - Rechazo de `METRICS_READER` en los endpoints masivos de estado y asociación de activos.
 - Contexto de organización.
