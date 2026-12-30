@@ -43,6 +43,38 @@ class ProductionProfileConfigurationTest {
                                 "${REDIS_HOST}",
                                 properties.getProperty("spring.data.redis.host"));
                 assertEquals(
+                                "POST",
+                                properties.getProperty(
+                                                "securefindings.rate-limit.endpoint.rules[0].method"));
+                assertEquals(
+                                "/api/v1/findings/import",
+                                properties.getProperty(
+                                                "securefindings.rate-limit.endpoint.rules[0].path"));
+                assertEquals(
+                                "${SECUREFINDINGS_CSV_IMPORT_RATE_LIMIT_MAX_REQUESTS:10}",
+                                properties.getProperty(
+                                                "securefindings.rate-limit.endpoint.rules[0].max-requests"));
+                assertEquals(
+                                "${SECUREFINDINGS_CSV_IMPORT_RATE_LIMIT_WINDOW:60s}",
+                                properties.getProperty(
+                                                "securefindings.rate-limit.endpoint.rules[0].window"));
+                assertEquals(
+                                "POST",
+                                properties.getProperty(
+                                                "securefindings.rate-limit.endpoint.rules[1].method"));
+                assertEquals(
+                                "/api/v1/assets/import",
+                                properties.getProperty(
+                                                "securefindings.rate-limit.endpoint.rules[1].path"));
+                assertEquals(
+                                "${SECUREFINDINGS_CSV_IMPORT_RATE_LIMIT_MAX_REQUESTS:10}",
+                                properties.getProperty(
+                                                "securefindings.rate-limit.endpoint.rules[1].max-requests"));
+                assertEquals(
+                                "${SECUREFINDINGS_CSV_IMPORT_RATE_LIMIT_WINDOW:60s}",
+                                properties.getProperty(
+                                                "securefindings.rate-limit.endpoint.rules[1].window"));
+                assertEquals(
                                 "false",
                                 properties.getProperty("springdoc.api-docs.enabled"));
                 assertEquals(

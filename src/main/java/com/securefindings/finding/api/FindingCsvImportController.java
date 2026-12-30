@@ -15,8 +15,10 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.securefindings.api.error.GlobalExceptionHandler.ApiErrorResponse;
 import com.securefindings.finding.application.FindingCsvImportService;
 
+import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -71,7 +73,13 @@ public class FindingCsvImportController {
                         @ApiResponse(responseCode = "400", description = "Petición multipart no válida"),
                         @ApiResponse(responseCode = "401", description = "Token ausente o inválido"),
                         @ApiResponse(responseCode = "403", description = "El usuario no tiene permisos"),
-                        @ApiResponse(responseCode = "413", description = "El fichero supera los 5 MiB")
+                        @ApiResponse(responseCode = "413", description = "El fichero supera los 5 MiB"),
+                        @ApiResponse(responseCode = "429", description = "Se ha superado el límite de peticiones", headers = {
+                                        @Header(name = "Retry-After", description = "Segundos que deben transcurrir antes de reintentar", schema = @Schema(type = "integer", format = "int64")),
+                                        @Header(name = "X-RateLimit-Limit", description = "Capacidad máxima del cubo de tokens", schema = @Schema(type = "integer", format = "int32")),
+                                        @Header(name = "X-RateLimit-Remaining", description = "Tokens enteros disponibles", schema = @Schema(type = "integer", format = "int32")),
+                                        @Header(name = "X-RateLimit-Reset", description = "Instante Unix en que el cubo volverá a estar lleno", schema = @Schema(type = "integer", format = "int64"))
+                        }, content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class)))
         })
         public ResponseEntity<FindingCsvImportResponse> importCsv(
                         @Parameter(description = "Fichero CSV UTF-8 de hasta 5 MiB y 1.000 filas", required = true) @RequestPart("file") MultipartFile file,

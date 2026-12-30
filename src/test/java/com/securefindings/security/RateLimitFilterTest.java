@@ -417,6 +417,55 @@ class RateLimitFilterTest {
                                 .doFilter(any(), any());
         }
 
+        @Test
+        void deberiaAplicarUnaCuotaSeparadaPorMetodoYEndpoint()
+                        throws Exception {
+
+                RateLimitEndpointProperties endpointProperties = new RateLimitEndpointProperties(
+                                List.of(
+                                                new RateLimitEndpointRule(
+                                                                "POST",
+                                                                "/api/v1/findings/import",
+                                                                1,
+                                                                Duration.ofMinutes(1)),
+                                                new RateLimitEndpointRule(
+                                                                "POST",
+                                                                "/api/v1/assets/import",
+                                                                1,
+                                                                Duration.ofMinutes(1))));
+                rateLimitFilter = createFilter(2, endpointProperties);
+
+                MockHttpServletResponse firstImport = invoke(
+                                "POST",
+                                "/api/v1/findings/import",
+                                "10.0.0.1");
+                MockHttpServletResponse repeatedImport = invoke(
+                                "POST",
+                                "/api/v1/findings/import",
+                                "10.0.0.1",
+                                "dryRun=true");
+                MockHttpServletResponse assetImport = invoke(
+                                "POST",
+                                "/api/v1/assets/import",
+                                "10.0.0.1");
+                MockHttpServletResponse globalRequest = invoke(
+                                "GET",
+                                "/api/v1/findings/import",
+                                "10.0.0.1");
+
+                assertEquals(200, firstImport.getStatus());
+                assertEquals("1", firstImport.getHeader("X-RateLimit-Limit"));
+                assertEquals(429, repeatedImport.getStatus());
+                assertEquals("1", repeatedImport.getHeader("X-RateLimit-Limit"));
+                assertEquals(200, assetImport.getStatus());
+                assertEquals("1", assetImport.getHeader("X-RateLimit-Limit"));
+                assertEquals(200, globalRequest.getStatus());
+                assertEquals("2", globalRequest.getHeader("X-RateLimit-Limit"));
+
+                verify(filterChain, times(3))
+                                .doFilter(any(), any());
+        }
+
         private RateLimitFilter createFilter(int maxRequests) {
                 return createFilter(maxRequests, 100_000);
         }
@@ -435,16 +484,53 @@ class RateLimitFilterTest {
                                 clock);
         }
 
+        private RateLimitFilter createFilter(
+                        int maxRequests,
+                        RateLimitEndpointProperties endpointProperties) {
+
+                clock = new MutableClock(START);
+
+                return new RateLimitFilter(
+                                new RateLimitProperties(
+                                                maxRequests,
+                                                Duration.ofMinutes(1),
+                                                100_000),
+                                clock,
+                                null,
+                                RateLimitMetrics.NOOP,
+                                endpointProperties);
+        }
+
         private MockHttpServletResponse invoke(
                         String path,
                         String remoteAddress)
                         throws Exception {
 
+                return invoke("GET", path, remoteAddress);
+        }
+
+        private MockHttpServletResponse invoke(
+                        String method,
+                        String path,
+                        String remoteAddress)
+                        throws Exception {
+
+                return invoke(method, path, remoteAddress, null);
+        }
+
+        private MockHttpServletResponse invoke(
+                        String method,
+                        String path,
+                        String remoteAddress,
+                        String queryString)
+                        throws Exception {
+
                 MockHttpServletRequest request = new MockHttpServletRequest();
 
-                request.setMethod("GET");
+                request.setMethod(method);
                 request.setRequestURI(path);
                 request.setRemoteAddr(remoteAddress);
+                request.setQueryString(queryString);
 
                 MockHttpServletResponse response = new MockHttpServletResponse();
 

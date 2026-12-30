@@ -1,10 +1,13 @@
 package com.securefindings.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -12,6 +15,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -146,10 +150,96 @@ class RateLimitFilterRedisTest {
         assertNull(filterChain.getRequest());
     }
 
+    @Test
+    void deberiaMantenerCuotasRedisSeparadasPorEndpoint()
+            throws Exception {
+
+        RateLimitProperties endpointProperties = new RateLimitProperties(
+                10,
+                Duration.ofMinutes(1),
+                100);
+        RateLimitEndpointProperties rules = new RateLimitEndpointProperties(
+                List.of(
+                        new RateLimitEndpointRule(
+                                "POST",
+                                "/api/v1/findings/import",
+                                10,
+                                Duration.ofMinutes(1)),
+                        new RateLimitEndpointRule(
+                                "POST",
+                                "/api/v1/assets/import",
+                                10,
+                                Duration.ofMinutes(1))));
+        when(redisRateLimitStore.consume(anyString(), eq(endpointProperties)))
+                .thenReturn(new RateLimitDecision(
+                        true,
+                        NOW.plusSeconds(60),
+                        NOW,
+                        9));
+        when(redisRateLimitStore.consume(anyString(), eq(properties)))
+                .thenReturn(new RateLimitDecision(
+                        true,
+                        NOW.plusSeconds(60),
+                        NOW,
+                        4));
+
+        RateLimitFilter endpointFilter = new RateLimitFilter(
+                properties,
+                Clock.fixed(NOW, ZoneOffset.UTC),
+                redisRateLimitStore,
+                RateLimitMetrics.NOOP,
+                rules);
+        MockFilterChain importFilterChain = new MockFilterChain();
+        MockFilterChain assetFilterChain = new MockFilterChain();
+        MockFilterChain globalFilterChain = new MockFilterChain();
+        MockHttpServletResponse importResponse = new MockHttpServletResponse();
+        MockHttpServletResponse assetResponse = new MockHttpServletResponse();
+        MockHttpServletResponse globalResponse = new MockHttpServletResponse();
+
+        endpointFilter.doFilter(
+                newRequest("POST", "/api/v1/findings/import"),
+                importResponse,
+                importFilterChain);
+        endpointFilter.doFilter(
+                newRequest("POST", "/api/v1/assets/import"),
+                assetResponse,
+                assetFilterChain);
+        endpointFilter.doFilter(
+                newRequest(),
+                globalResponse,
+                globalFilterChain);
+
+        assertEquals("10", importResponse.getHeader("X-RateLimit-Limit"));
+        assertEquals("10", assetResponse.getHeader("X-RateLimit-Limit"));
+        assertEquals("5", globalResponse.getHeader("X-RateLimit-Limit"));
+
+        ArgumentCaptor<String> fingerprintCaptor = ArgumentCaptor.forClass(String.class);
+
+        verify(redisRateLimitStore, times(3)).consume(
+                fingerprintCaptor.capture(),
+                any(RateLimitProperties.class));
+
+        assertNotEquals(
+                fingerprintCaptor.getAllValues().get(0),
+                fingerprintCaptor.getAllValues().get(1));
+        assertNotEquals(
+                fingerprintCaptor.getAllValues().get(0),
+                fingerprintCaptor.getAllValues().get(2));
+        assertNotEquals(
+                fingerprintCaptor.getAllValues().get(1),
+                fingerprintCaptor.getAllValues().get(2));
+        assertTrue(fingerprintCaptor.getAllValues().stream()
+                .allMatch(fingerprint -> fingerprint.matches("[0-9a-f]{64}")));
+    }
+
     private MockHttpServletRequest newRequest() {
-        MockHttpServletRequest request = new MockHttpServletRequest(
-                "GET",
-                "/api/v1/findings");
+        return newRequest("GET", "/api/v1/findings");
+    }
+
+    private MockHttpServletRequest newRequest(
+            String method,
+            String path) {
+        MockHttpServletRequest request = new MockHttpServletRequest(method, path);
 
         request.setRemoteAddr(REMOTE_ADDRESS);
 

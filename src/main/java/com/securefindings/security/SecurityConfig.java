@@ -26,7 +26,10 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
-@EnableConfigurationProperties(RateLimitProperties.class)
+@EnableConfigurationProperties({
+                RateLimitProperties.class,
+                RateLimitEndpointProperties.class
+})
 public class SecurityConfig {
 
         @Bean
@@ -47,6 +50,7 @@ public class SecurityConfig {
         @Bean
         RateLimitFilter rateLimitFilter(
                         RateLimitProperties properties,
+                        RateLimitEndpointProperties endpointProperties,
                         Clock rateLimitClock,
                         ObjectProvider<RedisRateLimitStore> redisRateLimitStoreProvider,
                         ObjectProvider<RateLimitMetrics> rateLimitMetricsProvider) {
@@ -63,7 +67,8 @@ public class SecurityConfig {
                                 properties,
                                 rateLimitClock,
                                 redisRateLimitStore,
-                                rateLimitMetrics);
+                                rateLimitMetrics,
+                                endpointProperties);
         }
 
         @Bean

@@ -9,8 +9,10 @@ import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 
 import com.securefindings.api.error.GlobalExceptionHandler.ApiErrorResponse;
+import com.securefindings.asset.api.AssetCsvImportController;
 import com.securefindings.audit.api.FindingAuditController;
 import com.securefindings.comment.api.FindingCommentController;
+import com.securefindings.finding.api.FindingCsvImportController;
 import com.securefindings.finding.api.FindingController;
 
 import io.swagger.v3.oas.annotations.media.Content;
@@ -47,6 +49,16 @@ class RateLimitOpenApiDocumentationTest {
                 assertDocumentaRespuesta429(
                                 FindingAuditController.class,
                                 "findByFindingId");
+        }
+
+        @Test
+        void endpointsDeImportacionCsvDocumentanLaRespuesta429() {
+                assertDocumentaRespuesta429(
+                                FindingCsvImportController.class,
+                                "importCsv");
+                assertDocumentaRespuesta429(
+                                AssetCsvImportController.class,
+                                "importCsv");
         }
 
         private static void assertDocumentaRespuesta429(

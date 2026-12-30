@@ -53,6 +53,7 @@ public final class RateLimitFilter extends OncePerRequestFilter {
         private final AtomicLong requestsSinceCleanup = new AtomicLong();
         private final RedisRateLimitStore redisRateLimitStore;
         private final RateLimitMetrics rateLimitMetrics;
+        private final RateLimitEndpointProperties endpointProperties;
 
         private static final Logger LOGGER = LoggerFactory.getLogger(RateLimitFilter.class);
         private static final long REDIS_FAILURE_LOG_INTERVAL_NANOS = TimeUnit.MINUTES.toNanos(1);
@@ -62,7 +63,12 @@ public final class RateLimitFilter extends OncePerRequestFilter {
                         RateLimitProperties properties,
                         Clock clock) {
 
-                this(properties, clock, null, RateLimitMetrics.NOOP);
+                this(
+                                properties,
+                                clock,
+                                null,
+                                RateLimitMetrics.NOOP,
+                                RateLimitEndpointProperties.empty());
         }
 
         RateLimitFilter(
@@ -70,7 +76,12 @@ public final class RateLimitFilter extends OncePerRequestFilter {
                         Clock clock,
                         RedisRateLimitStore redisRateLimitStore) {
 
-                this(properties, clock, redisRateLimitStore, RateLimitMetrics.NOOP);
+                this(
+                                properties,
+                                clock,
+                                redisRateLimitStore,
+                                RateLimitMetrics.NOOP,
+                                RateLimitEndpointProperties.empty());
         }
 
         RateLimitFilter(
@@ -79,10 +90,26 @@ public final class RateLimitFilter extends OncePerRequestFilter {
                         RedisRateLimitStore redisRateLimitStore,
                         RateLimitMetrics rateLimitMetrics) {
 
+                this(
+                                properties,
+                                clock,
+                                redisRateLimitStore,
+                                rateLimitMetrics,
+                                RateLimitEndpointProperties.empty());
+        }
+
+        RateLimitFilter(
+                        RateLimitProperties properties,
+                        Clock clock,
+                        RedisRateLimitStore redisRateLimitStore,
+                        RateLimitMetrics rateLimitMetrics,
+                        RateLimitEndpointProperties endpointProperties) {
+
                 this.properties = Objects.requireNonNull(properties);
                 this.clock = Objects.requireNonNull(clock);
                 this.redisRateLimitStore = redisRateLimitStore;
                 this.rateLimitMetrics = Objects.requireNonNull(rateLimitMetrics);
+                this.endpointProperties = Objects.requireNonNull(endpointProperties);
         }
 
         @Override
@@ -93,11 +120,17 @@ public final class RateLimitFilter extends OncePerRequestFilter {
                         return true;
                 }
 
-                String contextPath = request.getContextPath();
-                String path = requestUri.substring(contextPath.length());
+                String path = requestPath(request);
 
                 return !path.startsWith(API_PREFIX)
                                 || HEALTH_PATH.equals(path);
+        }
+
+        private String requestPath(HttpServletRequest request) {
+                String contextPath = request.getContextPath();
+
+                return request.getRequestURI().substring(
+                                contextPath == null ? 0 : contextPath.length());
         }
 
         @Override
@@ -108,16 +141,33 @@ public final class RateLimitFilter extends OncePerRequestFilter {
                         throws ServletException, IOException {
 
                 Instant now = clock.instant();
+                RateLimitEndpointRule endpointRule = endpointProperties
+                                .findRule(request.getMethod(), requestPath(request))
+                                .orElse(null);
+                RateLimitProperties requestProperties = endpointRule == null
+                                ? properties
+                                : new RateLimitProperties(
+                                                endpointRule.maxRequests(),
+                                                endpointRule.window(),
+                                                properties.maxTrackedClients());
                 String clientKey = clientKey(request);
+
+                if (endpointRule != null) {
+                        clientKey = clientKey
+                                        + ":endpoint:"
+                                        + endpointRule.method()
+                                        + ":"
+                                        + endpointRule.path();
+                }
 
                 RateLimitDecision decision;
 
                 try {
                         decision = redisRateLimitStore == null
-                                        ? consume(clientKey, now)
+                                        ? consume(clientKey, now, requestProperties)
                                         : redisRateLimitStore.consume(
                                                         fingerprintClientKey(clientKey),
-                                                        properties);
+                                                        requestProperties);
                 } catch (DataAccessException | IllegalStateException exception) {
                         logRedisFailure(exception);
                         rateLimitMetrics.recordUnavailable();
@@ -127,12 +177,16 @@ public final class RateLimitFilter extends OncePerRequestFilter {
 
                 if (!decision.allowed()) {
                         rateLimitMetrics.recordRateLimited();
-                        writeTooManyRequests(response, now, decision);
+                        writeTooManyRequests(
+                                        response,
+                                        now,
+                                        decision,
+                                        requestProperties);
                         return;
                 }
 
                 rateLimitMetrics.recordAllowed();
-                writeRateLimitHeaders(response, decision);
+                writeRateLimitHeaders(response, decision, requestProperties);
                 filterChain.doFilter(request, response);
         }
 
@@ -176,11 +230,12 @@ public final class RateLimitFilter extends OncePerRequestFilter {
 
         private RateLimitDecision consume(
                         String clientKey,
-                        Instant now) {
+                        Instant now,
+                        RateLimitProperties requestProperties) {
 
                 AtomicReference<RateLimitDecision> decisionReference = new AtomicReference<>();
-                int capacity = properties.maxRequests();
-                double windowSeconds = durationInSeconds(properties.window());
+                int capacity = requestProperties.maxRequests();
+                double windowSeconds = durationInSeconds(requestProperties.window());
                 double tokensPerSecond = capacity / windowSeconds;
 
                 buckets.compute(clientKey, (ignored, currentBucket) -> {
@@ -235,7 +290,9 @@ public final class RateLimitFilter extends OncePerRequestFilter {
                                         resetAt,
                                         retryAt,
                                         allowed
-                                                        ? wholeRemainingTokens(remainingTokens)
+                                                        ? wholeRemainingTokens(
+                                                                        remainingTokens,
+                                                                        requestProperties.maxRequests())
                                                         : 0));
 
                         return new TokenBucket(
@@ -263,11 +320,13 @@ public final class RateLimitFilter extends OncePerRequestFilter {
                                 : boundedTokens;
         }
 
-        private int wholeRemainingTokens(double tokens) {
+        private int wholeRemainingTokens(
+                        double tokens,
+                        int maxRequests) {
                 return Math.max(
                                 0,
                                 Math.min(
-                                                properties.maxRequests(),
+                                                maxRequests,
                                                 (int) Math.floor(tokens + TOKEN_EPSILON)));
         }
 
@@ -431,11 +490,12 @@ public final class RateLimitFilter extends OncePerRequestFilter {
 
         private void writeRateLimitHeaders(
                         HttpServletResponse response,
-                        RateLimitDecision decision) {
+                        RateLimitDecision decision,
+                        RateLimitProperties requestProperties) {
 
                 response.setHeader(
                                 RATE_LIMIT_LIMIT_HEADER,
-                                String.valueOf(properties.maxRequests()));
+                                String.valueOf(requestProperties.maxRequests()));
 
                 response.setHeader(
                                 RATE_LIMIT_REMAINING_HEADER,
@@ -449,11 +509,12 @@ public final class RateLimitFilter extends OncePerRequestFilter {
         private void writeTooManyRequests(
                         HttpServletResponse response,
                         Instant now,
-                        RateLimitDecision decision)
+                        RateLimitDecision decision,
+                        RateLimitProperties requestProperties)
                         throws IOException {
 
                 response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-                writeRateLimitHeaders(response, decision);
+                writeRateLimitHeaders(response, decision, requestProperties);
                 response.setContentType(MediaType.APPLICATION_JSON_VALUE);
                 response.setCharacterEncoding(StandardCharsets.UTF_8.name());
 
