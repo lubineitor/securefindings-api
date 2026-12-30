@@ -317,7 +317,21 @@ nombres de usuario, organizaciones ni huellas de clientes.
 
 Las rutas `/api/v1/**`, excepto `/api/v1/health`, aplican límites por cliente mediante Redis. La operación atómica evita que distintas instancias concedan cuotas independientes al mismo cliente.
 
-La clave guardada en Redis contiene una huella SHA-256 del identificador del cliente. El máximo de clientes rastreados se configura mediante `securefindings.rate-limit.max-tracked-clients`.
+En el perfil `prod`, `POST /api/v1/findings/import` y
+`POST /api/v1/assets/import` usan una cuota independiente por cliente y ruta.
+Por defecto, cada cubo tiene capacidad para 10 tokens y se repone por completo
+en 60 segundos, a razón de un token cada 6 segundos. Esto permite una ráfaga
+inicial de hasta 10 peticiones y después reposición continua, sin un reinicio
+fijo por minuto. La ruta se compara de forma exacta y los parámetros de
+consulta, como `dryRun`, comparten la misma cuota. Las demás rutas utilizan el
+límite global.
+
+Los valores de las cuotas de importación se pueden configurar mediante
+`SECUREFINDINGS_CSV_IMPORT_RATE_LIMIT_MAX_REQUESTS` y
+`SECUREFINDINGS_CSV_IMPORT_RATE_LIMIT_WINDOW`. La respuesta `429` expone en
+`X-RateLimit-Limit` la capacidad de la regla que se aplicó.
+
+La clave guardada en Redis contiene una huella SHA-256 del identificador de cliente y endpoint. El máximo de cuotas cliente/endpoint rastreadas en memoria se configura mediante `securefindings.rate-limit.max-tracked-clients`.
 
 Si Redis falla durante la comprobación, la petición se rechaza con `503 Service Unavailable`; no continúa hasta el endpoint. Las respuestas `429 Too Many Requests` incluyen `Retry-After`. En despliegues, Redis debe permanecer accesible únicamente desde la red privada de la aplicación y configurarse con una política que no expulse claves del rate limiter.
 
@@ -437,14 +451,14 @@ El rate limiter utiliza Redis para compartir las cuotas entre instancias, pero d
 
 - Si Redis no está disponible, las peticiones protegidas se rechazan con `503 Service Unavailable`.
 - Si se pierde o expulsa una clave del rate limiter, se reinicia la cuota del cliente afectado.
-- El límite se aplica de forma global a las rutas `/api/v1/**`, salvo el health check; no hay cuotas diferenciadas por endpoint.
+- Solo las dos importaciones CSV tienen cuotas diferenciadas. Las demás rutas usan el límite global, por lo que aún se pueden añadir reglas para otros endpoints costosos o sensibles.
 - El rate limiter no sustituye a un firewall, WAF, API Gateway ni a una protección DDoS.
 - La configuración debe coordinarse con los balanceadores y proxies de confianza.
 
 Para producción se recomienda:
 
 - Mantener Redis en una red privada y definir una política de memoria que evite expulsar claves activas del rate limiter.
-- Añadir límites diferenciados para endpoints costosos o sensibles.
+- Revisar los valores de las cuotas CSV y añadir reglas para otros endpoints costosos o sensibles cuando la carga del despliegue lo justifique.
 - Complementar el límite de la aplicación con controles del API Gateway y protección DDoS.
 - Configurar paneles y alertas ante aumentos de respuestas `429` o fallos de Redis.
 

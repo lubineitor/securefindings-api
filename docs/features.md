@@ -522,6 +522,21 @@ El endpoint público de health check queda excluido:
 /api/v1/health
 ```
 
+En el perfil `prod`, las importaciones CSV de hallazgos y activos tienen cuotas
+independientes por cliente y endpoint. Por defecto, cada cubo tiene capacidad
+para 10 tokens y se repone por completo en 60 segundos, a razón de un token cada
+6 segundos. Esto permite una ráfaga inicial de hasta 10 peticiones y después
+reposición continua, sin un reinicio fijo por minuto. La regla se selecciona por
+método HTTP y ruta exactos, por lo que `dryRun` no crea una cuota distinta. El
+resto de rutas conserva el límite global configurado en
+`securefindings.rate-limit.max-requests` y `securefindings.rate-limit.window`.
+
+La capacidad y ventana de importación se pueden ajustar mediante
+`SECUREFINDINGS_CSV_IMPORT_RATE_LIMIT_MAX_REQUESTS` y
+`SECUREFINDINGS_CSV_IMPORT_RATE_LIMIT_WINDOW`. Las cabeceras `X-RateLimit-Limit`,
+`X-RateLimit-Remaining` y `X-RateLimit-Reset` reflejan la cuota aplicada a cada
+petición.
+
 La clave utilizada para aplicar el límite es:
 
 - JWT autenticado con `organization_id` UUID válido: organización, emisor (`iss`) y subject (`sub`).
@@ -552,7 +567,7 @@ SECUREFINDINGS_RATE_LIMIT_MAX_TRACKED_CLIENTS=100000
 
 `max-requests` define la capacidad del cubo de tokens. `window` indica cuánto tarda en reponerse por completo un cubo vacío. Los tokens se recuperan de forma continua: con los valores predeterminados se repone un token por segundo. Cada petición aceptada consume un token; el cliente puede realizar una ráfaga inicial hasta agotar la capacidad y después recibe tokens gradualmente, sin un reinicio brusco en el límite de un intervalo.
 
-`max-tracked-clients` establece el máximo de identidades cuyas cuotas se mantienen a la vez; su valor predeterminado es `100000`. Al alcanzar ese máximo, las identidades nuevas reciben `429` hasta que se limpien cuotas vencidas. Este límite acota la memoria que puede consumir el rate limiter.
+`max-tracked-clients` establece el máximo de cuotas cliente/endpoint que se mantienen a la vez; su valor predeterminado es `100000`. Cada regla específica crea una cuota independiente. Al alcanzar ese máximo, las cuotas nuevas reciben `429` hasta que se limpien cuotas vencidas. Este límite acota la memoria que puede consumir el rate limiter.
 
 Cuando se supera el límite, la API devuelve:
 

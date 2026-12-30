@@ -25,7 +25,9 @@ en este documento y en `SECURITY.md`.
 - Comentarios asociados a hallazgos, con consulta paginada, edición limitada al autor o a `ADMIN`, auditoría, historial paginado de revisiones conservado tras eliminar el comentario y exportación CSV del historial limitada a 1.000 revisiones.
 - Identificador `X-Request-ID` para relacionar peticiones y logs.
 - Rate limiting distribuido mediante Redis, con respuestas `429` y `503` ante
-  exceso de cuota o indisponibilidad de Redis.
+  exceso de cuota o indisponibilidad de Redis. En el perfil `prod`, las
+  importaciones CSV de hallazgos y activos tienen una cuota independiente por
+  endpoint y cliente.
 - Probes de liveness y readiness, y métricas Prometheus protegidas para `ADMIN`
   y `METRICS_READER`.
 - Migraciones PostgreSQL con Flyway, documentación OpenAPI y ejecución local con
