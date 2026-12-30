@@ -20,7 +20,7 @@
 - Mockito.
 - MockMvc.
 - OpenAPI y Swagger UI.
-- Springdoc OpenAPI 3.1.1.
+- Springdoc OpenAPI 3.2.0.
 - GitHub Actions.
 - CodeQL.
 - CycloneDX para generar el SBOM de dependencias.
