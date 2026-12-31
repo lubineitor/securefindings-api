@@ -537,6 +537,14 @@ La capacidad y ventana de importación se pueden ajustar mediante
 `X-RateLimit-Remaining` y `X-RateLimit-Reset` reflejan la cuota aplicada a cada
 petición.
 
+En el mismo perfil, las operaciones masivas de estado, severidad, fecha límite,
+asociación de activo y eliminación de hallazgos, además del cambio masivo de
+estado de activos, tienen cuotas independientes por cliente y ruta. Por defecto,
+cada cubo admite una ráfaga de hasta 10 peticiones y repone un token cada 6
+segundos. Los valores se configuran mediante
+`SECUREFINDINGS_BULK_RATE_LIMIT_MAX_REQUESTS` y
+`SECUREFINDINGS_BULK_RATE_LIMIT_WINDOW`.
+
 La clave utilizada para aplicar el límite es:
 
 - JWT autenticado con `organization_id` UUID válido: organización, emisor (`iss`) y subject (`sub`).

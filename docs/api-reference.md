@@ -1237,6 +1237,8 @@ PKCE `S256`, Direct Access Grants desactivado y esta URI de redirección:
 La API aplica un token bucket distribuido mediante Redis a las rutas
 `/api/v1/**`, excepto `/api/v1/health`. En el perfil `prod`,
 `POST /api/v1/findings/import` y `POST /api/v1/assets/import` utilizan cuotas
-independientes por cliente, método y ruta. La sección [Limitación de peticiones](./features.md#limitación-de-peticiones)
+independientes por cliente, método y ruta. También tienen cuotas independientes
+las seis operaciones masivas de hallazgos y activos. La sección
+[Limitación de peticiones](./features.md#limitación-de-peticiones)
 describe cómo se identifica cada cliente, cómo se configura el límite y qué
 respuestas devuelve la API cuando se alcanza la cuota o Redis no está disponible.

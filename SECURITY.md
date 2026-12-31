@@ -331,6 +331,16 @@ Los valores de las cuotas de importación se pueden configurar mediante
 `SECUREFINDINGS_CSV_IMPORT_RATE_LIMIT_WINDOW`. La respuesta `429` expone en
 `X-RateLimit-Limit` la capacidad de la regla que se aplicó.
 
+En `prod`, también hay cuotas por cliente y ruta para
+`PATCH /api/v1/findings/status/bulk`,
+`PATCH /api/v1/findings/due-at/bulk`,
+`PATCH /api/v1/findings/severity/bulk`,
+`PATCH /api/v1/findings/asset/bulk`, `DELETE /api/v1/findings/bulk` y
+`PATCH /api/v1/assets/status/bulk`. Por defecto, cada cubo admite una ráfaga de
+hasta 10 peticiones y repone un token cada 6 segundos. Se configuran mediante
+`SECUREFINDINGS_BULK_RATE_LIMIT_MAX_REQUESTS` y
+`SECUREFINDINGS_BULK_RATE_LIMIT_WINDOW`.
+
 La clave guardada en Redis contiene una huella SHA-256 del identificador de cliente y endpoint. El máximo de cuotas cliente/endpoint rastreadas en memoria se configura mediante `securefindings.rate-limit.max-tracked-clients`.
 
 Si Redis falla durante la comprobación, la petición se rechaza con `503 Service Unavailable`; no continúa hasta el endpoint. Las respuestas `429 Too Many Requests` incluyen `Retry-After`. En despliegues, Redis debe permanecer accesible únicamente desde la red privada de la aplicación y configurarse con una política que no expulse claves del rate limiter.
@@ -451,14 +461,14 @@ El rate limiter utiliza Redis para compartir las cuotas entre instancias, pero d
 
 - Si Redis no está disponible, las peticiones protegidas se rechazan con `503 Service Unavailable`.
 - Si se pierde o expulsa una clave del rate limiter, se reinicia la cuota del cliente afectado.
-- Solo las dos importaciones CSV tienen cuotas diferenciadas. Las demás rutas usan el límite global, por lo que aún se pueden añadir reglas para otros endpoints costosos o sensibles.
+- Las importaciones CSV y las seis operaciones masivas tienen cuotas diferenciadas. Las demás rutas usan el límite global, por lo que aún se pueden añadir reglas para otros endpoints costosos o sensibles.
 - El rate limiter no sustituye a un firewall, WAF, API Gateway ni a una protección DDoS.
 - La configuración debe coordinarse con los balanceadores y proxies de confianza.
 
 Para producción se recomienda:
 
 - Mantener Redis en una red privada y definir una política de memoria que evite expulsar claves activas del rate limiter.
-- Revisar los valores de las cuotas CSV y añadir reglas para otros endpoints costosos o sensibles cuando la carga del despliegue lo justifique.
+- Revisar los valores de las cuotas CSV y masivas y añadir reglas para otros endpoints costosos o sensibles cuando la carga del despliegue lo justifique.
 - Complementar el límite de la aplicación con controles del API Gateway y protección DDoS.
 - Configurar paneles y alertas ante aumentos de respuestas `429` o fallos de Redis.
 
