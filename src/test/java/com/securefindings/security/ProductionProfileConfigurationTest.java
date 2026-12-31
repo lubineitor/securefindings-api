@@ -74,11 +74,59 @@ class ProductionProfileConfigurationTest {
                                 "${SECUREFINDINGS_CSV_IMPORT_RATE_LIMIT_WINDOW:60s}",
                                 properties.getProperty(
                                                 "securefindings.rate-limit.endpoint.rules[1].window"));
+                assertEndpointRule(
+                                properties,
+                                2,
+                                "PATCH",
+                                "/api/v1/findings/status/bulk");
+                assertEndpointRule(
+                                properties,
+                                3,
+                                "PATCH",
+                                "/api/v1/findings/due-at/bulk");
+                assertEndpointRule(
+                                properties,
+                                4,
+                                "PATCH",
+                                "/api/v1/findings/severity/bulk");
+                assertEndpointRule(
+                                properties,
+                                5,
+                                "PATCH",
+                                "/api/v1/findings/asset/bulk");
+                assertEndpointRule(
+                                properties,
+                                6,
+                                "DELETE",
+                                "/api/v1/findings/bulk");
+                assertEndpointRule(
+                                properties,
+                                7,
+                                "PATCH",
+                                "/api/v1/assets/status/bulk");
                 assertEquals(
                                 "false",
                                 properties.getProperty("springdoc.api-docs.enabled"));
                 assertEquals(
                                 "false",
                                 properties.getProperty("springdoc.swagger-ui.enabled"));
+        }
+
+        private static void assertEndpointRule(
+                        Properties properties,
+                        int index,
+                        String method,
+                        String path) {
+
+                String prefix = "securefindings.rate-limit.endpoint.rules[" + index + "]";
+
+                assertEquals(method, properties.getProperty(prefix + ".method"));
+                assertEquals(path, properties.getProperty(prefix + ".path"));
+                assertEquals(
+                                "${SECUREFINDINGS_BULK_RATE_LIMIT_MAX_REQUESTS:10}",
+                                properties.getProperty(prefix + ".max-requests"));
+                assertEquals(
+                                "${SECUREFINDINGS_BULK_RATE_LIMIT_WINDOW:60s}",
+                                properties.getProperty(prefix + ".window"));
         }
 }

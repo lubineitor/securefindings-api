@@ -9,9 +9,15 @@ import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 
 import com.securefindings.api.error.GlobalExceptionHandler.ApiErrorResponse;
+import com.securefindings.asset.api.AssetBulkStatusController;
 import com.securefindings.asset.api.AssetCsvImportController;
 import com.securefindings.audit.api.FindingAuditController;
 import com.securefindings.comment.api.FindingCommentController;
+import com.securefindings.finding.api.FindingBulkAssetController;
+import com.securefindings.finding.api.FindingBulkDeleteController;
+import com.securefindings.finding.api.FindingBulkDueDateController;
+import com.securefindings.finding.api.FindingBulkSeverityController;
+import com.securefindings.finding.api.FindingBulkStatusController;
 import com.securefindings.finding.api.FindingCsvImportController;
 import com.securefindings.finding.api.FindingController;
 
@@ -59,6 +65,28 @@ class RateLimitOpenApiDocumentationTest {
                 assertDocumentaRespuesta429(
                                 AssetCsvImportController.class,
                                 "importCsv");
+        }
+
+        @Test
+        void endpointsMasivosDocumentanLaRespuesta429() {
+                assertDocumentaRespuesta429(
+                                FindingBulkStatusController.class,
+                                "updateStatuses");
+                assertDocumentaRespuesta429(
+                                FindingBulkDueDateController.class,
+                                "updateDueDates");
+                assertDocumentaRespuesta429(
+                                FindingBulkSeverityController.class,
+                                "updateSeverities");
+                assertDocumentaRespuesta429(
+                                FindingBulkAssetController.class,
+                                "updateAssets");
+                assertDocumentaRespuesta429(
+                                FindingBulkDeleteController.class,
+                                "deleteFindings");
+                assertDocumentaRespuesta429(
+                                AssetBulkStatusController.class,
+                                "updateStatuses");
         }
 
         private static void assertDocumentaRespuesta429(

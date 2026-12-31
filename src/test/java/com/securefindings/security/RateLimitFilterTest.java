@@ -466,6 +466,42 @@ class RateLimitFilterTest {
                                 .doFilter(any(), any());
         }
 
+        @Test
+        void deberiaLimitarElEndpointDeActualizacionMasiva()
+                        throws Exception {
+
+                RateLimitEndpointProperties endpointProperties = new RateLimitEndpointProperties(
+                                List.of(new RateLimitEndpointRule(
+                                                "PATCH",
+                                                "/api/v1/findings/status/bulk",
+                                                1,
+                                                Duration.ofMinutes(1))));
+                rateLimitFilter = createFilter(2, endpointProperties);
+
+                MockHttpServletResponse firstBulkRequest = invoke(
+                                "PATCH",
+                                "/api/v1/findings/status/bulk",
+                                "10.0.0.1");
+                MockHttpServletResponse repeatedBulkRequest = invoke(
+                                "PATCH",
+                                "/api/v1/findings/status/bulk",
+                                "10.0.0.1");
+                MockHttpServletResponse globalRequest = invoke(
+                                "GET",
+                                "/api/v1/findings/status/bulk",
+                                "10.0.0.1");
+
+                assertEquals(200, firstBulkRequest.getStatus());
+                assertEquals("1", firstBulkRequest.getHeader("X-RateLimit-Limit"));
+                assertEquals(429, repeatedBulkRequest.getStatus());
+                assertEquals("1", repeatedBulkRequest.getHeader("X-RateLimit-Limit"));
+                assertEquals(200, globalRequest.getStatus());
+                assertEquals("2", globalRequest.getHeader("X-RateLimit-Limit"));
+
+                verify(filterChain, times(2))
+                                .doFilter(any(), any());
+        }
+
         private RateLimitFilter createFilter(int maxRequests) {
                 return createFilter(maxRequests, 100_000);
         }
