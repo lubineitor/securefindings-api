@@ -108,6 +108,7 @@ Las pruebas cubren:
 - Limitación por usuario autenticado.
 - Cuotas JWT separadas por organización y por identidad `iss` + `sub`.
 - Cuotas independientes por método y endpoint para las importaciones CSV y operaciones masivas en el perfil `prod`.
+- Etiquetas de cuota en las métricas del rate limiter, separadas por resultado y endpoint configurado.
 - Cuotas separadas para cuentas con el mismo nombre y subjects distintos.
 - Cuota conservada tras cambiar `preferred_username` del mismo subject.
 - Reutilización de la cuota por nombre principal cuando el claim de organización no es un UUID válido.

@@ -292,7 +292,7 @@ Estos mecanismos no sustituyen a una protección perimetral ni a medidas especí
 - Micrometer.
 - Prometheus.
 - Grafana.
-- Métricas del rate limiter.
+- Métricas del rate limiter con etiquetas acotadas por resultado y cuota configurada.
 - Reglas de alerta.
 - Alertmanager.
 - Mailpit para notificaciones por correo en desarrollo local.

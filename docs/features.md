@@ -645,13 +645,18 @@ Este endpoint no requiere el claim `organization_id`. El rol
 endpoints de negocio.
 
 El rate limiter publica el contador
-`securefindings_rate_limit_requests_total`, con la etiqueta `outcome`:
+`securefindings_rate_limit_requests_total`, con las etiquetas `outcome` y
+`quota`. `outcome` indica el resultado:
 
 - `allowed`: petición permitida.
 - `rate_limited`: petición rechazada por superar el límite.
 - `unavailable`: petición rechazada porque Redis no estaba disponible.
 
-Las métricas no incluyen nombres de usuario, organizaciones ni direcciones IP.
+`quota` vale `global` cuando se aplica el límite general. Para una regla
+específica, contiene el método y la ruta configurados, por ejemplo
+`POST /api/v1/findings/import`. Así se pueden distinguir los `429` de cada
+endpoint en Prometheus sin añadir etiquetas por cliente. Las métricas no
+incluyen nombres de usuario, organizaciones ni direcciones IP.
 
 ##### Monitorización local
 

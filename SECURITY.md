@@ -310,8 +310,11 @@ El endpoint global `/actuator/health` requiere autenticación. Las demás rutas 
 
 `/actuator/prometheus` requiere autenticación JWT y uno de los roles `ADMIN` o
 `METRICS_READER`. Solo se exponen los endpoints `health` y `prometheus`. Las
-métricas del rate limiter utilizan etiquetas de valores limitados y no incorporan
-nombres de usuario, organizaciones ni huellas de clientes.
+métricas del rate limiter se etiquetan por resultado (`outcome`) y por cuota
+(`quota`). Esta última usa `global` o el método y ruta definidos en la
+configuración de endpoints. El conjunto de valores queda limitado por las reglas
+configuradas y no incorpora nombres de usuario, organizaciones, direcciones IP
+ni huellas de clientes.
 
 ### Limitación distribuida de peticiones
 
