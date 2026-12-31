@@ -529,8 +529,9 @@ independientes por cliente y endpoint. Por defecto, cada cubo tiene capacidad
 para 10 tokens y se repone por completo en 60 segundos, a razón de un token cada
 6 segundos. Esto permite una ráfaga inicial de hasta 10 peticiones y después
 reposición continua, sin un reinicio fijo por minuto. La regla se selecciona por
-método HTTP y ruta exactos, por lo que `dryRun` no crea una cuota distinta. El
-resto de rutas conserva el límite global configurado en
+método HTTP y ruta configurada, por lo que `dryRun` no crea una cuota distinta.
+Las rutas pueden ser exactas o incluir segmentos parametrizados entre llaves.
+Las rutas sin regla específica conservan el límite global configurado en
 `securefindings.rate-limit.max-requests` y `securefindings.rate-limit.window`.
 
 La capacidad y ventana de importación se pueden ajustar mediante
@@ -546,6 +547,15 @@ cada cubo admite una ráfaga de hasta 10 peticiones y repone un token cada 6
 segundos. Los valores se configuran mediante
 `SECUREFINDINGS_BULK_RATE_LIMIT_MAX_REQUESTS` y
 `SECUREFINDINGS_BULK_RATE_LIMIT_WINDOW`.
+
+Las exportaciones CSV también tienen cuotas independientes por cliente y ruta en
+`prod`. Las cuotas se aplican a exportaciones de hallazgos, vencimientos, activos,
+rankings y auditorías. Las rutas con identificadores, como
+`/api/v1/assets/{assetId}/audit/export`, comparten la misma cuota para todos los
+IDs de esa ruta. Por defecto, cada cuota admite una ráfaga de 20 peticiones y
+repone un token cada 3 segundos. Se configura mediante
+`SECUREFINDINGS_CSV_EXPORT_RATE_LIMIT_MAX_REQUESTS` y
+`SECUREFINDINGS_CSV_EXPORT_RATE_LIMIT_WINDOW`.
 
 La clave utilizada para aplicar el límite es:
 

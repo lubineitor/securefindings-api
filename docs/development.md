@@ -108,7 +108,9 @@ Las pruebas cubren:
 - Limitación por dirección IP.
 - Limitación por usuario autenticado.
 - Cuotas JWT separadas por organización y por identidad `iss` + `sub`.
-- Cuotas independientes por método y endpoint para las importaciones CSV y operaciones masivas en el perfil `prod`.
+- Cuotas independientes por método y endpoint para importaciones CSV, exportaciones
+  CSV y operaciones masivas en el perfil `prod`, incluidas rutas parametrizadas.
+- Rutas parametrizadas del rate limiter comparten la cuota del cliente entre los distintos identificadores del mismo tipo de ruta.
 - Etiquetas de cuota en las métricas del rate limiter, separadas por resultado y endpoint configurado.
 - Cuotas separadas para cuentas con el mismo nombre y subjects distintos.
 - Cuota conservada tras cambiar `preferred_username` del mismo subject.

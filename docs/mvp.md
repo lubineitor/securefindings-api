@@ -26,9 +26,11 @@ en este documento y en `SECURITY.md`.
 - Identificador `X-Request-ID` para relacionar peticiones y logs.
 - Rate limiting distribuido mediante Redis, con respuestas `429` y `503` ante
   exceso de cuota o indisponibilidad de Redis. En el perfil `prod`, las
-  importaciones CSV de hallazgos y activos tienen una cuota independiente por
-  endpoint y cliente. Las seis operaciones masivas de hallazgos y activos
-  también tienen cuotas independientes por ruta.
+  importaciones CSV de hallazgos y activos y exportaciones CSV de hallazgos,
+  activos y auditorías tienen cuotas independientes por cliente y endpoint.
+  Las exportaciones con segmentos parametrizados comparten cuota por tipo de
+  ruta. Las seis operaciones masivas de hallazgos y activos también tienen
+  cuotas independientes por ruta.
 - Probes de liveness y readiness, y métricas Prometheus protegidas para `ADMIN`
   y `METRICS_READER`, con desglose del rate limiter por resultado y cuota y
   alertas que identifican la ruta afectada.

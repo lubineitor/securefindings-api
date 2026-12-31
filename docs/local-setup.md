@@ -263,6 +263,22 @@ SECUREFINDINGS_RATE_LIMIT_MAX_TRACKED_CLIENTS=100000
 
 En producción, estos valores deben gestionarse mediante la configuración segura del entorno.
 
+### Cuotas de exportación CSV en `prod`
+
+El perfil `prod` aplica una cuota independiente a cada exportación CSV. Los
+valores predeterminados son 20 peticiones por ventana de 60 segundos y se pueden
+ajustar mediante variables de entorno:
+
+```properties
+SECUREFINDINGS_CSV_EXPORT_RATE_LIMIT_MAX_REQUESTS=20
+SECUREFINDINGS_CSV_EXPORT_RATE_LIMIT_WINDOW=60s
+```
+
+Las rutas parametrizadas, como la exportación de auditoría de un activo,
+comparten una cuota por cliente entre los distintos identificadores. Estos
+límites son independientes del límite global y de las cuotas de importación y
+operaciones masivas.
+
 ## Configuración del límite de peticiones JSON
 
 El tamaño máximo de los cuerpos JSON puede configurarse mediante:

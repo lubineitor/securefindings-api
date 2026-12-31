@@ -54,7 +54,7 @@ SecureFindings permanece en desarrollo activo y no se considera preparado para p
 | API1 - Broken Object Level Authorization | Validación de pertenencia de hallazgos, activos, comentarios y auditoría a la organización autorizada. | Parcial |
 | API2 - Broken Authentication | JWT, Keycloak, validación de firma, expiración, emisor y audiencia. | Parcial |
 | API3 - Broken Object Property Level Authorization | DTOs específicos, validación de campos y restricciones sobre propiedades modificables. | Parcial |
-| API4 - Unrestricted Resource Consumption | Rate limiting distribuido global y por endpoint para importaciones CSV y operaciones masivas, paginación, límites de importación y exportación y tamaño máximo de cuerpos JSON. | Parcial |
+| API4 - Unrestricted Resource Consumption | Rate limiting distribuido global y por endpoint para importaciones CSV, exportaciones CSV y operaciones masivas, paginación, límites de importación y exportación y tamaño máximo de cuerpos JSON. | Parcial |
 | API5 - Broken Function Level Authorization | Autorización por endpoint, método HTTP y rol. | Parcial |
 | API6 - Unrestricted Access to Sensitive Business Flows | Límites de peticiones, restricciones sobre operaciones masivas y validación de reglas de negocio. | Parcial |
 | API7 - Server Side Request Forgery | Pendiente de evaluación específica. | Pendiente de evaluación |
@@ -198,7 +198,8 @@ El uso de JPA no garantiza por sí mismo la ausencia de vulnerabilidades de inye
 - Almacenamiento distribuido de cuotas en Redis.
 - Identificación estable del cliente.
 - Límites configurables de solicitudes.
-- Cuotas independientes por cliente, método y ruta exacta para importaciones CSV y operaciones masivas en el perfil `prod`.
+- Cuotas independientes por cliente, método y rutas exactas o parametrizadas para
+  importaciones CSV, exportaciones CSV y operaciones masivas en el perfil `prod`.
 - Límites de paginación.
 - Límites de importaciones y exportaciones CSV.
 - Restricciones sobre operaciones masivas.
