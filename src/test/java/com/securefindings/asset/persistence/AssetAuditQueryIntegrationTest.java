@@ -1,6 +1,7 @@
 package com.securefindings.asset.persistence;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
 import java.util.List;
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.junit.jupiter.Container;
@@ -69,11 +71,33 @@ class AssetAuditQueryIntegrationTest {
         @Autowired
         private OrganizationRepository organizationRepository;
 
+        @Autowired
+        private JdbcTemplate jdbcTemplate;
+
         @BeforeEach
         void limpiarDatos() {
                 assetAuditRepository.deleteAll();
                 assetRepository.deleteAll();
                 organizationRepository.deleteById(OTHER_ORGANIZATION_ID);
+        }
+
+        @Test
+        void deberiaCrearIndicesParaPaginacionDeAuditoriaGlobal() {
+                List<String> indexDefinitions = jdbcTemplate.queryForList(
+                                """
+                                                SELECT indexdef
+                                                FROM pg_indexes
+                                                WHERE schemaname = current_schema()
+                                                  AND indexname IN (?, ?)
+                                                """,
+                                String.class,
+                                "idx_finding_audit_organization_occurred_at_id",
+                                "idx_asset_audit_organization_occurred_at_id");
+
+                assertEquals(2, indexDefinitions.size());
+                assertTrue(indexDefinitions.stream()
+                                .allMatch(definition -> definition.contains(
+                                                "(organization_id, occurred_at, id)")));
         }
 
         @Test
