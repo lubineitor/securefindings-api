@@ -502,6 +502,50 @@ class RateLimitFilterTest {
                                 .doFilter(any(), any());
         }
 
+        @Test
+        void deberiaEtiquetarMetricasConLaCuotaAplicada()
+                        throws Exception {
+
+                RateLimitMetrics metrics = mock(RateLimitMetrics.class);
+                RateLimitEndpointProperties endpointProperties = new RateLimitEndpointProperties(
+                                List.of(new RateLimitEndpointRule(
+                                                "POST",
+                                                "/api/v1/findings/import",
+                                                2,
+                                                Duration.ofMinutes(1))));
+                clock = new MutableClock(START);
+                rateLimitFilter = new RateLimitFilter(
+                                new RateLimitProperties(
+                                                2,
+                                                Duration.ofMinutes(1),
+                                                100_000),
+                                clock,
+                                null,
+                                metrics,
+                                endpointProperties);
+
+                invoke(
+                                "POST",
+                                "/api/v1/findings/import",
+                                "10.0.0.1");
+                invoke(
+                                "POST",
+                                "/api/v1/findings/import",
+                                "10.0.0.1");
+                invoke(
+                                "POST",
+                                "/api/v1/findings/import",
+                                "10.0.0.1");
+                invoke(
+                                "GET",
+                                "/api/v1/findings",
+                                "10.0.0.1");
+
+                verify(metrics, times(2)).recordAllowed("POST /api/v1/findings/import");
+                verify(metrics).recordRateLimited("POST /api/v1/findings/import");
+                verify(metrics).recordAllowed("global");
+        }
+
         private RateLimitFilter createFilter(int maxRequests) {
                 return createFilter(maxRequests, 100_000);
         }

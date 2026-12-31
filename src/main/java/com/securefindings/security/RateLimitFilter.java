@@ -150,6 +150,9 @@ public final class RateLimitFilter extends OncePerRequestFilter {
                                                 endpointRule.maxRequests(),
                                                 endpointRule.window(),
                                                 properties.maxTrackedClients());
+                String quota = endpointRule == null
+                                ? "global"
+                                : endpointRule.method() + " " + endpointRule.path();
                 String clientKey = clientKey(request);
 
                 if (endpointRule != null) {
@@ -170,13 +173,13 @@ public final class RateLimitFilter extends OncePerRequestFilter {
                                                         requestProperties);
                 } catch (DataAccessException | IllegalStateException exception) {
                         logRedisFailure(exception);
-                        rateLimitMetrics.recordUnavailable();
+                        rateLimitMetrics.recordUnavailable(quota);
                         writeRateLimitUnavailable(response);
                         return;
                 }
 
                 if (!decision.allowed()) {
-                        rateLimitMetrics.recordRateLimited();
+                        rateLimitMetrics.recordRateLimited(quota);
                         writeTooManyRequests(
                                         response,
                                         now,
@@ -185,7 +188,7 @@ public final class RateLimitFilter extends OncePerRequestFilter {
                         return;
                 }
 
-                rateLimitMetrics.recordAllowed();
+                rateLimitMetrics.recordAllowed(quota);
                 writeRateLimitHeaders(response, decision, requestProperties);
                 filterChain.doFilter(request, response);
         }
