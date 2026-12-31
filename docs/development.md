@@ -92,6 +92,7 @@ Las pruebas cubren:
 - Contexto de organización.
 - Aislamiento entre organizaciones en borrado y actualizaciones por lote de estado, severidad, fecha límite y activo, con rechazo atómico de lotes mixtos.
 - Persistencia con PostgreSQL.
+- Índices compuestos para las consultas paginadas de auditoría global por organización.
 - Auditoría.
 - Comentarios.
 - Paginación.

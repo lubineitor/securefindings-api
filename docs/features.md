@@ -414,6 +414,8 @@ fecha límite.
 
 La tabla consulta 20 eventos por página. La exportación descarga el resultado
 filtrado a CSV y conserva el límite de 1.000 eventos aplicado por la API.
+PostgreSQL dispone de índices compuestos por organización, fecha del evento e ID
+para las consultas paginadas de auditoría global de hallazgos y activos.
 
 #### Filtros de auditoría
 
