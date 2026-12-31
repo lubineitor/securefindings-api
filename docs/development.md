@@ -147,7 +147,7 @@ El workflow de integración continua:
 - Publica el SBOM como artefacto de la ejecución durante 30 días.
 - Revisa dependencias en pull requests.
 - Comprueba que las acciones de los workflows estén fijadas por SHA completo.
-- Valida la configuración de Prometheus y Alertmanager, y prueba con promtool la alerta de disponibilidad.
+- Valida la configuración de Prometheus y Alertmanager, y prueba con promtool las alertas de disponibilidad y de rate limit por cuota.
 
 La revisión de dependencias está definida dentro de `ci.yml`; no existe un workflow independiente llamado `dependency-review.yml`.
 

@@ -658,6 +658,12 @@ específica, contiene el método y la ruta configurados, por ejemplo
 endpoint en Prometheus sin añadir etiquetas por cliente. Las métricas no
 incluyen nombres de usuario, organizaciones ni direcciones IP.
 
+El dashboard de Grafana desglosa las peticiones limitadas y los resultados del
+rate limiter por `outcome` y `quota`. La alerta `RateLimitBurst` identifica la
+cuota que acumula al menos 20 rechazos en cinco minutos durante un minuto,
+sumando las instancias de la API. La alerta `RateLimiterRedisUnavailable`
+también incluye la cuota en el aviso de Alertmanager.
+
 ##### Monitorización local
 
 El proyecto incluye un entorno opcional de observabilidad compuesto

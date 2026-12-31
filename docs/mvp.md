@@ -30,7 +30,8 @@ en este documento y en `SECURITY.md`.
   endpoint y cliente. Las seis operaciones masivas de hallazgos y activos
   también tienen cuotas independientes por ruta.
 - Probes de liveness y readiness, y métricas Prometheus protegidas para `ADMIN`
-  y `METRICS_READER`.
+  y `METRICS_READER`, con desglose del rate limiter por resultado y cuota y
+  alertas que identifican la ruta afectada.
 - Migraciones PostgreSQL con Flyway, documentación OpenAPI y ejecución local con
   Docker Compose.
 - Resumen de hallazgos agrupados por estado y severidad, con filtros por fechas
