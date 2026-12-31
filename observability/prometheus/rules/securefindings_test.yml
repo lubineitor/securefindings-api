@@ -23,3 +23,43 @@ tests:
             exp_annotations:
               summary: "SecureFindings API no responde"
               description: "Prometheus no puede recopilar las métricas de la API durante al menos un minuto; puede estar caída o fallar la autenticación del scraper."
+
+  - name: "Las alertas del rate limiter identifican la cuota afectada"
+    interval: 30s
+    input_series:
+      - series: 'securefindings_rate_limit_requests_total{job="securefindings-api", outcome="rate_limited", quota="POST /api/v1/findings/import"}'
+        values: "0 5 10 15 20 25 30 35 40 45 50 55 60"
+      - series: 'securefindings_rate_limit_requests_total{job="securefindings-api", outcome="rate_limited", quota="PATCH /api/v1/findings/status/bulk"}'
+        values: "0 10 20 30 40 50 60 70 80 90 100 110 120"
+      - series: 'securefindings_rate_limit_requests_total{job="securefindings-api", outcome="unavailable", quota="PATCH /api/v1/findings/status/bulk"}'
+        values: "0 1 1 1 1 1 1 1 1 1 1 1 1"
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: RateLimiterRedisUnavailable
+        exp_alerts:
+          - exp_labels:
+              job: securefindings-api
+              outcome: unavailable
+              quota: "PATCH /api/v1/findings/status/bulk"
+              severity: critical
+            exp_annotations:
+              summary: "Redis no disponible para la cuota PATCH /api/v1/findings/status/bulk"
+              description: "La API ha rechazado peticiones de la cuota PATCH /api/v1/findings/status/bulk porque Redis no estaba disponible durante los últimos cinco minutos."
+      - eval_time: 30s
+        alertname: RateLimitBurst
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: RateLimitBurst
+        exp_alerts:
+          - exp_labels:
+              quota: "PATCH /api/v1/findings/status/bulk"
+              severity: warning
+            exp_annotations:
+              summary: "Aumento de peticiones limitadas en PATCH /api/v1/findings/status/bulk"
+              description: "Se han limitado al menos 20 peticiones en cinco minutos para la cuota PATCH /api/v1/findings/status/bulk."
+          - exp_labels:
+              quota: "POST /api/v1/findings/import"
+              severity: warning
+            exp_annotations:
+              summary: "Aumento de peticiones limitadas en POST /api/v1/findings/import"
+              description: "Se han limitado al menos 20 peticiones en cinco minutos para la cuota POST /api/v1/findings/import."

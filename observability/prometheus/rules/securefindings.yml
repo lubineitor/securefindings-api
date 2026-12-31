@@ -16,17 +16,20 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: El rate limiter no puede acceder a Redis
-          description: La API ha rechazado peticiones porque Redis no estaba disponible durante los últimos cinco minutos.
+          summary: Redis no disponible para la cuota {{ $labels.quota }}
+          description: La API ha rechazado peticiones de la cuota {{ $labels.quota }} porque Redis no estaba disponible durante los últimos cinco minutos.
 
       - alert: RateLimitBurst
-        expr: increase(securefindings_rate_limit_requests_total{job="securefindings-api", outcome="rate_limited"}[5m]) >= 20
+        expr: |
+          sum by (quota) (
+            increase(securefindings_rate_limit_requests_total{job="securefindings-api", outcome="rate_limited"}[5m])
+          ) >= 20
         for: 1m
         labels:
           severity: warning
         annotations:
-          summary: Aumento de peticiones limitadas
-          description: Se han limitado al menos 20 peticiones en cinco minutos.
+          summary: Aumento de peticiones limitadas en {{ $labels.quota }}
+          description: Se han limitado al menos 20 peticiones en cinco minutos para la cuota {{ $labels.quota }}.
 
       - alert: ApiHighServerErrorRate
         expr: (sum(rate(http_server_requests_seconds_count{job="securefindings-api", status=~"5.."}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{job="securefindings-api"}[5m])), 0.000001)) > 0.05 and sum(increase(http_server_requests_seconds_count{job="securefindings-api"}[5m])) > 20

@@ -206,8 +206,8 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "sum by (outcome) (rate(securefindings_rate_limit_requests_total{job=\"securefindings-api\", outcome=~\"rate_limited|unavailable\"}[5m])) * 60",
-          "legendFormat": "{{outcome}} / min",
+          "expr": "sum by (outcome, quota) (rate(securefindings_rate_limit_requests_total{job=\"securefindings-api\", outcome=~\"rate_limited|unavailable\"}[5m])) * 60",
+          "legendFormat": "{{outcome}} / {{quota}} / min",
           "refId": "A"
         }
       ],
@@ -498,8 +498,8 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "sum by (outcome) (rate(securefindings_rate_limit_requests_total{job=\"securefindings-api\"}[5m]))",
-          "legendFormat": "{{outcome}}",
+          "expr": "sum by (outcome, quota) (rate(securefindings_rate_limit_requests_total{job=\"securefindings-api\"}[5m]))",
+          "legendFormat": "{{outcome}} / {{quota}}",
           "refId": "A"
         }
       ],
