@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.List;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -104,6 +105,26 @@ class ProductionProfileConfigurationTest {
                                 7,
                                 "PATCH",
                                 "/api/v1/assets/status/bulk");
+                List<String> csvExportPaths = List.of(
+                                "/api/v1/findings/export",
+                                "/api/v1/findings/due-soon/export",
+                                "/api/v1/findings/overdue/export",
+                                "/api/v1/assets/export",
+                                "/api/v1/assets/risk-ranking/export",
+                                "/api/v1/organizations/current/audit/export",
+                                "/api/v1/organizations/current/audit/assets/export",
+                                "/api/v1/assets/{assetId}/audit/export",
+                                "/api/v1/organizations/{organizationId}/status-audit/export",
+                                "/api/v1/findings/{findingId}/comments/{commentId}/history/export");
+                for (int index = 0; index < csvExportPaths.size(); index++) {
+                        assertEndpointRule(
+                                        properties,
+                                        index + 8,
+                                        "GET",
+                                        csvExportPaths.get(index),
+                                        "${SECUREFINDINGS_CSV_EXPORT_RATE_LIMIT_MAX_REQUESTS:20}",
+                                        "${SECUREFINDINGS_CSV_EXPORT_RATE_LIMIT_WINDOW:60s}");
+                }
                 assertEquals(
                                 "false",
                                 properties.getProperty("springdoc.api-docs.enabled"));
@@ -117,16 +138,32 @@ class ProductionProfileConfigurationTest {
                         int index,
                         String method,
                         String path) {
+                assertEndpointRule(
+                                properties,
+                                index,
+                                method,
+                                path,
+                                "${SECUREFINDINGS_BULK_RATE_LIMIT_MAX_REQUESTS:10}",
+                                "${SECUREFINDINGS_BULK_RATE_LIMIT_WINDOW:60s}");
+        }
+
+        private static void assertEndpointRule(
+                        Properties properties,
+                        int index,
+                        String method,
+                        String path,
+                        String expectedMaxRequests,
+                        String expectedWindow) {
 
                 String prefix = "securefindings.rate-limit.endpoint.rules[" + index + "]";
 
                 assertEquals(method, properties.getProperty(prefix + ".method"));
                 assertEquals(path, properties.getProperty(prefix + ".path"));
                 assertEquals(
-                                "${SECUREFINDINGS_BULK_RATE_LIMIT_MAX_REQUESTS:10}",
+                                expectedMaxRequests,
                                 properties.getProperty(prefix + ".max-requests"));
                 assertEquals(
-                                "${SECUREFINDINGS_BULK_RATE_LIMIT_WINDOW:60s}",
+                                expectedWindow,
                                 properties.getProperty(prefix + ".window"));
         }
 }

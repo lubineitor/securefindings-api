@@ -35,6 +35,46 @@ class RateLimitEndpointPropertiesTest {
         }
 
         @Test
+        void deberiaBuscarPorMetodoYRutaConSegmentosParametrizados() {
+                RateLimitEndpointRule rule = new RateLimitEndpointRule(
+                                "GET",
+                                "/api/v1/assets/{assetId}/audit/export",
+                                20,
+                                Duration.ofMinutes(1));
+                RateLimitEndpointProperties properties = new RateLimitEndpointProperties(
+                                List.of(rule));
+
+                assertEquals(
+                                rule,
+                                properties.findRule(
+                                                "GET",
+                                                "/api/v1/assets/00000000-0000-0000-0000-000000000001/audit/export")
+                                                .orElseThrow());
+                assertTrue(properties.findRule(
+                                "POST",
+                                "/api/v1/assets/00000000-0000-0000-0000-000000000001/audit/export")
+                                .isEmpty());
+                assertTrue(properties.findRule(
+                                "GET",
+                                "/api/v1/assets//audit/export").isEmpty());
+                assertTrue(properties.findRule(
+                                "GET",
+                                "/api/v1/assets/00000000-0000-0000-0000-000000000001/audit/export/extra")
+                                .isEmpty());
+        }
+
+        @Test
+        void deberiaRechazarVariablesDeRutaMalformadas() {
+                assertThrows(
+                                IllegalArgumentException.class,
+                                () -> new RateLimitEndpointRule(
+                                                "GET",
+                                                "/api/v1/assets/{asset-id}/audit/export",
+                                                20,
+                                                Duration.ofMinutes(1)));
+        }
+
+        @Test
         void deberiaRechazarRutasConComodines() {
                 assertThrows(
                                 IllegalArgumentException.class,

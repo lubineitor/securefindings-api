@@ -467,6 +467,42 @@ class RateLimitFilterTest {
         }
 
         @Test
+        void deberiaCompartirLaCuotaDeExportacionEntreIdsDeUnaRutaParametrizada()
+                        throws Exception {
+
+                RateLimitEndpointProperties endpointProperties = new RateLimitEndpointProperties(
+                                List.of(new RateLimitEndpointRule(
+                                                "GET",
+                                                "/api/v1/assets/{assetId}/audit/export",
+                                                1,
+                                                Duration.ofMinutes(1))));
+                rateLimitFilter = createFilter(2, endpointProperties);
+
+                MockHttpServletResponse firstAssetExport = invoke(
+                                "GET",
+                                "/api/v1/assets/00000000-0000-0000-0000-000000000001/audit/export",
+                                "10.0.0.1");
+                MockHttpServletResponse secondAssetExport = invoke(
+                                "GET",
+                                "/api/v1/assets/00000000-0000-0000-0000-000000000002/audit/export",
+                                "10.0.0.1");
+                MockHttpServletResponse globalRequest = invoke(
+                                "GET",
+                                "/api/v1/assets",
+                                "10.0.0.1");
+
+                assertEquals(200, firstAssetExport.getStatus());
+                assertEquals("1", firstAssetExport.getHeader("X-RateLimit-Limit"));
+                assertEquals(429, secondAssetExport.getStatus());
+                assertEquals("1", secondAssetExport.getHeader("X-RateLimit-Limit"));
+                assertEquals(200, globalRequest.getStatus());
+                assertEquals("2", globalRequest.getHeader("X-RateLimit-Limit"));
+
+                verify(filterChain, times(2))
+                                .doFilter(any(), any());
+        }
+
+        @Test
         void deberiaLimitarElEndpointDeActualizacionMasiva()
                         throws Exception {
 
