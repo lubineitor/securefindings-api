@@ -19,6 +19,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.servlet.FilterChain;
@@ -112,9 +113,11 @@ class RateLimitFilterMetricsTest {
             MeterRegistry registry,
             String outcome) {
 
-        return registry.get("securefindings.rate_limit.requests")
+        Counter counter = registry.find("securefindings.rate_limit.requests")
                 .tag("outcome", outcome)
-                .counter()
-                .count();
+                .tag("quota", "global")
+                .counter();
+
+        return counter == null ? 0.0 : counter.count();
     }
 }
