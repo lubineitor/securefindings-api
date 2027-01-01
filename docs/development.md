@@ -90,7 +90,7 @@ Las pruebas cubren:
 - CORS con lista explícita de orígenes, rechazo de orígenes no configurados y exposición de cabeceras de rate limit.
 - Rechazo de `METRICS_READER` en los endpoints masivos de estado y asociación de activos.
 - Contexto de organización.
-- Aislamiento entre organizaciones en borrado y actualizaciones por lote de estado, severidad, fecha límite y activo, con rechazo atómico de lotes mixtos.
+- Aislamiento entre organizaciones en borrado individual y masivo de activos, con rechazo atómico de lotes que incluyan activos ajenos, inexistentes o vinculados a hallazgos.
 - Persistencia con PostgreSQL.
 - Índices compuestos para las consultas paginadas de auditoría global por organización.
 - Auditoría.

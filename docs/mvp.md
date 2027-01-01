@@ -29,7 +29,7 @@ en este documento y en `SECURITY.md`.
   importaciones CSV de hallazgos y activos y exportaciones CSV de hallazgos,
   activos y auditorías tienen cuotas independientes por cliente y endpoint.
   Las exportaciones con segmentos parametrizados comparten cuota por tipo de
-  ruta. Las seis operaciones masivas de hallazgos y activos también tienen
+  ruta. Las siete operaciones masivas de hallazgos y activos también tienen
   cuotas independientes por ruta.
 - Probes de liveness y readiness, y métricas Prometheus protegidas para `ADMIN`
   y `METRICS_READER`, con desglose del rate limiter por resultado y cuota y
@@ -92,6 +92,8 @@ en este documento y en `SECURITY.md`.
   la importación multipart conserva sus límites específicos.
 - Cambio masivo y atómico del estado de hasta 100 activos, limitado a la
   organización actual y con auditoría individual de cada cambio.
+- Eliminación masiva y atómica de hasta 100 activos sin hallazgos asociados,
+  con validación de pertenencia a la organización actual y auditoría individual.
 - Importación transaccional de activos desde CSV UTF-8, validada por fila,
   limitada a 1.000 filas, con `dryRun`, detección de identificadores duplicados
   y auditoría individual de cada activo creado.

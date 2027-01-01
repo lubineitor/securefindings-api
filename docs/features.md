@@ -140,7 +140,10 @@ mayúsculas.
 
 Los activos archivados se conservan para mantener el contexto de los hallazgos,
 pero no se pueden asociar a hallazgos nuevos. Solo se pueden eliminar si no
-tienen hallazgos asociados.
+tienen hallazgos asociados. Los usuarios `ADMIN` pueden eliminar hasta 100
+activos sin hallazgos en una única llamada a `DELETE /api/v1/assets/bulk`. La
+operación valida el lote completo dentro de la organización antes de borrar y
+mantiene un evento de auditoría por cada elemento eliminado.
 
 #### Resumen temporal del inventario desde el panel
 
@@ -541,8 +544,8 @@ La capacidad y ventana de importación se pueden ajustar mediante
 petición.
 
 En el mismo perfil, las operaciones masivas de estado, severidad, fecha límite,
-asociación de activo y eliminación de hallazgos, además del cambio masivo de
-estado de activos, tienen cuotas independientes por cliente y ruta. Por defecto,
+asociación de activo, eliminación de hallazgos, cambio de estado de activos y
+eliminación de activos tienen cuotas independientes por cliente y ruta. Por defecto,
 cada cubo admite una ráfaga de hasta 10 peticiones y repone un token cada 6
 segundos. Los valores se configuran mediante
 `SECUREFINDINGS_BULK_RATE_LIMIT_MAX_REQUESTS` y

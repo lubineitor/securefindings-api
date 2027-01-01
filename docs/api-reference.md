@@ -154,6 +154,7 @@ GET /api/v1/findings/due-soon/export?days=7&severity=HIGH&assetId=3bfa1ad2-eee1-
 | `POST` | `/api/v1/assets/import` | Importa activos desde un CSV validado por fila | `ADMIN` |
 | `PATCH` | `/api/v1/assets/{id}` | Actualiza, archiva o reactiva un activo | `ADMIN` |
 | `PATCH` | `/api/v1/assets/status/bulk` | Cambia el estado de hasta 100 activos de forma atómica | `ADMIN` |
+| `DELETE` | `/api/v1/assets/bulk` | Elimina de forma atómica hasta 100 activos sin hallazgos asociados | `ADMIN` |
 | `DELETE` | `/api/v1/assets/{id}` | Elimina un activo sin hallazgos asociados | `ADMIN` |
 
 #### Actualización masiva del estado
@@ -170,6 +171,36 @@ y no se modifica ningún activo.
     "22222222-2222-2222-2222-222222222222"
   ],
   "status": "ARCHIVED"
+}
+```
+
+#### Eliminación masiva de activos
+
+`DELETE /api/v1/assets/bulk` elimina de forma atómica entre 1 y 100 activos
+de la organización actual. La petición no admite identificadores duplicados.
+
+```json
+{
+  "assetIds": [
+    "11111111-1111-1111-1111-111111111111",
+    "22222222-2222-2222-2222-222222222222"
+  ]
+}
+```
+
+La API comprueba que todos los activos pertenecen a la organización actual y
+que ninguno tiene hallazgos asociados antes de borrar. Si falta un activo o
+pertenece a otra organización, responde `404`. Si alguno tiene hallazgos,
+responde `409`. En ambos casos conserva el lote completo. Cada eliminación
+correcta registra un evento `DELETED` que permanece disponible en la auditoría.
+
+```json
+{
+  "deletedCount": 2,
+  "assetIds": [
+    "11111111-1111-1111-1111-111111111111",
+    "22222222-2222-2222-2222-222222222222"
+  ]
 }
 ```
 
