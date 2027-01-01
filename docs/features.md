@@ -609,6 +609,11 @@ Las respuestas también incluyen:
 
 En una respuesta `429`, `Retry-After` indica el tiempo hasta que se reponga el siguiente token; `X-RateLimit-Reset` señala cuándo se recuperará la capacidad completa.
 
+Si Redis no está disponible, el rate limiter rechaza la petición con `503`
+(`RATE_LIMIT_UNAVAILABLE`), envía `Retry-After: 1` y marca la respuesta como
+`Cache-Control: no-store`. Esta respuesta temporal también se documenta en el
+contrato OpenAPI.
+
 Ejemplo de respuesta:
 
 ```json

@@ -1134,6 +1134,7 @@ Errores principales:
 | `409` | `INVALID_STATUS_TRANSITION` | Transición de estado no permitida |
 | `413` | `REQUEST_BODY_TOO_LARGE` | El cuerpo JSON supera el tamaño máximo permitido |
 | `429` | `RATE_LIMIT_EXCEEDED` | Límite de peticiones superado |
+| `503` | `RATE_LIMIT_UNAVAILABLE` | Redis no está disponible y el rate limiter rechaza temporalmente las peticiones |
 | `500` | Error interno | Error no controlado |
 
 Los errores de ordenación inválida se responden con `400`:
@@ -1247,5 +1248,8 @@ Al superar una cuota, la API responde con `429` y el cuerpo JSON habitual con
 `Retry-After` (segundos hasta poder reintentar), `X-RateLimit-Limit`
 (capacidad configurada), `X-RateLimit-Remaining` (tokens enteros disponibles)
 y `X-RateLimit-Reset` (instante Unix, en segundos, de reposición completa).
-Las cuotas y sus variables de configuración se describen en la sección
+Si Redis no está disponible, la API responde con `503 RATE_LIMIT_UNAVAILABLE`,
+`Retry-After: 1` y `Cache-Control: no-store`. El contrato OpenAPI documenta el
+cuerpo JSON de ese error y ambas cabeceras. Las cuotas y sus variables de
+configuración se describen en la sección
 [Limitación de peticiones](./features.md#limitación-de-peticiones).
