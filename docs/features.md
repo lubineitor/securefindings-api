@@ -608,6 +608,8 @@ Las respuestas también incluyen:
 - `X-RateLimit-Reset`: instante Unix, en segundos, en que el cubo volverá a estar lleno.
 
 En una respuesta `429`, `Retry-After` indica el tiempo hasta que se reponga el siguiente token; `X-RateLimit-Reset` señala cuándo se recuperará la capacidad completa.
+Las respuestas `429` también incluyen `Cache-Control: no-store` para impedir
+que una caché reutilice el rechazo.
 
 Si Redis no está disponible, el rate limiter rechaza la petición con `503`
 (`RATE_LIMIT_UNAVAILABLE`), envía `Retry-After: 1` y marca la respuesta como

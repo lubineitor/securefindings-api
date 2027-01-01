@@ -1248,6 +1248,9 @@ Al superar una cuota, la API responde con `429` y el cuerpo JSON habitual con
 `Retry-After` (segundos hasta poder reintentar), `X-RateLimit-Limit`
 (capacidad configurada), `X-RateLimit-Remaining` (tokens enteros disponibles)
 y `X-RateLimit-Reset` (instante Unix, en segundos, de reposición completa).
+Las respuestas `429` también incluyen `Cache-Control: no-store` para evitar
+que el rechazo se reutilice desde una caché; el contrato OpenAPI documenta esa
+cabecera.
 Si Redis no está disponible, la API responde con `503 RATE_LIMIT_UNAVAILABLE`,
 `Retry-After: 1` y `Cache-Control: no-store`. El contrato OpenAPI documenta el
 cuerpo JSON de ese error y ambas cabeceras. Las cuotas y sus variables de
