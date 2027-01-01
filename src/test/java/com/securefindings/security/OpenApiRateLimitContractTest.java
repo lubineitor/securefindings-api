@@ -3,7 +3,6 @@ package com.securefindings.security;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Set;
 
@@ -85,11 +84,18 @@ class OpenApiRateLimitContractTest {
         assertEquals(
                 "object",
                 responseContent.get("application/json").getSchema().getType());
-        assertTrue(responseContent.get("application/json")
+        assertNotNull(responseContent.get("application/json")
                 .getSchema()
                 .getProperties()
-                .keySet()
-                .containsAll(Set.of("code", "message", "errors")));
+                .get("code"));
+        assertNotNull(responseContent.get("application/json")
+                .getSchema()
+                .getProperties()
+                .get("message"));
+        assertNotNull(responseContent.get("application/json")
+                .getSchema()
+                .getProperties()
+                .get("errors"));
 
         ApiResponse documentedResponse = postFindings.getResponses().get("429");
         assertNotNull(documentedResponse.getHeaders().get("X-Custom"));
