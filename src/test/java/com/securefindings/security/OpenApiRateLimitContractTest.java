@@ -64,7 +64,8 @@ class OpenApiRateLimitContractTest {
                         "Retry-After",
                         "X-RateLimit-Limit",
                         "X-RateLimit-Remaining",
-                        "X-RateLimit-Reset"),
+                        "X-RateLimit-Reset",
+                        "Cache-Control"),
                 generatedResponse.getHeaders().keySet());
         assertEquals(
                 "int64",
@@ -78,6 +79,12 @@ class OpenApiRateLimitContractTest {
                         .get("X-RateLimit-Reset")
                         .getSchema()
                         .getFormat());
+        assertEquals(
+                "no-store",
+                generatedResponse.getHeaders()
+                        .get("Cache-Control")
+                        .getSchema()
+                        .getExample());
 
         Content responseContent = generatedResponse.getContent();
         assertNotNull(responseContent);

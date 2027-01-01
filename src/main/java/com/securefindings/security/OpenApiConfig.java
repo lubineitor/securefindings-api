@@ -139,6 +139,11 @@ public class OpenApiConfig {
                 integerHeader(
                         "Instante Unix, en segundos, de reposición completa",
                         "int64"));
+        headers.put(
+                "Cache-Control",
+                new Header()
+                        .description("Directiva de caché de la respuesta")
+                        .schema(new StringSchema().example("no-store")));
     }
 
     private Header integerHeader(String description, String format) {
