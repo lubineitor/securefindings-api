@@ -1,5 +1,7 @@
 package com.securefindings.security;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -12,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -21,11 +24,14 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
 
 import com.securefindings.health.HealthController;
 
@@ -89,6 +95,27 @@ class SecurityConfigTest {
                 assertThrows(
                                 IllegalArgumentException.class,
                                 () -> securityConfig.corsConfigurationSource("*"));
+        }
+
+        @Test
+        void deberiaExponerLasCabecerasDeRateLimitEnCors() {
+                SecurityConfig securityConfig = new SecurityConfig();
+                CorsConfigurationSource source = securityConfig
+                                .corsConfigurationSource("http://localhost:5173");
+                CorsConfiguration cors = source.getCorsConfiguration(
+                                new MockHttpServletRequest(
+                                                "GET",
+                                                "/api/v1/findings"));
+
+                assertNotNull(cors);
+                assertEquals(
+                                List.of(
+                                                "X-Request-ID",
+                                                "Retry-After",
+                                                "X-RateLimit-Limit",
+                                                "X-RateLimit-Remaining",
+                                                "X-RateLimit-Reset"),
+                                cors.getExposedHeaders());
         }
 
         @Test

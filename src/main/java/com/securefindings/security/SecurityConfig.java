@@ -119,7 +119,12 @@ public class SecurityConfig {
                 cors.setAllowedOrigins(allowedOrigins);
                 cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
                 cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Request-ID"));
-                cors.setExposedHeaders(List.of("X-Request-ID"));
+                cors.setExposedHeaders(List.of(
+                                "X-Request-ID",
+                                "Retry-After",
+                                "X-RateLimit-Limit",
+                                "X-RateLimit-Remaining",
+                                "X-RateLimit-Reset"));
                 cors.setAllowCredentials(false);
                 cors.setMaxAge(600L);
 
