@@ -1236,9 +1236,16 @@ PKCE `S256`, Direct Access Grants desactivado y esta URI de redirección:
 
 La API aplica un token bucket distribuido mediante Redis a las rutas
 `/api/v1/**`, excepto `/api/v1/health`. En el perfil `prod`,
-`POST /api/v1/findings/import` y `POST /api/v1/assets/import` utilizan cuotas
-independientes por cliente, método y ruta. También tienen cuotas independientes
-las seis operaciones masivas de hallazgos y activos. La sección
-[Limitación de peticiones](./features.md#limitación-de-peticiones)
-describe cómo se identifica cada cliente, cómo se configura el límite y qué
-respuestas devuelve la API cuando se alcanza la cuota o Redis no está disponible.
+`POST /api/v1/findings/import` y `POST /api/v1/assets/import` tienen cuotas
+independientes por cliente, método y ruta. También disponen de cuotas propias
+las seis operaciones masivas de hallazgos y activos y las exportaciones CSV
+configuradas. En las rutas parametrizadas, los identificadores de recurso
+comparten la cuota del mismo patrón.
+
+Al superar una cuota, la API responde con `429` y el cuerpo JSON habitual con
+`code`, `message` y `errors`. El contrato OpenAPI documenta las cabeceras
+`Retry-After` (segundos hasta poder reintentar), `X-RateLimit-Limit`
+(capacidad configurada), `X-RateLimit-Remaining` (tokens enteros disponibles)
+y `X-RateLimit-Reset` (instante Unix, en segundos, de reposición completa).
+Las cuotas y sus variables de configuración se describen en la sección
+[Limitación de peticiones](./features.md#limitación-de-peticiones).
