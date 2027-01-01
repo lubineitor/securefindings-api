@@ -125,6 +125,11 @@ class ProductionProfileConfigurationTest {
                                         "${SECUREFINDINGS_CSV_EXPORT_RATE_LIMIT_MAX_REQUESTS:20}",
                                         "${SECUREFINDINGS_CSV_EXPORT_RATE_LIMIT_WINDOW:60s}");
                 }
+                assertEndpointRule(
+                                properties,
+                                18,
+                                "DELETE",
+                                "/api/v1/assets/bulk");
                 assertEquals(
                                 "false",
                                 properties.getProperty("springdoc.api-docs.enabled"));
