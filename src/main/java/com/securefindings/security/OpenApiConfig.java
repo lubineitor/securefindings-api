@@ -69,7 +69,46 @@ public class OpenApiConfig {
 
         response.setDescription("Se ha superado el límite de peticiones");
         addRateLimitHeaders(response);
-        addRateLimitErrorContent(response);
+        addRateLimitErrorContent(
+                response,
+                "RATE_LIMIT_EXCEEDED",
+                "Se ha superado el límite de peticiones");
+        addRateLimitUnavailableResponse(responses);
+    }
+
+    private void addRateLimitUnavailableResponse(ApiResponses responses) {
+        ApiResponse response = responses.get("503");
+
+        if (response == null) {
+            response = new ApiResponse();
+            responses.addApiResponse("503", response);
+        }
+
+        response.setDescription(
+                "El servicio de limitación de peticiones no está disponible");
+
+        Map<String, Header> headers = response.getHeaders();
+
+        if (headers == null) {
+            headers = new LinkedHashMap<>();
+            response.setHeaders(headers);
+        }
+
+        headers.put(
+                "Retry-After",
+                integerHeader(
+                        "Segundos que deben transcurrir antes de reintentar",
+                        "int64"));
+        headers.put(
+                "Cache-Control",
+                new Header()
+                        .description("Directiva de caché de la respuesta")
+                        .schema(new StringSchema().example("no-store")));
+
+        addRateLimitErrorContent(
+                response,
+                "RATE_LIMIT_UNAVAILABLE",
+                "El servicio de limitación de peticiones no está disponible");
     }
 
     private void addRateLimitHeaders(ApiResponse response) {
@@ -108,7 +147,11 @@ public class OpenApiConfig {
                 .schema(new IntegerSchema().format(format));
     }
 
-    private void addRateLimitErrorContent(ApiResponse response) {
+    private void addRateLimitErrorContent(
+            ApiResponse response,
+            String code,
+            String message) {
+
         Content content = response.getContent();
 
         if (content != null && content.containsKey("application/json")) {
@@ -121,10 +164,10 @@ public class OpenApiConfig {
         ObjectSchema responseSchema = new ObjectSchema();
         responseSchema.addProperty(
                 "code",
-                new StringSchema().example("RATE_LIMIT_EXCEEDED"));
+                new StringSchema().example(code));
         responseSchema.addProperty(
                 "message",
-                new StringSchema().example("Se ha superado el límite de peticiones"));
+                new StringSchema().example(message));
         responseSchema.addProperty("errors", errorsSchema);
 
         if (content == null) {

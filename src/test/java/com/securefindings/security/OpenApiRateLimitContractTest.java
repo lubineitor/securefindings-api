@@ -97,6 +97,32 @@ class OpenApiRateLimitContractTest {
                 .getProperties()
                 .get("errors"));
 
+        ApiResponse unavailableResponse = getFindings.getResponses().get("503");
+        assertNotNull(unavailableResponse);
+        assertEquals(
+                "El servicio de limitación de peticiones no está disponible",
+                unavailableResponse.getDescription());
+        assertEquals(
+                Set.of("Retry-After", "Cache-Control"),
+                unavailableResponse.getHeaders().keySet());
+        assertEquals(
+                "int64",
+                unavailableResponse.getHeaders()
+                        .get("Retry-After")
+                        .getSchema()
+                        .getFormat());
+        assertEquals(
+                "string",
+                unavailableResponse.getHeaders()
+                        .get("Cache-Control")
+                        .getSchema()
+                        .getType());
+        assertNotNull(unavailableResponse.getContent()
+                .get("application/json")
+                .getSchema()
+                .getProperties()
+                .get("code"));
+
         ApiResponse documentedResponse = postFindings.getResponses().get("429");
         assertNotNull(documentedResponse.getHeaders().get("X-Custom"));
         assertNotNull(documentedResponse.getHeaders().get("Retry-After"));
@@ -107,9 +133,19 @@ class OpenApiRateLimitContractTest {
                 .getResponses()
                 .get("429"));
         assertNull(openApi.getPaths()
+                .get("/api/v1/health")
+                .getGet()
+                .getResponses()
+                .get("503"));
+        assertNull(openApi.getPaths()
                 .get("/actuator/health")
                 .getGet()
                 .getResponses()
                 .get("429"));
+        assertNull(openApi.getPaths()
+                .get("/actuator/health")
+                .getGet()
+                .getResponses()
+                .get("503"));
     }
 }
