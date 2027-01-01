@@ -1253,3 +1253,6 @@ Si Redis no está disponible, la API responde con `503 RATE_LIMIT_UNAVAILABLE`,
 cuerpo JSON de ese error y ambas cabeceras. Las cuotas y sus variables de
 configuración se describen en la sección
 [Limitación de peticiones](./features.md#limitación-de-peticiones).
+En respuestas CORS de orígenes permitidos, el navegador también puede leer
+`Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining` y
+`X-RateLimit-Reset`.

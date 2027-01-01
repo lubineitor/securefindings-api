@@ -261,6 +261,7 @@ Estos mecanismos no sustituyen a una protección perimetral ni a medidas especí
 - Restricción de servicios locales mediante interfaces loopback.
 - Exposición limitada de endpoints Actuator.
 - Lista explícita de orígenes CORS configurables para `/api/v1/**`.
+- Exposición CORS de `Retry-After` y las cabeceras `X-RateLimit-*` necesarias para clientes web autorizados.
 - Rechazo del comodín `*` y credenciales CORS deshabilitadas.
 - Perfil `prod` sin defaults locales para los hosts de PostgreSQL y Redis, el emisor y la audiencia JWT.
 - Swagger UI y OpenAPI desactivados en el perfil `prod`.
